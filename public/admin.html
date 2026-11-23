@@ -1892,14 +1892,31 @@
            VISÃO 5: HISTÓRICO DE ENTREGAS
            ==================================================================== -->
       <section id="view-historico" class="view-section">
-        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px;">
+        <div style="display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 14px; flex-wrap: wrap; gap: 12px;">
           <div>
-            <h2 class="text-title">Histórico de Entregas</h2>
-            <p class="text-subtitle">Registro completo com tempos de percurso e auditoria GPS.</p>
+            <h2 class="text-title">Histórico & Consulta no Banco de Dados</h2>
+            <p class="text-subtitle">Consulte entregas de dias anteriores ou pedidos cancelados sob demanda (o banco só é lido ao clicar em Pesquisar).</p>
           </div>
-          <div class="search-box" style="width: 320px;">
-            <span class="search-icon"><i data-lucide="search" style="width: 15px; height: 15px;"></i></span>
-            <input type="text" id="inputBuscaHistorico" class="form-input" placeholder="Buscar no histórico..." oninput="filtrarHistorico()">
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 1; justify-content: flex-end; min-width: 300px;">
+            <div class="search-box" style="width: 340px; max-width: 100%;">
+              <span class="search-icon"><i data-lucide="search" style="width: 15px; height: 15px;"></i></span>
+              <input type="text" id="inputBuscaHistorico" class="form-input" placeholder="Nº (#662001), cliente (Emanuela), tel ou localizador..." onkeydown="if(event.key==='Enter'){event.preventDefault();pesquisarHistoricoBanco();}">
+            </div>
+            <input type="date" id="inputDataHistorico" class="form-input" style="width: 148px; padding: 7px 10px; font-size: 12.5px;" title="Data do pedido (opcional)">
+            <select id="selectStatusHistorico" class="form-select" style="width: 175px; padding: 7px 10px; font-size: 12.5px;" title="Filtrar por status no banco">
+              <option value="todos">Todos (Entregues/Cancelados)</option>
+              <option value="cancelado">Apenas Cancelados</option>
+              <option value="entregue">Apenas Entregues</option>
+              <option value="em_rota">Em Rota</option>
+              <option value="disponivel">Disponíveis / Balcão</option>
+            </select>
+            <button type="button" class="btn btn-primary" onclick="pesquisarHistoricoBanco()" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; font-weight: 600; white-space: nowrap;">
+              <i data-lucide="database" style="width: 15px; height: 15px;"></i>
+              <span>Pesquisar no Banco</span>
+            </button>
+            <button type="button" id="btnLimparBuscaHistorico" class="btn btn-secondary" onclick="limparBuscaHistoricoBanco()" style="display: none; align-items: center; gap: 5px; padding: 8px 12px; white-space: nowrap;">
+              <span>Limpar</span>
+            </button>
           </div>
         </div>
         <div class="panel-card" style="flex: 1; overflow-y: auto;">
@@ -3011,6 +3028,9 @@
         }, 150);
       } else if (visao === 'motoboys') {
         verificarAbaMotoboysDesbloqueada();
+      } else if (visao === 'historico') {
+        renderizarHistorico();
+        if (window.lucide) lucide.createIcons();
       } else if (visao === 'cartao_dinheiro') {
         carregarCartaoDinheiro(false);
         renderizarCartaoDinheiro();
@@ -3965,15 +3985,234 @@
       }
     }
 
-    // FILTRAR E RENDERIZAR HISTÓRICO
+    // =========================================================================
+    // ABA HISTÓRICO & PESQUISA SOB DEMANDA NO BANCO DE DADOS
+    // =========================================================================
+    state.historicoBuscaAtiva = false;
+    state.historicoCarregando = false;
+    state.historicoResultadosBanco = [];
+    state.historicoUltimoFiltro = { q: '', data: '', status: 'todos' };
+
     function filtrarHistorico() {
       const termo = (document.getElementById('inputBuscaHistorico')?.value || '').trim();
       renderizarHistorico(normalizarTexto(termo));
     }
 
+    async function pesquisarHistoricoBanco() {
+      const q = (document.getElementById('inputBuscaHistorico')?.value || '').trim();
+      const data = (document.getElementById('inputDataHistorico')?.value || '').trim();
+      const status = (document.getElementById('selectStatusHistorico')?.value || 'todos').trim();
+
+      if (!q && !data) {
+        showToast('Digite o número do pedido, nome do cliente, telefone, localizador ou escolha uma data para pesquisar no banco.', 'warning');
+        return;
+      }
+
+      state.historicoBuscaAtiva = true;
+      state.historicoCarregando = true;
+      state.historicoUltimoFiltro = { q, data, status };
+
+      const btnLimpar = document.getElementById('btnLimparBuscaHistorico');
+      if (btnLimpar) btnLimpar.style.display = 'inline-flex';
+
+      renderizarHistorico();
+
+      try {
+        const params = new URLSearchParams();
+        if (q) params.set('q', q);
+        if (data) params.set('data', data);
+        if (status) params.set('status', status);
+        params.set('_t', String(Date.now()));
+
+        const res = await fetch(`/api/admin/historico?${params.toString()}`, { cache: 'no-store' });
+        const json = await res.json();
+
+        state.historicoCarregando = false;
+        if (res.ok && json && json.success) {
+          state.historicoResultadosBanco = Array.isArray(json.entregas) ? json.entregas : [];
+        } else {
+          state.historicoResultadosBanco = [];
+          showToast((json && json.message) || 'Erro ao pesquisar no banco de dados.', 'error');
+        }
+      } catch (err) {
+        state.historicoCarregando = false;
+        state.historicoResultadosBanco = [];
+        showToast('Erro de conexão ao consultar o banco de dados.', 'error');
+      }
+
+      renderizarHistorico();
+    }
+
+    function limparBuscaHistoricoBanco() {
+      state.historicoBuscaAtiva = false;
+      state.historicoCarregando = false;
+      state.historicoResultadosBanco = [];
+      state.historicoUltimoFiltro = { q: '', data: '', status: 'todos' };
+
+      const inpQ = document.getElementById('inputBuscaHistorico');
+      const inpData = document.getElementById('inputDataHistorico');
+      const selStatus = document.getElementById('selectStatusHistorico');
+      const btnLimpar = document.getElementById('btnLimparBuscaHistorico');
+
+      if (inpQ) inpQ.value = '';
+      if (inpData) inpData.value = '';
+      if (selStatus) selStatus.value = 'todos';
+      if (btnLimpar) btnLimpar.style.display = 'none';
+
+      renderizarHistorico();
+    }
+
+    function renderizarStatusBadgeHistorico(status) {
+      const st = String(status || '').toLowerCase();
+      if (st === 'entregue') return `<span class="status-badge badge-entregue">entregue</span>`;
+      if (st === 'cancelado' || st === 'cancelamento_solicitado') {
+        return `<span class="status-badge" style="background: rgba(239,68,68,0.16); color: #f87171; border: 1px solid rgba(239,68,68,0.35);">${escapeHtml(st)}</span>`;
+      }
+      if (st === 'em_rota') return `<span class="status-badge badge-em-rota">em_rota</span>`;
+      if (st === 'expirado') {
+        return `<span class="status-badge" style="background: rgba(148,163,184,0.16); color: #94a3b8; border: 1px solid rgba(148,163,184,0.3);">expirado</span>`;
+      }
+      return `<span class="status-badge badge-disponivel">${escapeHtml(status || 'disponivel')}</span>`;
+    }
+
+    function renderizarCardResultadoBanco(e) {
+      const st = String(e.status || '').toLowerCase();
+      const borderClass = st === 'entregue'
+        ? 'status-border-entregue'
+        : (st === 'em_rota' ? 'status-border-em-rota' : 'status-border-disponivel');
+      const borderStyle = (st === 'cancelado' || st === 'cancelamento_solicitado')
+        ? 'border-left: 4px solid #ef4444;'
+        : '';
+
+      const telReal = e.telefone_cliente || 'Não informado';
+      const telDigitos = String(telReal).replace(/\D/g, '');
+      const temWhatsapp = telDigitos.length >= 10 && !telDigitos.startsWith('0800');
+      const codigoPaisStr = e.codigo_pais ? ` (${escapeHtml(e.codigo_pais)})` : '';
+
+      const telVirtualParts = [];
+      if (e.telefone_virtual) telVirtualParts.push(escapeHtml(e.telefone_virtual));
+      if (e.localizador) telVirtualParts.push(`Localizador <code>${escapeHtml(e.localizador)}</code>`);
+      const telVirtualLinha = telVirtualParts.length > 0 ? telVirtualParts.join(' / ') : 'Não aplicável';
+
+      const bairroInfo = (e.bairro_original && e.bairro && e.bairro_original.toLowerCase() !== e.bairro.toLowerCase())
+        ? `${escapeHtml(e.bairro_original)} (<code>${escapeHtml(e.bairro)}</code> no cadastro local)`
+        : escapeHtml(e.bairro || e.bairro_original || 'Não informado');
+      const cepStr = e.cep ? ` (CEP <code>${escapeHtml(e.cep)}</code>)` : '';
+      const enderecoCompletoStr = `<code>${escapeHtml(e.endereco || 'Não informado')}</code> — ${bairroInfo}, ${escapeHtml(e.cidade_uf || 'Teresópolis - RJ')}${cepStr}`;
+
+      const origemInfo = `${escapeHtml(e.origem || 'MANUAL')}${e.loja_nome ? ' (' + escapeHtml(e.loja_nome) + ')' : ''}${e.pedido_id_origem ? ' — <code>pedido_id_origem: ' + escapeHtml(e.pedido_id_origem) + '</code>' : ''}`;
+
+      const itensHtml = (Array.isArray(e.itens) && e.itens.length > 0)
+        ? `<ul style="margin: 4px 0 0 18px; padding: 0; color: var(--text-primary); font-size: 13px; line-height: 1.5;">
+            ${e.itens.map(it => `<li><strong>${Number(it.qtd || 1)}x</strong> <em>${escapeHtml(it.nome)}</em>${it.complementos ? ' <span style="color: var(--text-muted);">(' + escapeHtml(it.complementos) + ')</span>' : ''}</li>`).join('')}
+           </ul>`
+        : `<span style="color: var(--text-muted);">Itens não detalhados no registro</span>`;
+
+      const motoboyStr = (e.motoboy && e.motoboy.id)
+        ? `<code>${escapeHtml(e.motoboy.nome || 'Desconhecido')}</code> (<code>id: ${escapeHtml(String(e.motoboy.id))}</code>, telefone <code>${escapeHtml(e.motoboy.telefone || '-')}</code>)`
+        : `<span style="color: var(--text-muted);">Nenhum motoboy vinculado</span>`;
+
+      return `
+        <div class="order-card ${borderClass}" style="margin-bottom: 14px; padding: 14px 16px; ${borderStyle}">
+          <div class="order-card-row" style="margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--border-subtle); flex-wrap: wrap; gap: 8px;">
+            <div class="order-num-time" style="flex-wrap: wrap; gap: 8px;">
+              <strong class="order-number" style="font-size: 16px;">#${escapeHtml(e.numero_pedido)}</strong>
+              ${renderizarStatusBadgeHistorico(e.status)}
+              <span style="font-size: 12px; padding: 2px 8px; border-radius: 6px; background: rgba(255,255,255,0.06); color: var(--text-secondary);">
+                ${escapeHtml(e.origem || 'MANUAL')}${e.loja_nome ? ' • ' + escapeHtml(e.loja_nome) : ''}
+              </span>
+            </div>
+            <span style="font-size: 12px; color: var(--text-muted);">
+              ID interno: <strong>#${e.pedido_id}</strong> • Criado em: <strong>${escapeHtml(e.criado_em || '-')}</strong>
+            </span>
+          </div>
+
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px;">
+            <!-- BLOCO 1: Contato e Identificação do Cliente -->
+            <div style="background: rgba(255,255,255,0.025); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 12px;">
+              <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--accent-primary); margin-bottom: 8px;">
+                Contato e Identificação do Cliente
+              </div>
+              <div style="font-size: 13px; line-height: 1.65; color: var(--text-secondary);">
+                <div>• <strong>Nome completo:</strong> <code style="color: var(--text-primary); font-weight: 600;">${escapeHtml(e.cliente || 'Não informado')}</code></div>
+                <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                  <span>• <strong>Telefone real:</strong> <code style="color: #34d399; font-weight: 700; font-size: 13.5px;">${escapeHtml(telReal)}</code>${codigoPaisStr}</span>
+                  ${temWhatsapp ? `<a href="https://wa.me/55${telDigitos}" target="_blank" rel="noopener" style="font-size: 11px; padding: 1px 7px; border-radius: 4px; background: rgba(16,185,129,0.15); color: #34d399; text-decoration: none; border: 1px solid rgba(16,185,129,0.3);">WhatsApp</a>` : ''}
+                </div>
+                <div>• <strong>Telefone virtual / Localizador:</strong> ${telVirtualLinha}</div>
+                <div>• <strong>Endereço:</strong> ${enderecoCompletoStr}</div>
+              </div>
+            </div>
+
+            <!-- BLOCO 2: Detalhes do Pedido -->
+            <div style="background: rgba(255,255,255,0.025); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 12px;">
+              <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #60a5fa; margin-bottom: 8px;">
+                Detalhes do Pedido
+              </div>
+              <div style="font-size: 13px; line-height: 1.65; color: var(--text-secondary);">
+                <div>• <strong>ID interno / Origem:</strong> <code>${e.pedido_id}</code> / ${origemInfo}</div>
+                <div>• <strong>Status atual no banco:</strong> <code>${escapeHtml(e.status || '-')}</code></div>
+                <div>• <strong>Itens:</strong> ${itensHtml}</div>
+                ${e.handover_code ? `<div>• <strong>Código de entrega (handover_code):</strong> <code style="color: #fbbf24; font-weight: 700;">${escapeHtml(e.handover_code)}</code></div>` : ''}
+                <div>• <strong>Motoboy vinculado:</strong> ${motoboyStr}</div>
+                <div>• <strong>Criado em:</strong> <code>${escapeHtml(e.criado_em || '-')}</code></div>
+                <div>• <strong>Início (data_inicio):</strong> <code>${escapeHtml(e.data_inicio || '-')}</code></div>
+                <div>• <strong>Fim (data_fim):</strong> <code>${escapeHtml(e.data_fim || '-')}</code></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
     function renderizarHistorico(filtroTexto = '') {
       const container = document.getElementById('containerHistorico');
       if (!container) return;
+
+      // Modo 1: Pesquisa sob demanda no banco de dados ativa (não sobrescreve com polling do turno)
+      if (state.historicoBuscaAtiva) {
+        if (state.historicoCarregando) {
+          container.innerHTML = `
+            <div class="empty-state" style="padding: 36px 16px;">
+              <div class="empty-state-title">Consultando banco de dados...</div>
+              <p style="color: var(--text-muted); font-size: 13px; margin-top: 6px;">Buscando registros correspondentes à sua pesquisa.</p>
+            </div>
+          `;
+          return;
+        }
+
+        const resultados = state.historicoResultadosBanco || [];
+        const resumoFiltro = [
+          state.historicoUltimoFiltro.q ? `termo "${escapeHtml(state.historicoUltimoFiltro.q)}"` : '',
+          state.historicoUltimoFiltro.data ? `data ${escapeHtml(state.historicoUltimoFiltro.data)}` : '',
+          state.historicoUltimoFiltro.status && state.historicoUltimoFiltro.status !== 'todos' ? `status ${escapeHtml(state.historicoUltimoFiltro.status)}` : ''
+        ].filter(Boolean).join(' • ');
+
+        if (resultados.length === 0) {
+          container.innerHTML = `
+            <div class="empty-state" style="padding: 36px 16px;">
+              <div class="empty-state-title">Nenhum pedido encontrado no banco de dados</div>
+              <p style="color: var(--text-muted); font-size: 13px; margin-top: 6px;">Filtro pesquisado: ${resumoFiltro || '-'}</p>
+            </div>
+          `;
+          return;
+        }
+
+        container.innerHTML = `
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; padding: 8px 12px; border-radius: 8px; background: rgba(59,130,246,0.1); border: 1px solid rgba(59,130,246,0.25); font-size: 12.5px; color: var(--text-secondary);">
+            <span>Resultado da pesquisa no banco (${resumoFiltro}): <strong>${resultados.length} pedido(s) encontrado(s)</strong> (limite máx. 25 por consulta)</span>
+          </div>
+          ${resultados.map(renderizarCardResultadoBanco).join('')}
+        `;
+        return;
+      }
+
+      // Modo 2: Sem pesquisa no banco ativa -> Zero leitura extra no banco! Mostra aviso + entregas do turno já em memória
+      const bannerAviso = `
+        <div style="margin-bottom: 14px; padding: 10px 14px; border-radius: 8px; background: rgba(255,255,255,0.03); border: 1px dashed var(--border-subtle); font-size: 12.5px; color: var(--text-secondary); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+          <span>💡 <strong>Pesquisa no Banco de Dados:</strong> Para localizar pedidos de <strong>dias anteriores</strong> ou <strong>pedidos cancelados</strong> (contato real do cliente, endereço, localizador e motoboy), digite acima e clique em <strong>Pesquisar no Banco</strong>.</span>
+        </div>
+      `;
 
       let entregues = state.pedidos.filter(p => p.status === 'entregue');
       if (filtroTexto) {
@@ -3981,11 +4220,11 @@
       }
 
       if (entregues.length === 0) {
-        container.innerHTML = `<div class="empty-state"><div class="empty-state-title">Nenhuma entrega no histórico</div></div>`;
+        container.innerHTML = bannerAviso + `<div class="empty-state"><div class="empty-state-title">Nenhuma entrega concluída no turno atual</div></div>`;
         return;
       }
 
-      container.innerHTML = entregues.map(e => `
+      container.innerHTML = bannerAviso + entregues.map(e => `
         <div class="order-card status-border-entregue" style="margin-bottom: 8px;">
           <div class="order-card-row">
             <div class="order-num-time">
