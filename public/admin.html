@@ -661,6 +661,126 @@
       min-height: 540px;
     }
 
+    /* Fechamento — Cards & Tabela Responsiva */
+    .fech-mb-grid {
+      padding: 16px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+      gap: 12px;
+    }
+    .fech-mb-card {
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .fech-mb-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      min-width: 0;
+    }
+    .fech-mb-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .fech-mb-title-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+    .fech-mb-nome {
+      font-size: 14.5px;
+      word-break: break-word;
+      line-height: 1.25;
+    }
+    .fech-mb-valor {
+      flex-shrink: 0;
+      white-space: nowrap;
+      font-size: 20px;
+      font-weight: 900;
+      color: #34d399;
+      font-variant-numeric: tabular-nums;
+    }
+    .fech-mb-summary {
+      background: var(--bg-surface);
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .fech-mb-pix {
+      background: rgba(245, 158, 11, 0.08);
+      border: 1px dashed rgba(245, 158, 11, 0.35);
+      border-radius: var(--radius-sm);
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-width: 0;
+    }
+    .fech-mb-pix-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .fech-mb-pix-val {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-family: monospace;
+      font-size: 12px;
+    }
+    .fech-mb-actions {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+      gap: 8px;
+    }
+    .fech-mb-actions .btn {
+      min-width: 0;
+      padding: 9px 8px;
+      font-size: 12px;
+      white-space: nowrap;
+      justify-content: center;
+    }
+    @media (max-width: 350px) {
+      .fech-mb-actions {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .hist-db-card code {
+      word-break: break-word;
+      overflow-wrap: anywhere;
+    }
+
+    .dtl-cliente-contact-actions {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 8px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border-subtle);
+    }
+    .dtl-cliente-contact-actions .btn {
+      width: 100%;
+      min-width: 0;
+      padding: 9px 10px;
+      font-size: 12.5px;
+      white-space: nowrap;
+      justify-content: center;
+    }
+
     @media (max-width: 1024px) {
       .mapa-content-grid {
         grid-template-columns: 1fr;
@@ -995,9 +1115,14 @@
       pointer-events: none;
       transition: opacity 0.25s ease;
     }
-    .sidebar-backdrop.open {
+    .sidebar-backdrop.open,
+    .sidebar-backdrop.active {
       opacity: 1;
       pointer-events: auto;
+    }
+
+    .sidebar-mobile-shortcuts {
+      display: none;
     }
 
     /* Seletor de Colunas do Kanban no Mobile */
@@ -1109,6 +1234,126 @@
       border: 1.5px solid #12141a;
     }
 
+    /* Fechamento — Cards & Tabela Responsiva */
+    .fech-mb-grid {
+      padding: 16px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+      gap: 12px;
+    }
+    .fech-mb-card {
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .fech-mb-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      min-width: 0;
+    }
+    .fech-mb-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .fech-mb-title-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+    .fech-mb-nome {
+      font-size: 14.5px;
+      word-break: break-word;
+      line-height: 1.25;
+    }
+    .fech-mb-valor {
+      flex-shrink: 0;
+      white-space: nowrap;
+      font-size: 20px;
+      font-weight: 900;
+      color: #34d399;
+      font-variant-numeric: tabular-nums;
+    }
+    .fech-mb-summary {
+      background: var(--bg-surface);
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .fech-mb-pix {
+      background: rgba(245, 158, 11, 0.08);
+      border: 1px dashed rgba(245, 158, 11, 0.35);
+      border-radius: var(--radius-sm);
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-width: 0;
+    }
+    .fech-mb-pix-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .fech-mb-pix-val {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-family: monospace;
+      font-size: 12px;
+    }
+    .fech-mb-actions {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+      gap: 8px;
+    }
+    .fech-mb-actions .btn {
+      min-width: 0;
+      padding: 9px 8px;
+      font-size: 12px;
+      white-space: nowrap;
+      justify-content: center;
+    }
+    @media (max-width: 350px) {
+      .fech-mb-actions {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .hist-db-card code {
+      word-break: break-word;
+      overflow-wrap: anywhere;
+    }
+
+    .dtl-cliente-contact-actions {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 8px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border-subtle);
+    }
+    .dtl-cliente-contact-actions .btn {
+      width: 100%;
+      min-width: 0;
+      padding: 9px 10px;
+      font-size: 12.5px;
+      white-space: nowrap;
+      justify-content: center;
+    }
+
     @media (max-width: 1024px) {
       .stats-container {
         grid-template-columns: repeat(2, 1fr);
@@ -1156,37 +1401,115 @@
         height: 100dvh;
       }
       .app-header {
-        padding: max(env(safe-area-inset-top, 10px), 10px) 14px 10px;
-        gap: 10px;
+        padding: max(env(safe-area-inset-top, 10px), 10px) 12px 10px;
+        gap: 8px;
+      }
+      .header-left {
+        min-width: 0;
+        flex: 1;
+      }
+      .header-greeting-wrap {
+        min-width: 0;
+        flex: 1;
       }
       .header-greeting-title {
-        font-size: 15px;
+        font-size: 14.5px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        line-height: 1.2;
       }
       .header-greeting-sub,
       .role-badge,
       .header-divider,
+      .header-util-desktop,
       .app-header > .header-actions > .btn-logout {
         display: none !important;
       }
       .header-actions {
-        gap: 8px;
+        gap: 6px;
+        flex-shrink: 0;
+      }
+      .header-btn-novo {
+        white-space: nowrap;
+        padding: 7px 11px;
+        font-size: 12px;
+        height: 36px;
+        flex-shrink: 0;
+      }
+      .header-btn-novo .lbl-novo-full {
+        display: none;
+      }
+      .header-btn-novo .lbl-novo-short {
+        display: inline !important;
       }
       .header-actions-group {
         display: flex;
         gap: 6px;
       }
-      .header-actions-group .btn span {
-        display: none;
+      .header-btn-refresh {
+        width: 36px;
+        height: 36px;
+        padding: 0;
+        justify-content: center;
+        flex-shrink: 0;
       }
-      .header-actions-group .btn {
-        padding: 7px 9px;
+      .header-btn-refresh span {
+        display: none;
       }
       .live-clock-badge {
         display: none;
       }
+      .sidebar-mobile-shortcuts {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 10px 12px;
+        border-top: 1px solid var(--border-subtle);
+      }
+      .sidebar-shortcuts-title {
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: 0.06em;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        padding: 0 6px 2px;
+      }
 
       .app-body {
-        padding: 14px 12px calc(env(safe-area-inset-bottom, 16px) + 84px);
+        padding: 12px 12px calc(env(safe-area-inset-bottom, 16px) + 96px) !important;
+      }
+
+      .view-section.active {
+        flex: 0 0 auto !important;
+        min-height: min-content !important;
+        height: auto !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+        padding-bottom: 28px !important;
+      }
+
+      .order-card {
+        min-width: 0;
+        max-width: 100%;
+      }
+      .order-card-row {
+        min-width: 0;
+        flex-wrap: wrap;
+      }
+      .order-address {
+        white-space: normal;
+        align-items: flex-start;
+        min-width: 0;
+        max-width: 100%;
+      }
+      .order-address > span {
+        white-space: normal;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        word-break: break-word;
       }
 
       /* KPIs 2x2 compactos no celular */
@@ -1203,14 +1526,32 @@
         width: 36px;
         height: 36px;
       }
+      .stat-info {
+        min-width: 0;
+      }
       .stat-label {
         font-size: 11px;
       }
       .stat-value {
-        font-size: 18px;
+        font-size: 17px;
+        flex-wrap: wrap;
       }
       .stat-sub {
         font-size: 10px;
+      }
+      #containerPedidosLista {
+        max-height: 420px;
+      }
+      #mapDashboard {
+        min-height: 280px;
+        height: 300px;
+      }
+      .map-floating-card {
+        left: 10px;
+        right: 10px;
+        bottom: 10px;
+        padding: 10px 12px;
+        flex-wrap: wrap;
       }
 
       /* Kanban Mobile com Abas (Balcão | Em Rota | Entregues) */
@@ -1234,19 +1575,75 @@
         display: flex;
         flex-direction: column;
         gap: 12px;
+        flex: 0 0 auto;
+        min-width: 0;
+        width: 100%;
       }
       .kanban-col {
         display: none;
         max-height: none;
+        overflow: visible;
+        min-width: 0;
+        width: 100%;
       }
       .kanban-col.mob-col-active {
         display: flex;
       }
+      .kanban-col-body {
+        flex: 0 0 auto;
+        overflow: visible;
+        padding: 12px;
+        min-width: 0;
+      }
+      .kanban-actions-aguardando {
+        margin-top: 8px;
+        display: flex;
+        gap: 6px;
+      }
+      .kanban-actions-aguardando .btn {
+        min-height: 36px;
+      }
+      .kanban-actions-rota {
+        margin-top: 8px;
+        display: grid !important;
+        grid-template-columns: 1fr 1fr auto;
+        gap: 6px !important;
+      }
+      .kanban-actions-rota .kanban-btn-concluir {
+        grid-column: 1 / -1;
+        order: -1;
+        min-height: 38px;
+        font-size: 12.5px !important;
+        font-weight: 800;
+      }
+      .kanban-actions-rota .btn {
+        min-height: 34px;
+      }
 
       /* Mapa & Rotas Mobile */
+      .mapa-fullscreen-wrapper {
+        min-height: 0;
+      }
       .mapa-fullscreen-bar {
         padding: 10px 12px;
         gap: 8px;
+      }
+      .mapa-bar-controls {
+        width: 100%;
+      }
+      .mapa-filtro-wrap {
+        width: 100%;
+      }
+      #filtroGrupoMapa {
+        flex: 1;
+        min-width: 0;
+      }
+      .mapa-bar-controls .btn {
+        flex: 1;
+        padding: 7px 6px;
+        font-size: 11.5px;
+        justify-content: center;
+        white-space: nowrap;
       }
       .mapa-content-grid {
         grid-template-columns: 1fr;
@@ -1263,7 +1660,27 @@
       /* Motoboys Mobile */
       #gridMotoboys,
       #gridMotoboysPendentes {
-        grid-template-columns: 1fr !important;
+        grid-template-columns: minmax(0, 1fr) !important;
+      }
+      .motoboy-subtabs-bar {
+        width: 100%;
+      }
+      #subtabMotoboysAtivos,
+      #subtabMotoboysPendentes {
+        flex: 1;
+        justify-content: center;
+        font-size: 11.5px;
+        padding: 8px 6px;
+      }
+      .motoboy-card-actions {
+        display: grid !important;
+        grid-template-columns: 1fr 1fr 1fr auto;
+        gap: 5px !important;
+      }
+      .motoboy-card-actions .btn {
+        padding: 7px 6px !important;
+        font-size: 11.5px !important;
+        min-width: 0;
       }
       #barFiltrosGrupoMotoboys {
         width: 100%;
@@ -1276,8 +1693,27 @@
         align-items: stretch !important;
         gap: 10px;
       }
-      #view-historico .search-box {
+      .historico-filtros-bar {
+        min-width: 0 !important;
+        width: 100%;
+        display: grid !important;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px !important;
+      }
+      .historico-filtros-bar .search-box,
+      .historico-filtros-bar .hist-btn-buscar,
+      #btnLimparBuscaHistorico {
+        grid-column: 1 / -1;
         width: 100% !important;
+        justify-content: center;
+      }
+      #inputDataHistorico,
+      #selectStatusHistorico {
+        width: 100% !important;
+        min-width: 0;
+      }
+      #containerHistorico {
+        padding: 12px !important;
       }
 
       /* Cartão e Dinheiro Mobile: transforma linhas da tabela em Cards Responsivos */
@@ -1317,6 +1753,15 @@
       #view-cartao_dinheiro .search-box {
         width: 100% !important;
       }
+      .cd-datas {
+        width: 100%;
+        display: grid !important;
+        grid-template-columns: 1fr auto 1fr;
+      }
+      .cd-datas .form-input {
+        width: 100%;
+        min-width: 0;
+      }
       .cd-kpis {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 8px;
@@ -1334,7 +1779,15 @@
       }
       .cd-mb-grid {
         padding: 12px;
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .cd-mb-notice-informado {
+        white-space: normal;
+        flex-wrap: wrap;
+      }
+      #view-cartao_dinheiro .panel-header {
+        flex-wrap: wrap;
+        gap: 8px;
       }
       .cd-list-head {
         display: none !important;
@@ -1358,6 +1811,7 @@
       .cd-acoes-btns {
         display: flex;
         width: 100%;
+        flex-wrap: wrap;
       }
       .cd-btn-confirmar {
         flex: 1;
@@ -1366,25 +1820,165 @@
       }
 
       /* Fechamento Mobile */
-      #containerFechamentoMotoboys {
-        grid-template-columns: 1fr !important;
+      .fech-header {
+        flex-direction: column;
+        align-items: stretch !important;
+        gap: 12px !important;
+      }
+      .fech-controls {
+        width: 100%;
+        flex-direction: column;
+        align-items: stretch !important;
+        gap: 8px !important;
+      }
+      .fech-periodos {
+        width: 100%;
+        overflow-x: auto;
+        flex-wrap: nowrap !important;
+        padding-bottom: 4px;
+      }
+      .fech-periodos .filter-pill {
+        flex-shrink: 0;
+      }
+      .fech-grupos {
+        display: grid !important;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        width: 100%;
+        gap: 6px !important;
+      }
+      .fech-grupos .filter-pill {
+        text-align: center;
+        padding: 7px 6px;
+      }
+      .fech-select-motoboy {
+        width: 100% !important;
+        padding: 8px 10px !important;
+      }
+      .fech-util-btns {
+        display: grid !important;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 6px;
+        width: 100%;
+      }
+      .fech-util-btns .btn {
+        justify-content: center;
+        padding: 8px 6px !important;
+        font-size: 11.5px !important;
+        white-space: nowrap;
+      }
+      #boxPeriodoPersonalizado {
+        flex-direction: column;
+        align-items: stretch !important;
         padding: 12px !important;
+      }
+      .fech-periodo-inputs {
+        flex-direction: column;
+        align-items: stretch !important;
+        width: 100%;
+      }
+      .fech-periodo-field {
+        width: 100%;
+        justify-content: space-between;
+      }
+      .fech-periodo-field .form-input {
+        flex: 1;
+        width: auto !important;
+      }
+      .fech-periodo-inputs .btn {
+        width: 100%;
+        justify-content: center;
+      }
+      .fech-mb-grid,
+      #containerFechamentoMotoboys {
+        grid-template-columns: minmax(0, 1fr) !important;
+        padding: 12px !important;
+      }
+      #containerFechamentoEntregas {
+        padding: 12px !important;
+        overflow-x: visible !important;
+      }
+      .fech-detalhe-table,
+      .fech-detalhe-table tbody,
+      .fech-detalhe-table tr,
+      .fech-detalhe-table td {
+        display: block;
+        width: 100%;
+      }
+      .fech-detalhe-table thead {
+        display: none;
+      }
+      .fech-detalhe-table tr {
+        background: var(--bg-surface-elevated);
+        border: 1px solid var(--border-subtle) !important;
+        border-radius: var(--radius-md);
+        padding: 10px 12px;
+        margin-bottom: 10px;
+      }
+      .fech-detalhe-table td {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 4px 0 !important;
+        text-align: right !important;
+        font-size: 12.5px;
+        border: none;
+      }
+      .fech-detalhe-table td::before {
+        content: attr(data-label);
+        font-size: 11px;
+        font-weight: 700;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        text-align: left;
+        flex-shrink: 0;
       }
 
       /* Drawer de Detalhes do Pedido Mobile (100% da tela) */
       .drawer-panel {
         width: 100vw !important;
         max-width: 100vw !important;
+        height: 100dvh;
+        max-height: 100dvh;
       }
       .drawer-header,
       .drawer-body,
       .drawer-footer {
-        padding-left: 16px;
-        padding-right: 16px;
+        padding-left: 14px;
+        padding-right: 14px;
       }
-      .drawer-footer {
-        flex-wrap: wrap;
+      .drawer-header {
+        gap: 10px;
+        align-items: flex-start;
+      }
+      .drawer-body {
+        padding-top: 16px;
+        padding-bottom: 16px;
+        gap: 14px;
+      }
+      #dtlFooterAcoes {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        padding-top: 12px;
         padding-bottom: calc(env(safe-area-inset-bottom, 12px) + 12px);
+      }
+      .dtl-footer-btn-main {
+        grid-column: 1 / -1;
+        order: -1;
+        min-height: 44px;
+        font-size: 14px !important;
+        width: 100%;
+        justify-content: center;
+      }
+      .dtl-footer-btn-sec,
+      .dtl-footer-btn-danger {
+        min-height: 40px;
+        width: 100%;
+        justify-content: center;
+      }
+      .dtl-edit-bairro-taxa {
+        flex-direction: column;
       }
 
       /* Modais Responsivos */
@@ -1392,9 +1986,21 @@
         width: 94vw !important;
         max-width: 94vw !important;
         padding: 18px 16px !important;
+        max-height: 88dvh;
+        overflow-y: auto;
       }
       #formNovoPedidoManual > div[style*="grid-template-columns"] {
         grid-template-columns: 1fr !important;
+      }
+      #modalTabelaTaxas div[style*="grid-template-columns"] {
+        grid-template-columns: 1fr 1fr !important;
+      }
+      #modalTabelaTaxas #novoTaxaBairro,
+      #modalTabelaTaxas button[onclick="adicionarNovoBairroTaxa()"] {
+        grid-column: 1 / -1;
+      }
+      #modalTabelaTaxas .search-box {
+        width: 100% !important;
       }
     }
 
@@ -1411,6 +2017,7 @@
       }
     }
   </style>
+</head>
 <body>
 
   <!-- ========================================================================
@@ -1485,6 +2092,22 @@
       </div>
     </nav>
 
+    <div class="sidebar-mobile-shortcuts">
+      <div class="sidebar-shortcuts-title">Atalhos da Cozinha</div>
+      <div class="nav-item" onclick="fecharMenuMobile(); abrirModalTabelaTaxas();">
+        <span class="nav-icon"><i data-lucide="coins"></i></span>
+        <span>Tabela de Taxas</span>
+      </div>
+      <div class="nav-item" onclick="fecharMenuMobile(); limparPendentesAntigos();">
+        <span class="nav-icon"><i data-lucide="trash-2"></i></span>
+        <span>Limpar Pendentes Antigos</span>
+      </div>
+      <div class="nav-item" onclick="fecharMenuMobile(); abrirModalAlterarSenha();">
+        <span class="nav-icon"><i data-lucide="key"></i></span>
+        <span>Alterar Senha</span>
+      </div>
+    </div>
+
     <div class="sidebar-footer">
       <div class="system-status-indicator">
         <span class="status-dot-live"></span>
@@ -1513,11 +2136,11 @@
   <main class="app-main">
     <!-- HEADER -->
     <header class="app-header">
-      <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
+      <div class="header-left" style="display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1;">
         <button type="button" class="mobile-menu-btn" onclick="alternarMenuMobile()" title="Abrir menu completo">
           <i data-lucide="menu"></i>
         </button>
-        <div style="min-width: 0;">
+        <div class="header-greeting-wrap" style="min-width: 0; flex: 1;">
           <h1 class="header-greeting-title" id="greetingText">Bom dia, Equipe!</h1>
           <p class="header-greeting-sub">Aqui está o resumo operacional das entregas de hoje.</p>
         </div>
@@ -1537,29 +2160,30 @@
         </div>
 
         <!-- AÇÃO PRIMÁRIA SÓLIDA DE DESTAQUE -->
-        <button class="btn btn-gold btn-sm" onclick="abrirModalNovoPedido()" title="Lançar Novo Pedido Manualmente">
+        <button class="btn btn-gold btn-sm header-btn-novo" onclick="abrirModalNovoPedido()" title="Lançar Novo Pedido Manualmente">
           <i data-lucide="plus"></i>
-          <span>Novo Pedido</span>
+          <span class="lbl-novo-full">Novo Pedido</span>
+          <span class="lbl-novo-short" style="display: none;">Pedido</span>
         </button>
 
         <!-- AÇÕES SECUNDÁRIAS / OUTLINE -->
         <div class="header-actions-group">
-          <button class="btn btn-secondary btn-sm" onclick="abrirModalTabelaTaxas()" title="Visualizar tabelas de taxas por grupo (SPEED e VELOZ)">
+          <button class="btn btn-secondary btn-sm header-util-desktop" onclick="abrirModalTabelaTaxas()" title="Visualizar tabelas de taxas por grupo (SPEED e VELOZ)">
             <i data-lucide="coins"></i>
             <span>Taxas</span>
           </button>
 
-          <button class="btn btn-secondary btn-sm" onclick="abrirModalAlterarSenha()" title="Alterar Senha de Acesso">
+          <button class="btn btn-secondary btn-sm header-util-desktop" onclick="abrirModalAlterarSenha()" title="Alterar Senha de Acesso">
             <i data-lucide="key"></i>
             <span>Senha</span>
           </button>
 
-          <button class="btn btn-secondary btn-sm" onclick="limparPendentesAntigos()" title="Ignorar e expirar pedidos pendentes de datas anteriores">
+          <button class="btn btn-secondary btn-sm header-util-desktop" onclick="limparPendentesAntigos()" title="Ignorar e expirar pedidos pendentes de datas anteriores">
             <i data-lucide="trash-2"></i>
             <span>Limpar</span>
           </button>
 
-          <button class="btn btn-secondary btn-sm" onclick="carregarTudo(true)" title="Atualizar dados manualmente agora">
+          <button class="btn btn-secondary btn-sm header-btn-refresh" onclick="carregarTudo(true)" title="Atualizar dados manualmente agora">
             <i data-lucide="refresh-cw"></i>
             <span>Atualizar</span>
           </button>
@@ -1791,7 +2415,7 @@
                 <span class="status-dot-live"></span>
                 <strong style="font-size: 14px; color: var(--brand-gold-light);">Radar GPS em Tempo Real</strong>
               </div>
-              <div style="display: flex; gap: 8px;">
+              <div style="display: flex; gap: 8px; flex-wrap: wrap;">
                 <span id="lblMapaTotalOnline" class="badge" style="background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); font-size: 11px; padding: 4px 10px; border-radius: 12px; font-weight: 700;">
                   0 Com GPS Ativo
                 </span>
@@ -1801,8 +2425,8 @@
               </div>
             </div>
 
-            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-              <div style="display: flex; align-items: center; gap: 6px;">
+            <div class="mapa-bar-controls" style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+              <div class="mapa-filtro-wrap" style="display: flex; align-items: center; gap: 6px;">
                 <label for="filtroGrupoMapa" style="font-size: 12px; color: var(--text-muted); font-weight: 600;">Filtrar:</label>
                 <select id="filtroGrupoMapa" class="form-input" style="padding: 6px 12px; font-size: 12px; height: 34px;" onchange="atualizarMarcadoresMapa()">
                   <option value="todos">Todos os Entregadores</option>
@@ -1901,7 +2525,7 @@
 
           <!-- SUB-ABAS DE MOTOBOYS: ATIVOS vs CADASTROS PENDENTES -->
           <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border-subtle); padding-bottom: 10px; flex-wrap: wrap; gap: 10px;">
-            <div style="display: flex; gap: 8px;">
+            <div class="motoboy-subtabs-bar" style="display: flex; gap: 8px;">
               <button class="btn btn-sm subtab-motoboy active" id="subtabMotoboysAtivos" onclick="alternarSubabaMotoboys('ativos')" style="display: inline-flex; align-items: center; gap: 6px;">
                 <i data-lucide="users" style="width: 14px; height: 14px;"></i>
                 <span>Entregadores Ativos</span>
@@ -1946,7 +2570,7 @@
             <h2 class="text-title">Histórico & Consulta no Banco de Dados</h2>
             <p class="text-subtitle">Consulte entregas de dias anteriores ou pedidos cancelados sob demanda (o banco só é lido ao clicar em Pesquisar).</p>
           </div>
-          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 1; justify-content: flex-end; min-width: 300px;">
+          <div class="historico-filtros-bar" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 1; justify-content: flex-end; min-width: 300px;">
             <div class="search-box" style="width: 340px; max-width: 100%;">
               <span class="search-icon"><i data-lucide="search" style="width: 15px; height: 15px;"></i></span>
               <input type="text" id="inputBuscaHistorico" class="form-input" placeholder="Nº (#662001), cliente (Emanuela), tel ou localizador..." onkeydown="if(event.key==='Enter'){event.preventDefault();pesquisarHistoricoBanco();}">
@@ -1959,7 +2583,7 @@
               <option value="em_rota">Em Rota</option>
               <option value="disponivel">Disponíveis / Balcão</option>
             </select>
-            <button type="button" class="btn btn-primary" onclick="pesquisarHistoricoBanco()" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; font-weight: 600; white-space: nowrap;">
+            <button type="button" class="btn btn-primary hist-btn-buscar" onclick="pesquisarHistoricoBanco()" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; font-weight: 600; white-space: nowrap;">
               <i data-lucide="database" style="width: 15px; height: 15px;"></i>
               <span>Pesquisar no Banco</span>
             </button>
@@ -1979,7 +2603,7 @@
            VISÃO 6: FECHAMENTO DE TAXAS & REPASSE
            ==================================================================== -->
       <section id="view-fechamento" class="view-section">
-        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; flex-wrap: wrap; gap: 10px;">
+        <div class="fech-header" style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; flex-wrap: wrap; gap: 10px;">
           <div>
             <h2 class="text-title" style="display: flex; align-items: center; gap: 8px;">
               <i data-lucide="receipt" style="color: var(--accent-primary);"></i>
@@ -1987,9 +2611,9 @@
             </h2>
             <p class="text-subtitle">Controle de entregas e repasses calculados pela <strong style="color: #34d399;">Tabela Oficial Ao Ponto por Bairro</strong> (58 bairros cadastrados).</p>
           </div>
-          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+          <div class="fech-controls" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
             <!-- Filtro de Período -->
-            <div style="display: flex; gap: 4px; flex-wrap: wrap;">
+            <div class="fech-periodos" style="display: flex; gap: 4px; flex-wrap: wrap;">
               <button class="filter-pill active" id="fpHoje" onclick="selecionarPeriodoFechamento('hoje', this)">Hoje</button>
               <button class="filter-pill" id="fpOntem" onclick="selecionarPeriodoFechamento('ontem', this)">Ontem</button>
               <button class="filter-pill" id="fpSemana" onclick="selecionarPeriodoFechamento('semana', this)">Esta Semana</button>
@@ -2000,41 +2624,43 @@
               <button class="filter-pill" id="fpTodos" onclick="selecionarPeriodoFechamento('todos', this)">Todos</button>
             </div>
             <!-- Filtro de Grupo de Entrega -->
-            <div style="display: flex; gap: 4px;">
+            <div class="fech-grupos" style="display: flex; gap: 4px;">
               <button class="filter-pill active grupo-fech-pill" id="fpgTodos" onclick="selecionarGrupoFechamento('todos', this)">Todos Grupos</button>
               <button class="filter-pill grupo-fech-pill" id="fpgVeloz" onclick="selecionarGrupoFechamento('VELOZ', this)">VELOZ</button>
               <button class="filter-pill grupo-fech-pill" id="fpgSpeed" onclick="selecionarGrupoFechamento('SPEED', this)">SPEED</button>
             </div>
             <!-- Filtro por Motoboy -->
-            <select id="selectFiltroMotoboy" class="form-select" style="padding: 4px 10px; font-size: 12px; width: auto;" onchange="carregarFechamento()">
+            <select id="selectFiltroMotoboy" class="form-select fech-select-motoboy" style="padding: 4px 10px; font-size: 12px; width: auto;" onchange="carregarFechamento()">
               <option value="todos">Todos os Motoboys</option>
             </select>
-            <button class="btn btn-secondary btn-sm" onclick="abrirModalTabelaTaxas()" title="Consultar taxas oficiais por bairro">
-              <i data-lucide="coins"></i>
-              <span>Ver Taxas</span>
-            </button>
-            <a href="/fechamento" target="_blank" class="btn btn-secondary btn-sm" style="text-decoration: none; display: inline-flex; align-items: center; gap: 6px; border-color: rgba(245, 158, 11, 0.4); color: var(--brand-gold-light);" title="Abrir Fechamento Otimizado para Celular">
-              <i data-lucide="smartphone"></i>
-              <span>Versão Mobile</span>
-            </a>
-            <button class="btn btn-secondary btn-sm" onclick="carregarFechamento()">
-              <i data-lucide="refresh-cw"></i>
-              <span>Atualizar</span>
-            </button>
+            <div class="fech-util-btns" style="display: inline-flex; align-items: center; gap: 8px;">
+              <button class="btn btn-secondary btn-sm" onclick="abrirModalTabelaTaxas()" title="Consultar taxas oficiais por bairro">
+                <i data-lucide="coins"></i>
+                <span>Ver Taxas</span>
+              </button>
+              <a href="/fechamento" target="_blank" class="btn btn-secondary btn-sm" style="text-decoration: none; display: inline-flex; align-items: center; gap: 6px; border-color: rgba(245, 158, 11, 0.4); color: var(--brand-gold-light);" title="Abrir Fechamento Otimizado para Celular">
+                <i data-lucide="smartphone"></i>
+                <span>Versão Mobile</span>
+              </a>
+              <button class="btn btn-secondary btn-sm" onclick="carregarFechamento()">
+                <i data-lucide="refresh-cw"></i>
+                <span>Atualizar</span>
+              </button>
+            </div>
           </div>
         </div>
 
         <!-- Barra de Seleção de Período Personalizado -->
         <div id="boxPeriodoPersonalizado" style="display: none; align-items: center; justify-content: space-between; gap: 12px; background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.35); border-radius: var(--radius-md); padding: 10px 16px; margin-bottom: 16px; flex-wrap: wrap;">
-          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+          <div class="fech-periodo-inputs" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
             <span style="font-size: 13px; font-weight: 800; color: #fbbf24; display: flex; align-items: center; gap: 6px;">
               <i data-lucide="calendar" style="width: 14px; height: 14px;"></i> Período Personalizado:
             </span>
-            <div style="display: flex; align-items: center; gap: 6px;">
+            <div class="fech-periodo-field" style="display: flex; align-items: center; gap: 6px;">
               <label for="inpFechDataInicio" style="font-size: 11px; font-weight: 700; color: var(--text-muted);">De:</label>
               <input type="date" id="inpFechDataInicio" class="form-input" style="padding: 5px 8px; font-size: 12px; width: 140px;" onchange="carregarFechamento()">
             </div>
-            <div style="display: flex; align-items: center; gap: 6px;">
+            <div class="fech-periodo-field" style="display: flex; align-items: center; gap: 6px;">
               <label for="inpFechDataFim" style="font-size: 11px; font-weight: 700; color: var(--text-muted);">Até:</label>
               <input type="date" id="inpFechDataFim" class="form-input" style="padding: 5px 8px; font-size: 12px; width: 140px;" onchange="carregarFechamento()">
             </div>
@@ -2091,7 +2717,7 @@
           <div class="panel-header">
             <span class="panel-title">Resumo por Entregador</span>
           </div>
-          <div id="containerFechamentoMotoboys" style="padding: 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px;">
+          <div id="containerFechamentoMotoboys" class="fech-mb-grid">
             <div class="empty-state"><div class="empty-state-title">Selecione um período</div></div>
           </div>
         </div>
@@ -2287,42 +2913,42 @@
   <div class="drawer-backdrop" id="drawerPedido" onclick="fecharDetalhesPedido(event)">
     <div class="drawer-panel" onclick="event.stopPropagation()">
       <div class="drawer-header">
-        <div>
-          <div style="display: flex; align-items: center; gap: 10px;">
+        <div style="min-width: 0; flex: 1;">
+          <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0;">
             <h3 style="font-size: 18px; font-weight: 800;" id="dtlNumeroPedido">#--</h3>
             <span class="origem-badge origem-manual" id="dtlOrigem">ORIGEM</span>
             <span class="status-badge badge-preparo" id="dtlStatus">--</span>
           </div>
           <div style="font-size: 12px; color: var(--text-muted); margin-top: 4px;" id="dtlHorario">Criado às --:--</div>
         </div>
-        <button class="btn btn-secondary btn-icon" onclick="fecharDetalhesPedido()">✕</button>
+        <button class="btn btn-secondary btn-icon" style="flex-shrink: 0;" onclick="fecharDetalhesPedido()">✕</button>
       </div>
 
       <div class="drawer-body">
         <!-- DADOS DO CLIENTE & CONTATO -->
         <div class="card card-elevated">
-          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;">
             <span style="font-size: 12px; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Cliente & Destino</span>
-            <div style="display: flex; align-items: center; gap: 6px;">
-              <button class="btn btn-secondary btn-sm" id="btnEditarClienteEndereco" onclick="abrirEdicaoClienteEndereco()" style="border-color: rgba(245, 158, 11, 0.4); color: var(--brand-gold-light);" title="Editar Nome, Endereço e Bairro">
-                <span>✏️ Editar</span>
-              </button>
-              <button class="btn btn-secondary btn-sm" id="btnCopiarWhatsappCliente" onclick="copiarWhatsappCliente()" title="Copiar WhatsApp e dados para repasse ao motoboy">
-                <i data-lucide="copy"></i>
-                <span>Copiar Contato</span>
-              </button>
-              <button class="btn btn-gold btn-sm" id="btnWhatsappCliente" onclick="abrirWhatsappCliente()">
-                <i data-lucide="message-circle"></i>
-                <span>WhatsApp</span>
-              </button>
-            </div>
+            <button class="btn btn-secondary btn-sm" id="btnEditarClienteEndereco" onclick="abrirEdicaoClienteEndereco()" style="border-color: rgba(245, 158, 11, 0.4); color: var(--brand-gold-light); flex-shrink: 0;" title="Editar Nome, Endereço e Bairro">
+              <span>✏️ Editar</span>
+            </button>
           </div>
-          <div style="font-size: 16px; font-weight: 800; color: var(--text-primary); margin-bottom: 4px;" id="dtlClienteNome">--</div>
-          <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px; flex-wrap: wrap;">
+          <div style="font-size: 16px; font-weight: 800; color: var(--text-primary); margin-bottom: 4px; word-break: break-word;" id="dtlClienteNome">--</div>
+          <div style="display: flex; align-items: center; gap: 10px; margin: 6px 0 8px; flex-wrap: wrap;">
             <div style="font-size: 13px; color: var(--brand-gold-light); display: flex; align-items: center; gap: 4px;" id="dtlClienteTelefone">--</div>
             <div style="font-size: 12px; font-weight: 700; color: #fbbf24; background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.4); padding: 2px 8px; border-radius: var(--radius-sm); font-family: monospace; display: none; align-items: center; gap: 4px;" id="dtlClienteLocalizador">--</div>
           </div>
-          <div style="font-size: 13px; color: var(--text-secondary); line-height: 1.4; display: flex; align-items: flex-start; gap: 6px;" id="dtlClienteEndereco">--</div>
+          <div style="font-size: 13px; color: var(--text-secondary); line-height: 1.45; display: flex; align-items: flex-start; gap: 6px; word-break: break-word; min-width: 0;" id="dtlClienteEndereco">--</div>
+          <div class="dtl-cliente-contact-actions">
+            <button class="btn btn-secondary btn-sm" id="btnCopiarWhatsappCliente" onclick="copiarWhatsappCliente()" title="Copiar WhatsApp e dados para repasse ao motoboy">
+              <i data-lucide="copy"></i>
+              <span>Copiar Contato</span>
+            </button>
+            <button class="btn btn-gold btn-sm" id="btnWhatsappCliente" onclick="abrirWhatsappCliente()">
+              <i data-lucide="message-circle"></i>
+              <span>WhatsApp</span>
+            </button>
+          </div>
 
           <!-- FORMULÁRIO INLINE DE EDIÇÃO DE DADOS DO CLIENTE / ENDEREÇO -->
           <div id="formEdicaoCliente" style="display: none; margin-top: 12px; padding: 12px; background: rgba(0,0,0,0.35); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: var(--radius-md);">
@@ -2336,7 +2962,7 @@
                 <label style="font-size: 11px; color: var(--text-muted); display: block; margin-bottom: 2px;">Endereço de Entrega:</label>
                 <input type="text" id="inpEditEndereco" class="form-control" style="width: 100%; padding: 6px 10px; font-size: 13px;" placeholder="Rua, número, complemento" />
               </div>
-              <div style="display: flex; gap: 8px;">
+              <div class="dtl-edit-bairro-taxa" style="display: flex; gap: 8px;">
                 <div style="flex: 1.5;">
                   <label style="font-size: 11px; color: var(--text-muted); display: block; margin-bottom: 2px;">Bairro:</label>
                   <input type="text" id="inpEditBairro" class="form-control" style="width: 100%; padding: 6px 10px; font-size: 13px;" placeholder="Bairro" list="dlBairrosEdit" />
@@ -3014,6 +3640,7 @@
       const bd = document.getElementById('sidebarBackdrop');
       if (!sb || !bd) return;
       const aberto = sb.classList.toggle('mobile-open');
+      bd.classList.toggle('open', aberto);
       bd.classList.toggle('active', aberto);
     }
 
@@ -3021,15 +3648,23 @@
       const sb = document.getElementById('appSidebar');
       const bd = document.getElementById('sidebarBackdrop');
       if (sb) sb.classList.remove('mobile-open');
-      if (bd) bd.classList.remove('active');
+      if (bd) {
+        bd.classList.remove('open');
+        bd.classList.remove('active');
+      }
     }
 
     function selecionarColunaKanbanMobile(col) {
+      state.colunaKanbanMobile = col;
       ['aguardando', 'rota', 'entregue'].forEach(c => {
         const tab = document.getElementById('kTabMob_' + c);
         const wrap = document.getElementById('kColWrap_' + c);
-        if (tab) tab.classList.toggle('active', c === col);
-        if (wrap) wrap.classList.toggle('mobile-col-active', c === col);
+        const ativo = c === col;
+        if (tab) tab.classList.toggle('active', ativo);
+        if (wrap) {
+          wrap.classList.toggle('mob-col-active', ativo);
+          wrap.classList.remove('mobile-col-active');
+        }
       });
     }
 
@@ -3308,7 +3943,7 @@
 
     function filtrarStatusLista(status, btn) {
       state.filtroLista = status;
-      document.querySelectorAll('.filter-pill').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('#view-inicio .filter-pill').forEach(b => b.classList.remove('active'));
       if (btn) btn.classList.add('active');
       renderizarListaPedidos();
     }
@@ -3734,6 +4369,24 @@
       document.getElementById('countKanbanRota').textContent = rota.length;
       document.getElementById('countKanbanEntregues').textContent = entregues.length;
 
+      const elMobAg = document.getElementById('countKanbanMobAguardando');
+      const elMobRo = document.getElementById('countKanbanMobRota');
+      const elMobEn = document.getElementById('countKanbanMobEntregues');
+      if (elMobAg) elMobAg.textContent = aguardando.length;
+      if (elMobRo) elMobRo.textContent = rota.length;
+      if (elMobEn) elMobEn.textContent = entregues.length;
+
+      const totalAguardandoGlobal = (state.pedidos || []).filter(p => (p.status === 'disponivel' || p.status === 'aguardando_retirada' || p.status === 'pronto' || p.status === 'em_preparo' || p.status === 'confirmado' || (p.status === 'em_entrega' && !p.motoboy_id)) && !p.motoboy_id && p.status !== 'entregue' && p.status !== 'cancelado' && p.status !== 'expirado').length;
+      const mobBadgePedidos = document.getElementById('mobBadgePedidos');
+      if (mobBadgePedidos) {
+        if (totalAguardandoGlobal > 0) {
+          mobBadgePedidos.textContent = totalAguardandoGlobal;
+          mobBadgePedidos.style.display = 'inline-flex';
+        } else {
+          mobBadgePedidos.style.display = 'none';
+        }
+      }
+
       colAguardando.innerHTML = aguardando.map(p => cardKanbanHtml(p, 'aguardando')).join('') || emptyKanbanHtml('Sem pedidos aguardando no balcão');
       colRota.innerHTML = rota.map(p => cardKanbanHtml(p, 'rota')).join('') || emptyKanbanHtml('Nenhuma entrega em rota');
       colEntregues.innerHTML = entregues.map(p => cardKanbanHtml(p, 'entregue')).join('') || emptyKanbanHtml('Nenhuma entrega finalizada hoje');
@@ -3746,7 +4399,7 @@
 
       if (colTipo === 'aguardando') {
         botaoAcao = `
-          <div style="margin-top: 8px; display: flex; gap: 6px;">
+          <div class="kanban-actions-aguardando" style="margin-top: 8px; display: flex; gap: 6px;">
             <button class="btn btn-secondary btn-sm" style="flex: 1;" onclick="abrirDetalhesPedido(${p.id})">Detalhes</button>
             <button class="btn btn-gold btn-sm" style="flex: 1.3; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; gap: 6px;" onclick="abrirModalAtribuirEntregador(${p.id})">
               ${SVG_ICONS.bike}
@@ -3759,10 +4412,10 @@
         `;
       } else if (colTipo === 'rota') {
         botaoAcao = `
-          <div style="margin-top: 8px; display: flex; gap: 5px;">
+          <div class="kanban-actions-rota" style="margin-top: 8px; display: flex; gap: 5px;">
             <button class="btn btn-secondary btn-sm" style="flex: 1; padding: 4px 6px; font-size: 11px;" onclick="abrirDetalhesPedido(${p.id})">Detalhes</button>
             <button class="btn btn-secondary btn-sm" style="flex: 1; padding: 4px 6px; font-size: 11px;" onclick="abrirModalAtribuirEntregador(${p.id})" title="Substituir entregador">Trocar</button>
-            <button class="btn btn-success btn-sm" style="flex: 1; padding: 4px 6px; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; gap: 4px;" onclick="alterarStatusPedido(${p.id}, 'entregue')">
+            <button class="btn btn-success btn-sm kanban-btn-concluir" style="flex: 1; padding: 4px 6px; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; gap: 4px;" onclick="alterarStatusPedido(${p.id}, 'entregue')">
               ${SVG_ICONS.check}
               <span>Concluir</span>
             </button>
@@ -3951,7 +4604,7 @@
                 <span>GPS: <strong style="color: ${m.latitude ? 'var(--status-rota-text)' : 'var(--text-faint)'};">${m.latitude ? 'Ativo' : 'Pendente'}</strong></span>
               </div>
 
-              <div style="display: flex; gap: 6px;">
+              <div class="motoboy-card-actions" style="display: flex; gap: 6px;">
                 <button class="btn btn-secondary btn-sm" style="flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 4px;" onclick="abrirModalEditarMotoboy(${m.id})">
                   ${SVG_ICONS.edit}
                   <span>Editar</span>
@@ -4172,7 +4825,7 @@
         : `<span style="color: var(--text-muted);">Nenhum motoboy vinculado</span>`;
 
       return `
-        <div class="order-card ${borderClass}" style="margin-bottom: 14px; padding: 14px 16px; ${borderStyle}">
+        <div class="order-card hist-db-card ${borderClass}" style="margin-bottom: 14px; padding: 14px 16px; ${borderStyle}">
           <div class="order-card-row" style="margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--border-subtle); flex-wrap: wrap; gap: 8px;">
             <div class="order-num-time" style="flex-wrap: wrap; gap: 8px;">
               <strong class="order-number" style="font-size: 16px;">#${escapeHtml(e.numero_pedido)}</strong>
@@ -4186,7 +4839,7 @@
             </span>
           </div>
 
-          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px;">
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 14px;">
             <!-- BLOCO 1: Contato e Identificação do Cliente -->
             <div style="background: rgba(255,255,255,0.025); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 12px;">
               <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--accent-primary); margin-bottom: 8px;">
@@ -5272,30 +5925,30 @@
       const footer = document.getElementById('dtlFooterAcoes');
       if (!footer) return;
 
-      const btnDescartar = `<button class="btn btn-secondary" style="border-color: rgba(239, 68, 68, 0.4); color: #ef4444; padding: 6px 12px; display: inline-flex; align-items: center; gap: 4px;" onclick="descartarPedido(${p.id}, '${escapeHtml(p.numero_pedido)}')">${SVG_ICONS.trash} <span>Descartar</span></button>`;
+      const btnDescartar = `<button class="btn btn-secondary dtl-footer-btn-danger" style="border-color: rgba(239, 68, 68, 0.4); color: #ef4444; padding: 6px 12px; display: inline-flex; align-items: center; justify-content: center; gap: 4px;" onclick="descartarPedido(${p.id}, '${escapeHtml(p.numero_pedido)}')">${SVG_ICONS.trash} <span>Descartar</span></button>`;
 
       if (p.status === 'disponivel' || p.status === 'aguardando_retirada' || p.status === 'pronto' || p.status === 'em_preparo') {
         footer.innerHTML = `
-          <button class="btn btn-secondary" style="flex: 1;" onclick="fecharDetalhesPedido()">Fechar</button>
+          <button class="btn btn-secondary dtl-footer-btn-sec" style="flex: 1;" onclick="fecharDetalhesPedido()">Fechar</button>
           ${btnDescartar}
-          <button class="btn btn-gold" style="flex: 1.4; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; gap: 6px;" onclick="abrirModalAtribuirEntregador(${p.id})">
+          <button class="btn btn-gold dtl-footer-btn-main" style="flex: 1.4; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; gap: 6px;" onclick="abrirModalAtribuirEntregador(${p.id})">
             ${SVG_ICONS.bike}
             <span>Atribuir Entregador</span>
           </button>
         `;
       } else if (p.status === 'em_rota') {
         footer.innerHTML = `
-          <button class="btn btn-secondary" style="flex: 1;" onclick="fecharDetalhesPedido()">Fechar</button>
+          <button class="btn btn-secondary dtl-footer-btn-sec" style="flex: 1;" onclick="fecharDetalhesPedido()">Fechar</button>
           ${btnDescartar}
-          <button class="btn btn-secondary" style="flex: 1.1;" onclick="abrirModalAtribuirEntregador(${p.id})" title="Substituir entregador">Trocar Entregador</button>
-          <button class="btn btn-success" style="flex: 1.2; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; gap: 6px;" onclick="alterarStatusPedido(${p.id}, 'entregue')">
+          <button class="btn btn-secondary dtl-footer-btn-sec" style="flex: 1.1;" onclick="abrirModalAtribuirEntregador(${p.id})" title="Substituir entregador">Trocar Entregador</button>
+          <button class="btn btn-success dtl-footer-btn-main" style="flex: 1.2; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; gap: 6px;" onclick="alterarStatusPedido(${p.id}, 'entregue')">
             ${SVG_ICONS.check}
             <span>Concluir Entrega</span>
           </button>
         `;
       } else {
         footer.innerHTML = `
-          <button class="btn btn-secondary" style="flex: 1;" onclick="fecharDetalhesPedido()">Fechar</button>
+          <button class="btn btn-secondary dtl-footer-btn-sec" style="flex: 1;" onclick="fecharDetalhesPedido()">Fechar</button>
           ${btnDescartar}
         `;
       }
@@ -5826,52 +6479,52 @@
             );
             const tel = (m.telefone || '').replace(/\D/g, '');
             return `
-              <div class="card card-elevated" style="display: flex; flex-direction: column; gap: 12px; border-top: 3px solid ${isSpeed ? '#f59e0b' : '#3b82f6'};">
-                <div style="display: flex; align-items: center; justify-content: space-between;">
-                  <div>
-                    <div style="display: flex; align-items: center; gap: 6px;">
-                      <strong style="font-size: 15px;">${escapeHtml(m.nome)}</strong>
-                      <span class="badge-grupo-pedido ${isSpeed ? 'badge-grupo-speed' : 'badge-grupo-veloz'}">${isSpeed ? 'SPEED' : 'VELOZ'}</span>
+              <div class="card card-elevated fech-mb-card" style="border-top: 3px solid ${isSpeed ? '#f59e0b' : '#3b82f6'};">
+                <div class="fech-mb-header">
+                  <div class="fech-mb-info">
+                    <div class="fech-mb-title-row">
+                      <strong class="fech-mb-nome">${escapeHtml(m.nome)}</strong>
+                      <span class="badge-grupo-pedido ${isSpeed ? 'badge-grupo-speed' : 'badge-grupo-veloz'}" style="flex-shrink: 0;">${isSpeed ? 'SPEED' : 'VELOZ'}</span>
                     </div>
-                    <span style="font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 4px;">
+                    <span style="font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 4px; margin-top: 2px;">
                       ${SVG_ICONS.phone} <span>${formatarTelefone(m.telefone)}</span>
                     </span>
                   </div>
-                  <span style="font-size: 22px; font-weight: 800; color: #34d399;">R$ ${totalFmt}</span>
+                  <span class="fech-mb-valor">R$ ${totalFmt}</span>
                 </div>
-                <div style="background: var(--bg-surface); padding: 10px 12px; border-radius: var(--radius-sm); font-size: 13px; display: flex; justify-content: space-between;">
+                <div class="fech-mb-summary">
                   <span><strong>${m.total_entregas}</strong> entregas</span>
                   <span style="color: var(--text-muted);">${isSpeed ? 'Tabela Speed' : 'Tabela Oficial Veloz'}</span>
                 </div>
                 <div style="display: flex; flex-direction: column; gap: 8px;">
                   <!-- Chave Pix com botão de cópia automática -->
-                  <div style="background: rgba(245, 158, 11, 0.08); border: 1px dashed rgba(245, 158, 11, 0.35); border-radius: var(--radius-sm); padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px;">
-                    <div style="font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1;">
+                  <div class="fech-mb-pix">
+                    <div class="fech-mb-pix-info">
                       <span style="color: var(--text-muted); font-size: 10px; display: block; text-transform: uppercase; font-weight: 700;">Chave Pix:</span>
-                      <strong style="color: ${m.chave_pix ? 'var(--brand-gold-light)' : 'var(--text-muted)'}; font-family: monospace; font-size: 12px;">${m.chave_pix ? escapeHtml(m.chave_pix) : 'Não cadastrada'}</strong>
+                      <strong class="fech-mb-pix-val" style="color: ${m.chave_pix ? 'var(--brand-gold-light)' : 'var(--text-muted)'};">${m.chave_pix ? escapeHtml(m.chave_pix) : 'Não cadastrada'}</strong>
                     </div>
-                    <button type="button" class="btn btn-secondary btn-sm" style="padding: 4px 10px; font-size: 11px; font-weight: 700; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px;" onclick="copiarChavePixMotoboy('${escapeHtml(m.chave_pix || '')}')">
+                    <button type="button" class="btn btn-secondary btn-sm" style="flex-shrink: 0; padding: 4px 10px; font-size: 11px; font-weight: 700; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px;" onclick="copiarChavePixMotoboy('${escapeHtml(m.chave_pix || '')}')">
                       ${SVG_ICONS.copy}
                       <span>Copiar Pix</span>
                     </button>
                   </div>
 
                   <!-- Ações: WhatsApp & Confirmar Pagamento -->
-                  <div style="display: flex; gap: 8px;">
-                    <a class="btn btn-secondary btn-sm" style="flex: 1; text-align: center; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px;" href="https://wa.me/55${tel}?text=${msgWhats}" target="_blank">
+                  <div class="fech-mb-actions">
+                    <a class="btn btn-secondary btn-sm" style="text-align: center; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px;" href="https://wa.me/55${tel}?text=${msgWhats}" target="_blank">
                       ${SVG_ICONS.message}
                       <span>WhatsApp</span>
                     </a>
 
                     ${m.pagamento_confirmado ? `
-                      <button type="button" class="btn btn-success btn-sm" style="flex: 1.3; display: inline-flex; align-items: center; justify-content: center; gap: 6px; background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.4); cursor: pointer;" onclick="confirmarPagamentoAdmin(${m.motoboy_id}, '${escapeHtml(m.nome)}', ${m.total_taxas}, 'estornar')" title="Clique se desejar desfazer ou marcar como pendente">
+                      <button type="button" class="btn btn-success btn-sm" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.4); cursor: pointer;" onclick="confirmarPagamentoAdmin(${m.motoboy_id}, '${escapeHtml(m.nome)}', ${m.total_taxas}, 'estornar')" title="Clique se desejar desfazer ou marcar como pendente">
                         ${SVG_ICONS.check}
                         <span>Pago</span>
                       </button>
                     ` : `
-                      <button type="button" class="btn btn-gold btn-sm" style="flex: 1.3; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-weight: 800;" onclick="confirmarPagamentoAdmin(${m.motoboy_id}, '${escapeHtml(m.nome)}', ${m.total_taxas}, 'confirmar')">
+                      <button type="button" class="btn btn-gold btn-sm" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-weight: 800;" onclick="confirmarPagamentoAdmin(${m.motoboy_id}, '${escapeHtml(m.nome)}', ${m.total_taxas}, 'confirmar')">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-                        <span>Confirmar Pagamento</span>
+                        <span>Confirmar Pgto</span>
                       </button>
                     `}
                   </div>
@@ -5889,7 +6542,7 @@
           contEntregas.innerHTML = `<div class="empty-state"><div class="empty-state-title">Nenhuma entrega no período (${labelPeriodo})</div></div>`;
         } else {
           contEntregas.innerHTML = `
-            <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+            <table class="fech-detalhe-table" style="width: 100%; border-collapse: collapse; font-size: 13px;">
               <thead>
                 <tr style="border-bottom: 2px solid var(--border-subtle); color: var(--text-muted);">
                   <th style="padding: 8px 4px; text-align: left;">#Pedido</th>
@@ -5906,15 +6559,15 @@
                   const isSpeed = (e.grupo || 'VELOZ').toUpperCase() === 'SPEED';
                   return `
                     <tr style="border-bottom: 1px solid var(--border-subtle);">
-                      <td style="padding: 8px 4px; font-weight: 700;">#${e.numero_pedido}</td>
-                      <td style="padding: 8px 4px;">
+                      <td data-label="Pedido" style="padding: 8px 4px; font-weight: 700;">#${e.numero_pedido}</td>
+                      <td data-label="Grupo" style="padding: 8px 4px;">
                         <span class="badge-grupo-pedido ${isSpeed ? 'badge-grupo-speed' : 'badge-grupo-veloz'}">${isSpeed ? 'SPEED' : 'VELOZ'}</span>
                       </td>
-                      <td style="padding: 8px 4px;">${escapeHtml(e.cliente || '—')}</td>
-                      <td style="padding: 8px 4px; color: var(--text-muted);">${escapeHtml(e.bairro || '—')}</td>
-                      <td style="padding: 8px 4px;">${escapeHtml(e.motoboy ? e.motoboy.nome : '—')}</td>
-                      <td style="padding: 8px 4px; color: var(--text-muted);">${formatarDataHoraFechamento(e.data_fim || e.data_inicio)}</td>
-                      <td style="padding: 8px 4px; text-align: right; font-weight: 700; color: #34d399;">R$ ${e.taxa_repasse.toFixed(2).replace('.', ',')}</td>
+                      <td data-label="Cliente" style="padding: 8px 4px;">${escapeHtml(e.cliente || '—')}</td>
+                      <td data-label="Bairro" style="padding: 8px 4px; color: var(--text-muted);">${escapeHtml(e.bairro || '—')}</td>
+                      <td data-label="Motoboy" style="padding: 8px 4px;">${escapeHtml(e.motoboy ? e.motoboy.nome : '—')}</td>
+                      <td data-label="Horário" style="padding: 8px 4px; color: var(--text-muted);">${formatarDataHoraFechamento(e.data_fim || e.data_inicio)}</td>
+                      <td data-label="Taxa" style="padding: 8px 4px; text-align: right; font-weight: 700; color: #34d399;">R$ ${e.taxa_repasse.toFixed(2).replace('.', ',')}</td>
                     </tr>
                   `;
                 }).join('')}
