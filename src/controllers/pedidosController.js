@@ -442,8 +442,8 @@ async function webhookSpool(req, res) {
 
     const result = await db.execute(
       `INSERT INTO pedidos 
-       (numero_pedido, motoboy_id, status, origem, pedido_id_origem, cliente, endereco, bairro, taxa_entrega, telefone_cliente, localizador, texto_bruto, criado_em)
-       VALUES (?, NULL, 'disponivel', ?, ?, ?, ?, ?, ?, ?, ?, ?, DATETIME('now', '-3 hours'))`,
+       (numero_pedido, motoboy_id, status, origem, pedido_id_origem, cliente, endereco, bairro, taxa_entrega, telefone_cliente, localizador, texto_bruto, data_inicio, data_fim, criado_em)
+       VALUES (?, NULL, 'disponivel', ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, DATETIME('now', '-3 hours'))`,
       [cleanPedidoId, cleanOrigem, cleanPedidoId, cleanCliente, cleanEndereco, cleanBairro, taxaFinal, cleanTelefone, cleanLocalizador, cleanTextoBruto]
     );
 
@@ -750,7 +750,8 @@ async function assumirPedido(req, res) {
            grupo = ?, 
            bairro = ?,
            taxa_entrega = ?, 
-           data_inicio = DATETIME('now', '-3 hours') 
+           data_inicio = DATETIME('now', '-3 hours'),
+           data_fim = NULL
        WHERE id = ? AND (status IN ('disponivel', 'aguardando_retirada', 'pronto', 'em_preparo', 'confirmado') OR status IS NULL) AND (motoboy_id IS NULL OR motoboy_id = ?)`,
       [motoboyIdNum, grupoMotoboy, bairroCanonica, taxaRepasseCalculada, pedidoIdNum, motoboyIdNum]
     );
@@ -918,9 +919,13 @@ async function finalizarPedido(req, res) {
       );
     }
 
-    // Atualizar status e data_fim (Horário de Brasília)
+    // Atualizar status e data_fim (Horário de Brasília) e sanitizar eventual data_inicio legado em UTC
     const result = await db.execute(
-      `UPDATE pedidos SET status = 'entregue', data_fim = DATETIME('now', '-3 hours') WHERE id = ? AND motoboy_id = ? AND status = 'em_rota'`,
+      `UPDATE pedidos
+       SET status = 'entregue',
+           data_inicio = CASE WHEN data_inicio IS NOT NULL AND data_inicio <= DATETIME('now', '-3 hours') THEN data_inicio ELSE COALESCE(criado_em, DATETIME('now', '-3 hours')) END,
+           data_fim = DATETIME('now', '-3 hours')
+       WHERE id = ? AND motoboy_id = ? AND status = 'em_rota'`,
       [targetPedidoId, motoboyIdNum]
     );
 
@@ -974,7 +979,8 @@ async function abandonarPedido(req, res) {
       `UPDATE pedidos 
        SET status = 'disponivel', 
            motoboy_id = NULL, 
-           data_inicio = NULL 
+           data_inicio = NULL,
+           data_fim = NULL
        WHERE id = ? AND motoboy_id = ? AND status = 'em_rota'`,
       [targetPedidoId, motoboyIdNum]
     );
@@ -1122,13 +1128,15 @@ async function atualizarStatusPedido(req, res) {
     const params = [status];
 
     if (status === 'em_rota') {
-      updateSql += `, data_inicio = COALESCE(data_inicio, DATETIME('now', '-3 hours'))`;
+      updateSql += `, data_inicio = CASE WHEN status = 'em_rota' AND data_inicio IS NOT NULL AND data_inicio <= DATETIME('now', '-3 hours') THEN data_inicio ELSE DATETIME('now', '-3 hours') END, data_fim = NULL`;
       if (motoboyIdNum) {
         updateSql += `, motoboy_id = ?`;
         params.push(motoboyIdNum);
       }
     } else if (status === 'entregue') {
-      updateSql += `, data_fim = DATETIME('now', '-3 hours')`;
+      updateSql += `, data_inicio = CASE WHEN data_inicio IS NOT NULL AND data_inicio <= DATETIME('now', '-3 hours') THEN data_inicio ELSE COALESCE(criado_em, DATETIME('now', '-3 hours')) END, data_fim = CASE WHEN status = 'entregue' AND data_fim IS NOT NULL AND data_fim <= DATETIME('now', '-3 hours') THEN data_fim ELSE DATETIME('now', '-3 hours') END`;
+    } else if (['disponivel', 'aguardando_retirada', 'pronto', 'em_preparo', 'confirmado'].includes(status)) {
+      updateSql += `, data_inicio = NULL, data_fim = NULL`;
     }
 
     if (motoboyIdNum && status !== 'em_rota') {

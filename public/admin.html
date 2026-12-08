@@ -3511,10 +3511,60 @@
       }
     }
 
+    // ── Relógios reais por status (balcão / em rota / entregue) ─────────────
+    function parseTimestampBrtMs(ts) {
+      if (!ts) return NaN;
+      const s = String(ts).trim();
+      const iso = s.includes('T') ? s : s.replace(' ', 'T');
+      const temTz = /([zZ]|[+-]\d{2}:?\d{2})$/.test(iso);
+      return new Date(temTz ? iso : iso + '-03:00').getTime();
+    }
+
+    // Âncora do início do status no relógio do navegador, baseada nos segundos medidos pelo servidor
+    // (imune a relógio desajustado do celular/PC da cozinha).
+    function calcularInicioStatusClientMs(p, refMs = Date.now()) {
+      if (typeof p.tempo_status_segundos === 'number' && !isNaN(p.tempo_status_segundos)) {
+        return refMs - (Math.max(0, p.tempo_status_segundos) * 1000);
+      }
+      const base = p.status_desde || (p.status === 'entregue' ? (p.data_fim || p.data_inicio) : (p.status === 'em_rota' ? p.data_inicio : null)) || p.criado_em;
+      const ms = parseTimestampBrtMs(base);
+      return isNaN(ms) ? refMs : Math.min(ms, refMs);
+    }
+
+    function obterMinutosStatusAtual(p, nowMs = Date.now()) {
+      const ini = (typeof p._statusStartClientMs === 'number') ? p._statusStartClientMs : calcularInicioStatusClientMs(p, nowMs);
+      return Math.max(0, Math.floor((nowMs - ini) / 60000));
+    }
+
+    function formatarHoraCurtaBrt(ts) {
+      const ms = parseTimestampBrtMs(ts);
+      if (isNaN(ms)) return '--:--';
+      return new Date(ms).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' });
+    }
+
+    function obterTituloRelogioStatus(p, colTipo) {
+      if (colTipo === 'entregue') return `Entregue às ${formatarHoraCurtaBrt(p.status_desde || p.data_fim)}`;
+      if (colTipo === 'rota') return `Em rota desde ${formatarHoraCurtaBrt(p.status_desde || p.data_inicio)}`;
+      return `No balcão desde ${formatarHoraCurtaBrt(p.status_desde || p.criado_em)}`;
+    }
+
+    function atualizarRelogiosStatusDOM() {
+      const agora = Date.now();
+      document.querySelectorAll('.js-order-status-timer').forEach(el => {
+        const ini = Number(el.dataset.statusStartMs);
+        if (!ini) return;
+        const txt = Math.max(0, Math.floor((agora - ini) / 60000)) + ' min';
+        if (el.textContent !== txt) el.textContent = txt;
+      });
+    }
+
     function iniciarSistemaAdmin() {
       iniciarRelogio();
       iniciarMapaDashboard();
       carregarTudo();
+      if (!state.timerRelogiosStatus) {
+        state.timerRelogiosStatus = setInterval(atualizarRelogiosStatusDOM, 1000);
+      }
 
       // Polling inteligente adaptativo (8s ativo, 30s em background)
       function agendarPolling() {
@@ -3753,7 +3803,12 @@
         }
 
         if (pedidosRes && pedidosRes.success) {
-          state.pedidos = pedidosRes.pedidos || [];
+          const recebidoEmMs = Date.now();
+          state.pedidos = (pedidosRes.pedidos || []).map(p => {
+            p._statusStartClientMs = calcularInicioStatusClientMs(p, recebidoEmMs);
+            p.tempo_decorrido_minutos = obterMinutosStatusAtual(p, recebidoEmMs);
+            return p;
+          });
           // Preservar termos de busca ativos ao recarregar (não resetar filtros durante polling)
           const termoBuscaKanban = (document.getElementById('inputBuscaPedidos')?.value || '').trim();
           const termoBuscaHistorico = (document.getElementById('inputBuscaHistorico')?.value || '').trim();
@@ -3971,7 +4026,7 @@
           statusEl.className = `status-badge ${badge.classe}`;
         }
         if (addrEl) addrEl.textContent = `${p.endereco} ${p.bairro ? '— ' + p.bairro : ''}`;
-        if (etaEl) etaEl.innerHTML = `${SVG_ICONS.clock} <span>${p.tempo_decorrido_minutos} min decorridos</span>`;
+        if (etaEl) etaEl.innerHTML = `${SVG_ICONS.clock} <span>${obterMinutosStatusAtual(p)} min decorridos</span>`;
       }
 
       // Focar motoboy no mapa se houver
@@ -4469,7 +4524,7 @@
           ` : ''}
           ${motoboyInfo}
           <div class="order-meta">
-            <span style="display: flex; align-items: center; gap: 4px;">${SVG_ICONS.clock} <span>${p.tempo_decorrido_minutos} min</span></span>
+            <span style="display: flex; align-items: center; gap: 4px;" title="${escapeHtml(obterTituloRelogioStatus(p, colTipo))}">${SVG_ICONS.clock} <span class="js-order-status-timer" data-pedido-id="${p.id}" data-status-start-ms="${p._statusStartClientMs || ''}">${obterMinutosStatusAtual(p)} min</span></span>
             ${colTipo === 'aguardando' ? '' : `
             <span class="order-price" style="cursor: pointer; display: inline-flex; align-items: center; gap: 4px;" onclick="alterarTaxaPedidoPrompt(${p.id}, ${p.taxa_entrega || p.taxa_repasse || 0}); event.stopPropagation();" title="Clique para alterar a taxa deste pedido">
               <span>${taxaStr}</span>
@@ -4945,7 +5000,7 @@
               ${renderizarOrigemBadge(e.origem, e.texto_bruto)}
             </div>
             <span style="font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 4px;">
-              ${SVG_ICONS.clock} <span>Concluído em ${e.tempo_decorrido_minutos} min</span>
+              ${SVG_ICONS.clock} <span>${(e.duracao_entrega_minutos !== null && e.duracao_entrega_minutos !== undefined) ? 'Concluído em ' + e.duracao_entrega_minutos + ' min' : 'Entregue há ' + obterMinutosStatusAtual(e) + ' min'}</span>
             </span>
           </div>
           <div style="font-size: 13px; color: var(--text-secondary); margin: 4px 0;">

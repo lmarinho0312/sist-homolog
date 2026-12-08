@@ -189,8 +189,8 @@ async function processOrder(orderId, inlineOrderDetails = null) {
     } else {
       await db.execute(
         `INSERT INTO pedidos
-         (numero_pedido, origem, pedido_id_origem, cliente, endereco, bairro, taxa_entrega, telefone_cliente, localizador, status, texto_bruto, criado_em)
-         VALUES (?, 'CARDAPIO_WEB', ?, ?, ?, ?, ?, ?, ?, 'disponivel', ?, DATETIME('now', '-3 hours'))`,
+         (numero_pedido, origem, pedido_id_origem, cliente, endereco, bairro, taxa_entrega, telefone_cliente, localizador, status, texto_bruto, data_inicio, data_fim, criado_em)
+         VALUES (?, 'CARDAPIO_WEB', ?, ?, ?, ?, ?, ?, ?, 'disponivel', ?, NULL, NULL, DATETIME('now', '-3 hours'))`,
         [
           numeroExibicao,
           orderIdStr,

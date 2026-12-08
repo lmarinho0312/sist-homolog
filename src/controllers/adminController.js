@@ -30,7 +30,9 @@ async function obterPedidosEmRotaCached(db) {
   const { inicioTurnoHoje } = obterLimitesTurnoOperacional();
   const rows = await db.query(
     `SELECT id, numero_pedido, cliente, endereco, bairro, motoboy_id, data_inicio,
-            ROUND((julianday('now') - julianday(data_inicio)) * 1440) as minutos_em_rota
+            CAST(MAX(0, (julianday(DATETIME('now', '-3 hours')) - julianday(
+              CASE WHEN data_inicio IS NOT NULL AND data_inicio <= DATETIME('now', '-3 hours') THEN data_inicio ELSE COALESCE(criado_em, DATETIME('now', '-3 hours')) END
+            )) * 1440) AS INTEGER) as minutos_em_rota
      FROM pedidos 
      WHERE status = 'em_rota' 
        AND criado_em >= ?
@@ -189,7 +191,7 @@ async function getDashboardStats(req, res) {
       db.queryOne(`
         SELECT 
           COUNT(CASE WHEN (status IN ('disponivel', 'aguardando_retirada', 'pronto', 'em_preparo', 'confirmado') OR (status = 'em_entrega' AND motoboy_id IS NULL) OR status IS NULL) 
-                          AND motoboy_id IS NULL 
+                          AND (motoboy_id IS NULL OR status = 'aguardando_retirada')
                           AND status NOT IN ('entregue', 'expirado', 'cancelado') THEN 1 END) as aguardando,
           COUNT(CASE WHEN status = 'em_rota' OR (status = 'em_entrega' AND motoboy_id IS NOT NULL) THEN 1 END) as em_rota,
           COUNT(CASE WHEN status = 'entregue' THEN 1 END) as entregues,
@@ -245,13 +247,41 @@ async function listarTodosPedidos(req, res) {
     const cacheKey = `admin_pedidos_${qStatus}_${qBusca.trim()}_${qData}_${qExp}`;
     const cached = memoryCache.get(cacheKey);
     if (cached) {
-      return res.json(200, cached);
+      const deltaSec = Math.max(0, Math.floor((Date.now() - (cached._cachedAtMs || Date.now())) / 1000));
+      return res.json(200, {
+        success: cached.success,
+        total: cached.total,
+        server_timestamp: new Date().toISOString(),
+        pedidos: (cached.pedidos || []).map(p => {
+          const segAtual = Math.max(0, Number(p.tempo_status_segundos || 0) + deltaSec);
+          return {
+            ...p,
+            tempo_status_segundos: segAtual,
+            tempo_decorrido_minutos: Math.floor(segAtual / 60)
+          };
+        })
+      });
     }
 
     const db = getDb();
     await expirarPedidosPendentesDiasAnteriores(db);
 
     const { status, busca, data = 'hoje', incluir_expirados } = req.query || {};
+
+    const statusDesdeExpr = `
+      CASE
+        WHEN (p.status = 'em_rota' OR (p.status = 'em_entrega' AND p.motoboy_id IS NOT NULL)) THEN
+          CASE WHEN p.data_inicio IS NOT NULL AND p.data_inicio <= DATETIME('now', '-3 hours') THEN p.data_inicio ELSE COALESCE(p.criado_em, DATETIME('now', '-3 hours')) END
+        WHEN p.status = 'entregue' THEN
+          CASE
+            WHEN p.data_fim IS NOT NULL AND p.data_fim <= DATETIME('now', '-3 hours') THEN p.data_fim
+            WHEN p.data_inicio IS NOT NULL AND p.data_inicio <= DATETIME('now', '-3 hours') THEN p.data_inicio
+            ELSE COALESCE(p.criado_em, DATETIME('now', '-3 hours'))
+          END
+        ELSE
+          COALESCE(p.criado_em, DATETIME('now', '-3 hours'))
+      END
+    `;
 
     let query = `
       SELECT p.id, p.numero_pedido, p.status, p.origem, p.grupo, p.pedido_id_origem,
@@ -260,15 +290,13 @@ async function listarTodosPedidos(req, res) {
              p.texto_bruto, p.data_inicio, p.data_fim, p.criado_em,
              p.prestacao_status, p.prestacao_maquininha, p.prestacao_atualizado_em,
              m.id as motoboy_id, m.nome as motoboy_nome, m.telefone as motoboy_telefone, m.grupo as motoboy_grupo,
-             CASE 
-               WHEN (p.status = 'em_rota' OR (p.status = 'em_entrega' AND p.motoboy_id IS NOT NULL)) AND p.data_inicio IS NOT NULL THEN
-                  ROUND((julianday(DATETIME('now', '-3 hours')) - julianday(p.data_inicio)) * 1440)
-                WHEN p.status IN ('disponivel', 'aguardando_retirada', 'pronto', 'em_preparo', 'confirmado') OR (p.status = 'em_entrega' AND p.motoboy_id IS NULL) OR p.status IS NULL THEN
-                 ROUND((julianday(DATETIME('now', '-3 hours')) - julianday(COALESCE(p.criado_em, DATETIME('now', '-3 hours')))) * 1440)
-               WHEN p.status = 'entregue' AND p.data_fim IS NOT NULL AND p.data_inicio IS NOT NULL THEN
-                 ROUND((julianday(p.data_fim) - julianday(p.data_inicio)) * 1440)
-               ELSE 0
-             END as tempo_decorrido_minutos,
+             (${statusDesdeExpr}) as status_desde,
+             CAST(MAX(0, ROUND((julianday(DATETIME('now', '-3 hours')) - julianday(${statusDesdeExpr})) * 86400)) AS INTEGER) as tempo_status_segundos,
+             CASE
+               WHEN p.status = 'entregue' AND p.data_fim IS NOT NULL AND p.data_inicio IS NOT NULL AND p.data_inicio <= p.data_fim THEN
+                 CAST(MAX(0, ROUND((julianday(p.data_fim) - julianday(p.data_inicio)) * 1440)) AS INTEGER)
+               ELSE NULL
+             END as duracao_entrega_minutos,
              0 as total_pontos_gps
       FROM pedidos p
       LEFT JOIN motoboys m ON p.motoboy_id = m.id
@@ -303,7 +331,7 @@ async function listarTodosPedidos(req, res) {
 
     if (status && status !== 'todos' && status !== 'all') {
       if (status === 'aguardando' || status === 'disponivel' || status === 'balcao' || status === 'pronto') {
-        conditions.push(`(p.status IN ('disponivel', 'aguardando_retirada', 'pronto', 'em_preparo', 'confirmado') OR (p.status = 'em_entrega' AND p.motoboy_id IS NULL) OR p.status IS NULL) AND p.motoboy_id IS NULL AND (p.status != 'entregue' OR p.status IS NULL)`);
+        conditions.push(`(p.status IN ('disponivel', 'aguardando_retirada', 'pronto', 'em_preparo', 'confirmado') OR (p.status = 'em_entrega' AND p.motoboy_id IS NULL) OR p.status IS NULL) AND (p.motoboy_id IS NULL OR p.status = 'aguardando_retirada') AND (p.status != 'entregue' OR p.status IS NULL)`);
       } else if (status === 'em_rota') {
         conditions.push(`(p.status = 'em_rota' OR (p.status = 'em_entrega' AND p.motoboy_id IS NOT NULL))`);
       } else {
@@ -323,6 +351,7 @@ async function listarTodosPedidos(req, res) {
     const responseData = {
       success: true,
       total: pedidos.length,
+      server_timestamp: new Date().toISOString(),
       pedidos: pedidos.map(p => {
         const grupoEfetivo = (p.grupo === 'SPEED' || p.motoboy_grupo === 'SPEED') ? 'SPEED' : (p.grupo === 'VELOZ' || p.motoboy_grupo === 'VELOZ' ? 'VELOZ' : 'VELOZ');
         const repasse = obterTaxaRepasse(p.bairro, p.endereco, p.texto_bruto, grupoEfetivo);
@@ -333,6 +362,7 @@ async function listarTodosPedidos(req, res) {
         const valorPedidoReal = parsedOrder.total_pedido_real !== null
           ? parsedOrder.total_pedido_real
           : (parsedOrder.subtotal_real !== null ? parsedOrder.subtotal_real : 0);
+        const segStatus = Math.max(0, Math.floor(Number(p.tempo_status_segundos || 0)));
         return {
           id: p.id,
           numero_pedido: p.numero_pedido,
@@ -350,7 +380,12 @@ async function listarTodosPedidos(req, res) {
           data_inicio: p.data_inicio,
           data_fim: p.data_fim,
           criado_em: p.criado_em,
-          tempo_decorrido_minutos: Math.max(0, Math.round(Number(p.tempo_decorrido_minutos || 0))),
+          status_desde: p.status_desde || null,
+          tempo_status_segundos: segStatus,
+          tempo_decorrido_minutos: Math.floor(segStatus / 60),
+          duracao_entrega_minutos: (p.duracao_entrega_minutos !== null && p.duracao_entrega_minutos !== undefined)
+            ? Math.max(0, Math.round(Number(p.duracao_entrega_minutos)))
+            : null,
           motoboy: p.motoboy_id ? {
             id: p.motoboy_id,
             nome: p.motoboy_nome,
@@ -367,7 +402,7 @@ async function listarTodosPedidos(req, res) {
       })
     };
 
-    memoryCache.set(cacheKey, responseData, 8000);
+    memoryCache.set(cacheKey, { ...responseData, _cachedAtMs: Date.now() }, 8000);
     return res.json(200, responseData);
   } catch (error) {
     console.error('❌ Erro ao listar todos os pedidos:', error);
@@ -690,8 +725,8 @@ async function criarPedidoManual(req, res) {
 
     const result = await db.execute(
       `INSERT INTO pedidos 
-       (numero_pedido, motoboy_id, status, grupo, origem, pedido_id_origem, cliente, endereco, bairro, taxa_entrega, telefone_cliente, localizador, texto_bruto, criado_em)
-       VALUES (?, NULL, 'disponivel', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, DATETIME('now', '-3 hours'))`,
+       (numero_pedido, motoboy_id, status, grupo, origem, pedido_id_origem, cliente, endereco, bairro, taxa_entrega, telefone_cliente, localizador, texto_bruto, data_inicio, data_fim, criado_em)
+       VALUES (?, NULL, 'disponivel', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, DATETIME('now', '-3 hours'))`,
       [cleanPedidoId, cleanGrupo, cleanOrigem, cleanPedidoId, cleanCliente, cleanEndereco, cleanBairro, taxa, cleanTelefone, cleanLocalizador, cleanTextoBruto]
     );
 
@@ -1068,9 +1103,11 @@ async function atribuirPedidoMotoboy(req, res) {
     const params = [motoboyIdNum, grupoFinal, bairroCanonica, taxaFinal, statusFinal];
 
     if (statusFinal === 'em_rota') {
-      updateSql += `, data_inicio = DATETIME('now', '-3 hours'), data_fim = NULL`;
+      updateSql += `, data_inicio = CASE WHEN status = 'em_rota' AND data_inicio IS NOT NULL AND data_inicio <= DATETIME('now', '-3 hours') THEN data_inicio ELSE DATETIME('now', '-3 hours') END, data_fim = NULL`;
     } else if (statusFinal === 'entregue') {
-      updateSql += `, data_inicio = COALESCE(data_inicio, DATETIME('now', '-3 hours')), data_fim = DATETIME('now', '-3 hours')`;
+      updateSql += `, data_inicio = CASE WHEN data_inicio IS NOT NULL AND data_inicio <= DATETIME('now', '-3 hours') THEN data_inicio ELSE COALESCE(criado_em, DATETIME('now', '-3 hours')) END, data_fim = CASE WHEN status = 'entregue' AND data_fim IS NOT NULL AND data_fim <= DATETIME('now', '-3 hours') THEN data_fim ELSE DATETIME('now', '-3 hours') END`;
+    } else {
+      updateSql += `, data_inicio = NULL, data_fim = NULL`;
     }
 
     updateSql += ` WHERE id = ?`;

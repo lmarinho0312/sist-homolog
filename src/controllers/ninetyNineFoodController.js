@@ -123,8 +123,8 @@ async function injectOrderToDb(payload) {
     // Inserção de NOVO pedido ativo para a cozinha
     await db.execute(
       `INSERT INTO pedidos 
-       (numero_pedido, origem, pedido_id_origem, cliente, endereco, bairro, taxa_entrega, telefone_cliente, localizador, status, criado_em, texto_bruto)
-       VALUES (?, '99FOOD', ?, ?, ?, ?, ?, ?, ?, 'disponivel', DATETIME('now', '-3 hours'), ?)`,
+       (numero_pedido, origem, pedido_id_origem, cliente, endereco, bairro, taxa_entrega, telefone_cliente, localizador, status, data_inicio, data_fim, criado_em, texto_bruto)
+       VALUES (?, '99FOOD', ?, ?, ?, ?, ?, ?, ?, 'disponivel', NULL, NULL, DATETIME('now', '-3 hours'), ?)`,
       [numeroPedido, orderId, cliente, ruaCompleta, bairroFormatado, taxa, tel, loc, rawText]
     );
     console.log(`✅ [99Food] Novo pedido inserido via API no painel: #${numeroPedido} (${orderId})`);
@@ -151,7 +151,10 @@ async function finishOrderInDb(orderId) {
     // NUNCA fecha automaticamente pedidos que ainda estão no balcão sem motoboy atribuído (motoboy_id IS NULL),
     // garantindo que toda entrega seja vinculada ao motoboy responsável para contabilizar sua taxa.
     await db.execute(
-      `UPDATE pedidos SET status = 'entregue', data_fim = COALESCE(data_fim, DATETIME('now', '-3 hours'))
+      `UPDATE pedidos
+       SET status = 'entregue',
+           data_inicio = CASE WHEN data_inicio IS NOT NULL AND data_inicio <= DATETIME('now', '-3 hours') THEN data_inicio ELSE COALESCE(criado_em, DATETIME('now', '-3 hours')) END,
+           data_fim = COALESCE(data_fim, DATETIME('now', '-3 hours'))
        WHERE pedido_id_origem = ? AND origem = '99FOOD' AND motoboy_id IS NOT NULL AND status NOT IN ('em_rota', 'entregue')`,
       [String(orderId)]
     );
