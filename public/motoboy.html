@@ -1508,11 +1508,25 @@
       `;
     }
 
+    function formatarFaixaTrocoMotoboy(p, valorCobrar) {
+      if (!p || !p.pagamento || p.pagamento.metodo !== 'DINHEIRO') return '';
+      const trocoPara = Number(p.pagamento.troco_para || 0);
+      if (!(trocoPara > 0)) return '';
+      const valorTroco = Number(p.pagamento.valor_troco || (trocoPara > valorCobrar ? trocoPara - valorCobrar : 0));
+      return `
+        <div style="margin-top: 6px; padding: 5px 9px; border-radius: 6px; background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.35); color: #fbbf24; font-size: 11.5px; font-weight: 800; display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;">
+          <span>💵 Paga c/ R$ ${trocoPara.toFixed(2).replace('.', ',')}</span>
+          ${valorTroco > 0 ? `<span>Troco: R$ ${valorTroco.toFixed(2).replace('.', ',')}</span>` : ''}
+        </div>
+      `;
+    }
+
     function renderizarBlocoPrestacaoInline(p) {
       if (!p || !p.pagamento || p.pagamento.is_cartao_ou_dinheiro !== true) return '';
       const isDinheiro = p.pagamento.metodo === 'DINHEIRO';
       const valorCobrar = Number(p.pagamento.valor_cobrar || p.valor_pedido || 0);
       const valorFmt = valorCobrar > 0 ? `R$ ${valorCobrar.toFixed(2).replace('.', ',')}` : 'Ver comanda';
+      const trocoFaixaHtml = formatarFaixaTrocoMotoboy(p, valorCobrar);
       const prestStatus = p.prestacao_status || 'pendente';
 
       let acaoHtml = '';
@@ -1550,6 +1564,7 @@
               <strong style="font-size: 16px; font-weight: 900; color: var(--brand-gold-light);">${valorFmt}</strong>
             </div>
           </div>
+          ${trocoFaixaHtml}
           ${acaoHtml}
         </div>
       `;
@@ -1607,6 +1622,7 @@
         const isDinheiro = p.pagamento?.metodo === 'DINHEIRO';
         const valorCobrar = Number(p.pagamento?.valor_cobrar || p.valor_pedido || 0);
         const valorFmt = valorCobrar > 0 ? `R$ ${valorCobrar.toFixed(2).replace('.', ',')}` : 'Ver comanda';
+        const trocoFaixaHtml = formatarFaixaTrocoMotoboy(p, valorCobrar);
         const taxaRepasse = Number(p.taxa_entrega || 10).toFixed(2).replace('.', ',');
         const prestStatus = p.prestacao_status || 'pendente';
         const isEntregue = String(p.status || '').toLowerCase() === 'entregue';
@@ -1663,6 +1679,7 @@
                 <strong style="font-size: 16px; font-weight: 800; color: var(--brand-gold-light);">${valorFmt}</strong>
               </div>
             </div>
+            ${trocoFaixaHtml}
             ${pillContabilizadaHtml}
             ${statusBlocoHtml}
           </div>

@@ -1,6 +1,27 @@
 // Cache em memória por texto_bruto/id para evitar re-parse de JSON em listagens repetidas (economia de CPU)
 const parseCache = new Map();
 
+function montarPagamentoDinheiro(rotuloSemTroco, valorCobrar, trocoPara) {
+  const cobrarNum = Number(valorCobrar || 0);
+  const trocoParaNum = (trocoPara !== null && trocoPara !== undefined && Number(trocoPara) > 0)
+    ? Number(Number(trocoPara).toFixed(2))
+    : null;
+  const valorTroco = (trocoParaNum && trocoParaNum > cobrarNum)
+    ? Number((trocoParaNum - cobrarNum).toFixed(2))
+    : 0;
+
+  return {
+    metodo: 'DINHEIRO',
+    rotulo: trocoParaNum
+      ? `Dinheiro (Troco p/ R$ ${trocoParaNum.toFixed(2).replace('.', ',')})`
+      : rotuloSemTroco,
+    is_cartao_ou_dinheiro: true,
+    troco_para: trocoParaNum,
+    valor_troco: valorTroco,
+    valor_cobrar: cobrarNum
+  };
+}
+
 /**
  * Extrai itens reais (com quantidades, preços reais e opcionais), valores reais do pedido
  * e classificação detalhada da forma de pagamento para iFood, CardápioWeb, 99Food e comandas texto.
@@ -22,6 +43,7 @@ function extrairItensEPagamentoPedido(origem, textoBruto, cacheId = null) {
     rotulo: 'Não informado',
     is_cartao_ou_dinheiro: false,
     troco_para: null,
+    valor_troco: 0,
     valor_cobrar: 0
   };
 
@@ -89,13 +111,11 @@ function extrairItensEPagamentoPedido(origem, textoBruto, cacheId = null) {
         // Na 99Food: pay_type === 2 ou pay_method === 2 indica pagamento na entrega (Offline: Cartão ou Dinheiro)
         if (payType === 2 || payMethod === 2) {
           if (payChannel === 153) {
-            pagamento = {
-              metodo: 'DINHEIRO',
-              rotulo: 'Dinheiro (Entrega)',
-              is_cartao_ou_dinheiro: true,
-              troco_para: null,
-              valor_cobrar: valorCobrar99
-            };
+            const rawChange99 = orderInfo99.change_for ?? orderInfo99.price?.change_for ?? null;
+            const trocoPara99 = (rawChange99 !== null && Number(rawChange99) > 0)
+              ? Number((Number(rawChange99) / 100).toFixed(2))
+              : null;
+            pagamento = montarPagamentoDinheiro('Dinheiro (Entrega)', valorCobrar99, trocoPara99);
           } else if (payChannel === 262) {
             pagamento = {
               metodo: 'CARTAO',
@@ -174,13 +194,7 @@ function extrairItensEPagamentoPedido(origem, textoBruto, cacheId = null) {
           const changeFor = p0.change_for ? Number(p0.change_for) : null;
 
           if (pm === 'money' || pm === 'cash' || pm === 'dinheiro') {
-            pagamento = {
-              metodo: 'DINHEIRO',
-              rotulo: changeFor ? `Dinheiro (Troco p/ R$ ${changeFor.toFixed(2).replace('.', ',')})` : 'Dinheiro',
-              is_cartao_ou_dinheiro: true,
-              troco_para: changeFor,
-              valor_cobrar: valTotal
-            };
+            pagamento = montarPagamentoDinheiro('Dinheiro', valTotal, changeFor);
           } else if (pm === 'credit_card' || pm === 'debit_card' || pm === 'meal_voucher' || pm === 'food_voucher' || pm.includes('card') || pm.includes('cartao')) {
             const tipoCartao = pm === 'debit_card'
               ? 'Cartão de Débito'
@@ -223,13 +237,7 @@ function extrairItensEPagamentoPedido(origem, textoBruto, cacheId = null) {
           const brand = m.card?.brand ? ` (${m.card.brand})` : '';
 
           if (isOffline && (mMethod === 'CASH' || mMethod === 'DINHEIRO')) {
-            pagamento = {
-              metodo: 'DINHEIRO',
-              rotulo: changeFor ? `Dinheiro (Troco p/ R$ ${changeFor.toFixed(2).replace('.', ',')})` : 'Dinheiro (Entrega)',
-              is_cartao_ou_dinheiro: true,
-              troco_para: changeFor,
-              valor_cobrar: valTotal
-            };
+            pagamento = montarPagamentoDinheiro('Dinheiro (Entrega)', valTotal, changeFor);
           } else if (isOffline && (mMethod === 'CREDIT' || mMethod === 'DEBIT' || mMethod === 'MEAL_VOUCHER' || mMethod === 'FOOD_VOUCHER' || mMethod === 'CARD')) {
             const nomeCartao = mMethod === 'DEBIT' ? 'Cartão de Débito' : (mMethod === 'CREDIT' ? 'Cartão de Crédito' : 'Cartão / Vale');
             pagamento = {
@@ -287,7 +295,9 @@ function extrairItensEPagamentoPedido(origem, textoBruto, cacheId = null) {
     if (isPagoOnlineTexto) {
       pagamento = { metodo: 'ONLINE', rotulo: 'Pago Online', is_cartao_ou_dinheiro: false, troco_para: null, valor_cobrar: totalPedidoReal || 0 };
     } else if (/\b(?:DINHEIRO|ESP[EÉ]CIE|TROCO\s+PARA|TROCO\s+P\/)\b/i.test(rawStr)) {
-      pagamento = { metodo: 'DINHEIRO', rotulo: 'Dinheiro', is_cartao_ou_dinheiro: true, troco_para: null, valor_cobrar: totalPedidoReal || 0 };
+      const matchTrocoTexto = rawStr.match(/TROCO\s+(?:PARA|P\/)\s*:?\s*R?\$?\s*(\d+(?:[.,]\d{1,2})?)/i);
+      const trocoParaTexto = matchTrocoTexto ? parseFloat(matchTrocoTexto[1].replace(',', '.')) : null;
+      pagamento = montarPagamentoDinheiro('Dinheiro', totalPedidoReal || 0, trocoParaTexto);
     } else if (/\b(?:CART[AÃ]O|CR[EÉ]DITO|D[EÉ]BITO|MAQUININHA)\b/i.test(rawStr) && !upper.includes('ONLINE')) {
       pagamento = { metodo: 'CARTAO', rotulo: 'Cartão', is_cartao_ou_dinheiro: true, troco_para: null, valor_cobrar: totalPedidoReal || 0 };
     } else if (/\bPIX\b/i.test(rawStr)) {

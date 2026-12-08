@@ -2358,6 +2358,16 @@
               <span style="font-size: 12px; font-weight: 800; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.03em;">Total do Pedido</span>
               <strong style="font-size: 20px; font-weight: 800; color: var(--brand-gold-light);" id="dtlTotalValor">R$ 0,00</strong>
             </div>
+            <div id="dtlTrocoBox" style="display: none; margin-top: 4px; padding: 8px 10px; border-radius: var(--radius-sm); background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35); flex-direction: column; gap: 4px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: #fbbf24;">
+                <span>Cliente paga com</span>
+                <strong id="dtlTrocoParaValor">R$ 0,00</strong>
+              </div>
+              <div id="dtlTrocoLevarRow" style="display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; color: #fde68a; font-weight: 700;">
+                <span>Troco a levar</span>
+                <strong id="dtlTrocoLevarValor">R$ 0,00</strong>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -4816,6 +4826,13 @@
           const pillClass = isDinheiro ? 'pgto-pill pgto-pill-dinheiro' : 'pgto-pill pgto-pill-cartao';
           const pillSvg = isDinheiro ? SVG_PGTO.banknote : SVG_PGTO.creditCard;
           const valorCobrar = Number(p.pagamento?.valor_cobrar || p.valor_pedido || 0);
+          const trocoPara = Number(p.pagamento?.troco_para || 0);
+          const valorTroco = Number(p.pagamento?.valor_troco || (trocoPara > valorCobrar ? trocoPara - valorCobrar : 0));
+          const trocoHtml = (isDinheiro && trocoPara > 0)
+            ? `<div style="margin-top: 4px; font-size: 11.5px; font-weight: 700; color: #fbbf24; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.32); border-radius: 6px; padding: 3px 7px; display: inline-block;">
+                 Paga c/ R$ ${trocoPara.toFixed(2).replace('.', ',')}${valorTroco > 0 ? ` • Troco: R$ ${valorTroco.toFixed(2).replace('.', ',')}` : ''}
+               </div>`
+            : '';
           const grupoMb = (p.motoboy?.grupo || p.grupo || 'VELOZ').toUpperCase();
           const isSpeed = grupoMb === 'SPEED';
           const prestStatus = p.prestacao_status || 'pendente';
@@ -4908,6 +4925,7 @@
                   <span>${escapeHtml(p.pagamento?.rotulo || 'Cartão / Dinheiro')}</span>
                 </span>
                 <strong class="cd-valor">${valorCobrar > 0 ? 'R$ ' + valorCobrar.toFixed(2).replace('.', ',') : 'Ver comanda'}</strong>
+                ${trocoHtml}
               </div>
 
               <div>
@@ -5016,6 +5034,10 @@
           document.getElementById('dtlTotalValor').textContent = `R$ ${totalNum.toFixed(2).replace('.', ',')}`;
 
           const elPgto = document.getElementById('dtlPagamentoBadge');
+          const elTrocoBox = document.getElementById('dtlTrocoBox');
+          const elTrocoParaVal = document.getElementById('dtlTrocoParaValor');
+          const elTrocoLevarRow = document.getElementById('dtlTrocoLevarRow');
+          const elTrocoLevarVal = document.getElementById('dtlTrocoLevarValor');
           if (elPgto) {
             const pg = p.pagamento || {};
             const rotulo = pg.rotulo || 'Não informado';
@@ -5028,6 +5050,26 @@
             } else {
               elPgto.className = 'pgto-pill pgto-pill-online';
               elPgto.innerHTML = `${SVG_PGTO.smartphone} <span>${escapeHtml(rotulo)}</span>`;
+            }
+          }
+          if (elTrocoBox) {
+            const pg = p.pagamento || {};
+            const trocoParaDtl = Number(pg.troco_para || 0);
+            const valorCobrarDtl = Number(pg.valor_cobrar || totalNum || 0);
+            const valorTrocoDtl = Number(pg.valor_troco || (trocoParaDtl > valorCobrarDtl ? trocoParaDtl - valorCobrarDtl : 0));
+            if (pg.metodo === 'DINHEIRO' && trocoParaDtl > 0) {
+              elTrocoBox.style.display = 'flex';
+              if (elTrocoParaVal) elTrocoParaVal.textContent = `R$ ${trocoParaDtl.toFixed(2).replace('.', ',')}`;
+              if (elTrocoLevarRow && elTrocoLevarVal) {
+                if (valorTrocoDtl > 0) {
+                  elTrocoLevarRow.style.display = 'flex';
+                  elTrocoLevarVal.textContent = `R$ ${valorTrocoDtl.toFixed(2).replace('.', ',')}`;
+                } else {
+                  elTrocoLevarRow.style.display = 'none';
+                }
+              }
+            } else {
+              elTrocoBox.style.display = 'none';
             }
           }
 
