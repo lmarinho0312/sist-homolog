@@ -341,16 +341,46 @@
     .cd-kpi-amber { --cd-kpi-color: #f97316; --cd-kpi-bg: rgba(249, 115, 22, 0.14); }
     .cd-kpi-amber.alerta { border-color: rgba(249, 115, 22, 0.55); box-shadow: 0 0 0 1px rgba(249, 115, 22, 0.25), 0 0 22px rgba(249, 115, 22, 0.15); }
 
-    .cd-mb-grid { padding: 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
+    .cd-mb-grid { padding: 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 14px; align-items: stretch; }
     .cd-mb-card {
-      display: flex; flex-direction: column; gap: 12px; padding: 14px;
+      position: relative; overflow: hidden;
+      display: flex; flex-direction: column; gap: 11px; padding: 15px 16px;
       background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg);
       cursor: pointer; transition: all var(--transition-fast);
     }
+    .cd-mb-card::before {
+      content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px;
+      background: transparent; transition: background var(--transition-fast);
+    }
     .cd-mb-card:hover { border-color: rgba(245, 158, 11, 0.45); transform: translateY(-1px); }
-    .cd-mb-card.active-filter { border-color: var(--brand-gold); box-shadow: 0 0 18px rgba(245, 158, 11, 0.18); }
+    .cd-mb-card.alerta-informado { border-color: rgba(249, 115, 22, 0.45); }
+    .cd-mb-card.alerta-informado::before { background: linear-gradient(90deg, #f97316, #fbbf24); }
     .cd-mb-card.ok { border-color: rgba(16, 185, 129, 0.35); }
-    .cd-mb-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .cd-mb-card.ok::before { background: #10b981; }
+    .cd-mb-card.active-filter { border-color: var(--brand-gold); box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.45), 0 8px 22px rgba(245, 158, 11, 0.14); }
+    .cd-mb-header { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .cd-mb-identity { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+    .cd-mb-name-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .cd-mb-name {
+      font-size: 14.5px; font-weight: 800; color: var(--text-primary);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0;
+    }
+    .cd-mb-filter-pill {
+      font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+      color: var(--text-muted); background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border-subtle);
+      white-space: nowrap; flex-shrink: 0;
+    }
+    .cd-mb-card.active-filter .cd-mb-filter-pill {
+      color: var(--brand-gold-light); background: rgba(245, 158, 11, 0.16); border-color: rgba(245, 158, 11, 0.45);
+    }
+    .cd-mb-meta-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 11.5px; color: var(--text-muted); }
+    .cd-mb-total-bar {
+      display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+      padding: 9px 12px; border-radius: var(--radius-md);
+      background: rgba(255, 255, 255, 0.025); border: 1px solid var(--border-subtle);
+    }
+    .cd-mb-total-bar span { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
+    .cd-mb-total-bar strong { font-size: 19px; font-weight: 900; font-variant-numeric: tabular-nums; }
     .cd-avatar {
       width: 38px; height: 38px; border-radius: 50%; flex-shrink: 0;
       display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 15px;
@@ -358,9 +388,28 @@
     }
     .cd-avatar.sm { width: 28px; height: 28px; font-size: 12px; }
     .cd-mb-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .cd-mb-stat { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 8px 10px; }
-    .cd-mb-stat span { font-size: 11px; font-weight: 700; display: block; }
-    .cd-mb-stat strong { font-size: 14px; color: var(--text-primary); }
+    .cd-mb-stat {
+      background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: var(--radius-md);
+      padding: 8px 10px; transition: opacity var(--transition-fast);
+    }
+    .cd-mb-stat span { font-size: 11px; font-weight: 700; display: block; margin-bottom: 2px; }
+    .cd-mb-stat strong { font-size: 14px; font-weight: 800; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+    .cd-mb-stat.has-cartao { border-color: rgba(59, 130, 246, 0.36); background: rgba(59, 130, 246, 0.06); }
+    .cd-mb-stat.has-dinheiro { border-color: rgba(34, 197, 94, 0.36); background: rgba(34, 197, 94, 0.06); }
+    .cd-mb-stat.is-zero { opacity: 0.42; border-color: var(--border-subtle); background: var(--bg-card); }
+    .cd-mb-troco-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 6px 10px; border-radius: var(--radius-sm);
+      background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.28);
+      font-size: 11.5px; font-weight: 700; color: #fbbf24;
+    }
+    .cd-mb-notice-informado {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 6px 10px; border-radius: var(--radius-sm);
+      background: rgba(249, 115, 22, 0.14); border: 1px solid rgba(249, 115, 22, 0.42);
+      font-size: 11.5px; font-weight: 800; color: #fb923c; white-space: nowrap;
+    }
+    .cd-mb-footer { margin-top: auto; padding-top: 2px; }
 
     .cd-list-head, .cd-row {
       display: grid;
@@ -4641,6 +4690,18 @@
         elCardInformados.classList.toggle('alerta', qtdInformadosMotoboy > 0);
       }
 
+      const formatarNomeMotoboyCard = (nomeRaw) => {
+        const s = String(nomeRaw || 'Motoboy').trim();
+        if (!s) return 'Motoboy';
+        if (s === s.toUpperCase() && s.length > 3) {
+          const conectivos = new Set(['de', 'da', 'do', 'das', 'dos', 'e']);
+          return s.toLowerCase().split(/\s+/).map((w, idx) =>
+            (idx > 0 && conectivos.has(w)) ? w : (w.charAt(0).toUpperCase() + w.slice(1))
+          ).join(' ');
+        }
+        return s;
+      };
+
       const panelResumoMb = document.getElementById('panelCDResumoMotoboys');
       const boxResumoMb = document.getElementById('containerCDResumoMotoboys');
       if (panelResumoMb && boxResumoMb) {
@@ -4656,9 +4717,12 @@
                 grupo: (p.motoboy.grupo || p.grupo || 'VELOZ').toUpperCase(),
                 qtd: 0,
                 qtdCartao: 0,
+                qtdCartaoPendente: 0,
                 cartao: 0,
                 qtdDinheiro: 0,
+                qtdDinheiroPendente: 0,
                 dinheiro: 0,
+                trocoTotal: 0,
                 qtdConfirmados: 0,
                 qtdInformadosMotoboy: 0,
                 qtdTurnoAnterior: 0,
@@ -4666,19 +4730,29 @@
               };
             }
             const v = Number(p.pagamento?.valor_cobrar || p.valor_pedido || 0);
+            const isConfirmadoPedido = p.prestacao_status === 'confirmado_cozinha';
             porMb[mId].qtd++;
             if (p.pagamento?.metodo === 'CARTAO') {
               porMb[mId].qtdCartao++;
               porMb[mId].cartao += v;
+              if (!isConfirmadoPedido) porMb[mId].qtdCartaoPendente++;
             }
             if (p.pagamento?.metodo === 'DINHEIRO') {
               porMb[mId].qtdDinheiro++;
               porMb[mId].dinheiro += v;
+              if (!isConfirmadoPedido) porMb[mId].qtdDinheiroPendente++;
+              if (!isConfirmadoPedido || state.cdSituacao === 'historico') {
+                const trocoParaPedido = Number(p.pagamento?.troco_para || 0);
+                const valorTrocoPedido = Number(p.pagamento?.valor_troco || (trocoParaPedido > v ? trocoParaPedido - v : 0));
+                if (valorTrocoPedido > 0) {
+                  porMb[mId].trocoTotal += valorTrocoPedido;
+                }
+              }
             }
-            if (p.de_turno_anterior && p.prestacao_status !== 'confirmado_cozinha') {
+            if (p.de_turno_anterior && !isConfirmadoPedido) {
               porMb[mId].qtdTurnoAnterior++;
             }
-            if (p.prestacao_status === 'confirmado_cozinha') {
+            if (isConfirmadoPedido) {
               porMb[mId].qtdConfirmados++;
             } else {
               porMb[mId].idsPendentes.push(p.id);
@@ -4688,78 +4762,106 @@
             }
           });
 
+          const listaMotoboys = Object.values(porMb).sort((a, b) => {
+            if (b.qtdInformadosMotoboy !== a.qtdInformadosMotoboy) return b.qtdInformadosMotoboy - a.qtdInformadosMotoboy;
+            if ((b.idsPendentes.length > 0) !== (a.idsPendentes.length > 0)) return b.idsPendentes.length - a.idsPendentes.length;
+            return (b.cartao + b.dinheiro) - (a.cartao + a.dinheiro);
+          });
+
           panelResumoMb.style.display = 'flex';
-          boxResumoMb.innerHTML = Object.values(porMb).map(m => {
+          boxResumoMb.innerHTML = listaMotoboys.map(m => {
             const isSpeed = m.grupo === 'SPEED';
             const isSelected = String(filtroMb) === String(m.id);
             const totalMb = (m.cartao + m.dinheiro).toFixed(2).replace('.', ',');
             const todosConfirmados = m.idsPendentes.length === 0;
+            const temInformado = !todosConfirmados && m.qtdInformadosMotoboy > 0;
             const idsStr = m.idsPendentes.join(',');
-            const inicial = String(m.nome || 'M').trim().charAt(0).toUpperCase();
+            const nomeExibicao = formatarNomeMotoboyCard(m.nome);
+            const inicial = String(nomeExibicao || 'M').trim().charAt(0).toUpperCase();
 
-            let rodapeConferenciaHtml = '';
-            if (todosConfirmados) {
-              rodapeConferenciaHtml = `
-                <div style="background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.4); border-radius: var(--radius-md); padding: 9px 12px; display: flex; align-items: center; justify-content: center; gap: 6px; color: #34d399; font-size: 12px; font-weight: 800;">
-                  ${SVG_ICONS.check}
-                  <span>Tudo Conferido na Cozinha (${m.qtd}/${m.qtd})</span>
-                </div>
-              `;
-            } else if (m.qtdInformadosMotoboy > 0) {
-              rodapeConferenciaHtml = `
-                <div style="display: flex; flex-direction: column; gap: 6px;" onclick="event.stopPropagation()">
-                  <div style="background: rgba(249, 115, 22, 0.16); border: 1px solid rgba(249, 115, 22, 0.5); border-radius: var(--radius-sm); padding: 6px 10px; font-size: 11px; font-weight: 800; color: #fb923c; display: flex; align-items: center; justify-content: space-between;">
-                    <span>🔔 Motoboy informou entrega (${m.qtdInformadosMotoboy})</span>
-                    <span>Conferir na Cozinha!</span>
-                  </div>
-                  <button type="button" class="cd-btn-confirmar" style="width: 100%; justify-content: center; padding: 9px 12px;" onclick="confirmarPrestacaoLoteCozinha(${m.id}, '${escapeHtml(m.nome)}', '${idsStr}')">
-                    ${SVG_ICONS.check}
-                    <span>Confirmar Recebido + Maquininha (${m.idsPendentes.length})</span>
-                  </button>
-                </div>
-              `;
-            } else {
-              rodapeConferenciaHtml = `
-                <div onclick="event.stopPropagation()">
-                  <button type="button" class="cd-btn-confirmar" style="width: 100%; justify-content: center; padding: 9px 12px;" onclick="confirmarPrestacaoLoteCozinha(${m.id}, '${escapeHtml(m.nome)}', '${idsStr}')">
-                    ${SVG_ICONS.check}
-                    <span>Confirmar Todos na Cozinha (${m.idsPendentes.length})</span>
-                  </button>
-                </div>
-              `;
+            const qtdPend = m.idsPendentes.length;
+            const statusResumoStr = todosConfirmados
+              ? `${m.qtdConfirmados}/${m.qtd} ${m.qtd === 1 ? 'conferido' : 'conferidos'}`
+              : `${qtdPend} ${qtdPend === 1 ? 'pendente' : 'pendentes'}`;
+
+            let rotuloBtnLote = `Confirmar Todos (${qtdPend})`;
+            if (m.qtdCartaoPendente > 0 && m.qtdDinheiroPendente > 0) {
+              rotuloBtnLote = `Confirmar Cartão + Dinheiro (${qtdPend})`;
+            } else if (m.qtdDinheiroPendente > 0) {
+              rotuloBtnLote = `Confirmar Dinheiro (${qtdPend})`;
+            } else if (m.qtdCartaoPendente > 0) {
+              rotuloBtnLote = `Confirmar Cartão + Maquininha (${qtdPend})`;
             }
 
+            const noticeInformadoHtml = temInformado
+              ? `<div class="cd-mb-notice-informado">
+                   <span>🔔 ${m.qtdInformadosMotoboy} ${m.qtdInformadosMotoboy === 1 ? 'entrega informada' : 'entregas informadas'}</span>
+                   <span style="opacity: 0.9;">Conferir agora</span>
+                 </div>`
+              : '';
+
+            const trocoResumoHtml = m.trocoTotal > 0
+              ? `<div class="cd-mb-troco-bar">
+                   <span>💵 Troco enviado</span>
+                   <strong>R$ ${m.trocoTotal.toFixed(2).replace('.', ',')}</strong>
+                 </div>`
+              : '';
+
+            const rodapeConferenciaHtml = todosConfirmados
+              ? `<div class="cd-mb-footer">
+                   <div style="background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.4); border-radius: var(--radius-md); padding: 9px 12px; display: flex; align-items: center; justify-content: center; gap: 6px; color: #34d399; font-size: 12px; font-weight: 800;">
+                     ${SVG_ICONS.check}
+                     <span>Tudo Conferido na Cozinha (${m.qtd}/${m.qtd})</span>
+                   </div>
+                 </div>`
+              : `<div class="cd-mb-footer" onclick="event.stopPropagation()">
+                   <button type="button" class="cd-btn-confirmar" style="width: 100%; justify-content: center; padding: 9px 12px;" onclick="confirmarPrestacaoLoteCozinha(${m.id}, '${escapeHtml(m.nome)}', '${idsStr}')">
+                     ${SVG_ICONS.check}
+                     <span>${rotuloBtnLote}</span>
+                   </button>
+                 </div>`;
+
+            const cardClasses = [
+              'cd-mb-card',
+              isSelected ? 'active-filter' : '',
+              todosConfirmados ? 'ok' : (temInformado ? 'alerta-informado' : '')
+            ].filter(Boolean).join(' ');
+
             return `
-              <div class="cd-mb-card ${isSelected ? 'active-filter' : ''} ${todosConfirmados ? 'ok' : ''}" onclick="selecionarMotoboyCardCD('${m.id}')">
-                <div class="cd-mb-top">
-                  <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
-                    <div class="cd-avatar">${escapeHtml(inicial)}</div>
-                    <div style="min-width: 0;">
-                      <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-                        <strong style="font-size: 15px; color: var(--text-primary);">${escapeHtml(m.nome)}</strong>
-                        <span class="badge-grupo-pedido ${isSpeed ? 'badge-grupo-speed' : 'badge-grupo-veloz'}">${isSpeed ? 'SPEED' : 'VELOZ'}</span>
-                        ${m.qtdTurnoAnterior > 0 ? `<span class="cd-tag-antigo" title="Possui pendência de turno anterior">⚠️ ${m.qtdTurnoAnterior} de turno anterior</span>` : ''}
-                      </div>
-                      <span style="font-size: 12px; color: var(--text-muted);">${m.idsPendentes.length > 0 ? `${m.idsPendentes.length} pendente(s) de conferência` : `${m.qtdConfirmados}/${m.qtd} confirmados`}</span>
+              <div class="${cardClasses}" onclick="selecionarMotoboyCardCD('${m.id}')" title="Clique para filtrar os pedidos de ${escapeHtml(nomeExibicao)}">
+                <div class="cd-mb-header">
+                  <div class="cd-avatar">${escapeHtml(inicial)}</div>
+                  <div class="cd-mb-identity">
+                    <div class="cd-mb-name-row">
+                      <strong class="cd-mb-name" title="${escapeHtml(m.nome)}">${escapeHtml(nomeExibicao)}</strong>
+                      <span class="badge-grupo-pedido ${isSpeed ? 'badge-grupo-speed' : 'badge-grupo-veloz'}">${isSpeed ? 'SPEED' : 'VELOZ'}</span>
+                      <span class="cd-mb-filter-pill">${isSelected ? 'Filtrado ✓' : 'Filtrar ▾'}</span>
+                    </div>
+                    <div class="cd-mb-meta-row">
+                      <span>${statusResumoStr}</span>
+                      ${m.qtdTurnoAnterior > 0 ? `<span class="cd-tag-antigo" title="Possui pendência de turno anterior">⚠️ ${m.qtdTurnoAnterior} turno anterior</span>` : ''}
                     </div>
                   </div>
-                  <div style="text-align: right; flex-shrink: 0;">
-                    <span style="font-size: 10px; font-weight: 800; color: var(--text-muted); text-transform: uppercase; display: block;">Total</span>
-                    <strong style="font-size: 19px; font-weight: 900; color: ${todosConfirmados ? '#34d399' : 'var(--brand-gold-light)'};">R$ ${totalMb}</strong>
-                  </div>
+                </div>
+
+                <div class="cd-mb-total-bar">
+                  <span>${todosConfirmados ? 'Total conferido' : 'Total a conferir'}</span>
+                  <strong style="color: ${todosConfirmados ? '#34d399' : 'var(--brand-gold-light)'};">R$ ${totalMb}</strong>
                 </div>
 
                 <div class="cd-mb-stats">
-                  <div class="cd-mb-stat" style="border-color: rgba(59, 130, 246, 0.28);">
+                  <div class="cd-mb-stat ${m.qtdCartao > 0 ? 'has-cartao' : 'is-zero'}">
                     <span style="color: #60a5fa;">💳 Cartão (${m.qtdCartao})</span>
                     <strong>R$ ${m.cartao.toFixed(2).replace('.', ',')}</strong>
                   </div>
-                  <div class="cd-mb-stat" style="border-color: rgba(34, 197, 94, 0.28);">
+                  <div class="cd-mb-stat ${m.qtdDinheiro > 0 ? 'has-dinheiro' : 'is-zero'}">
                     <span style="color: #4ade80;">💵 Dinheiro (${m.qtdDinheiro})</span>
                     <strong>R$ ${m.dinheiro.toFixed(2).replace('.', ',')}</strong>
                   </div>
                 </div>
 
+                ${trocoResumoHtml}
+                ${noticeInformadoHtml}
                 ${rodapeConferenciaHtml}
               </div>
             `;
