@@ -1,0 +1,1361 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Ao Ponto — Gestão Administrativa (Compras &amp; Financeiro)</title>
+  <meta name="theme-color" content="#0a0b0d">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Gestão ADM">
+  <link rel="manifest" href="/manifest-gestao.json">
+  <link rel="apple-touch-icon" href="/assets/icon-512.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/assets/icon-192.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="/assets/icon-512.png">
+  <link rel="shortcut icon" href="/favicon.ico">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/design-system.css">
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg-app, #0a0b0d);
+      color: var(--text-primary, #f4f4f5);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      padding-bottom: calc(env(safe-area-inset-bottom, 16px) + 28px);
+    }
+
+    /* HEADER TOPO */
+    .gestao-header {
+      position: sticky;
+      top: 0;
+      z-index: 90;
+      background: rgba(15, 16, 20, 0.94);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: max(env(safe-area-inset-top, 10px), 10px) 18px 10px;
+    }
+
+    .gestao-header-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .gestao-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .gestao-logo {
+      height: 34px;
+      width: auto;
+      object-fit: contain;
+    }
+    .gestao-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--text-primary);
+      line-height: 1.2;
+    }
+    .gestao-sub {
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .gestao-tabs {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-surface-card);
+      border: 1px solid var(--border-subtle);
+      padding: 4px;
+      border-radius: 12px;
+    }
+    .gestao-tab-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      border: none;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+    }
+    .gestao-tab-btn:hover { color: var(--text-primary); }
+    .gestao-tab-btn.active {
+      background: linear-gradient(135deg, var(--brand-gold-light), var(--brand-gold));
+      color: #0f0f0f;
+      box-shadow: 0 4px 14px rgba(245, 158, 11, 0.3);
+    }
+
+    .adm-nav-badge, .fin-nav-badge {
+      display: none;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 10px;
+    }
+    .adm-nav-badge {
+      background: rgba(245, 158, 11, 0.22);
+      border: 1px solid rgba(245, 158, 11, 0.5);
+      color: #fbbf24;
+    }
+    .gestao-tab-btn.active .adm-nav-badge,
+    .gestao-tab-btn.active .fin-nav-badge {
+      background: rgba(15, 15, 15, 0.25);
+      border-color: rgba(15, 15, 15, 0.35);
+      color: #0f0f0f;
+    }
+    .fin-nav-badge.is-urgent {
+      background: rgba(239, 68, 68, 0.28);
+      border: 1px solid rgba(239, 68, 68, 0.7);
+      color: #fecaca;
+    }
+    .fin-nav-badge.is-warning {
+      background: rgba(245, 158, 11, 0.22);
+      border: 1px solid rgba(245, 158, 11, 0.55);
+      color: #fbbf24;
+    }
+
+    .gestao-container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 18px 16px;
+    }
+
+    .view-section { display: none; }
+    .view-section.active { display: block; }
+
+    /* AUTH OVERLAY */
+    .admin-auth-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 99999;
+      background: rgba(10, 11, 13, 0.96);
+      backdrop-filter: blur(12px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      transition: opacity 0.25s, visibility 0.25s;
+    }
+    .admin-auth-card {
+      width: 100%;
+      max-width: 400px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-gold);
+      border-radius: 16px;
+      padding: 32px 24px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.65);
+    }
+    .admin-auth-logo {
+      max-width: 130px;
+      height: auto;
+      margin: 0 auto 14px;
+      display: block;
+    }
+
+    /* CARDS & KPIS COMPARTILHADOS */
+    .cd-kpis {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .cd-kpi {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px;
+      border-radius: var(--radius-md);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+    }
+    .cd-kpi-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(255,255,255,0.04);
+      flex-shrink: 0;
+    }
+    .cd-kpi-gold .cd-kpi-icon { color: #fbbf24; background: rgba(245, 158, 11, 0.14); }
+    .cd-kpi-green .cd-kpi-icon { color: #34d399; background: rgba(16, 185, 129, 0.14); }
+    .cd-kpi-blue .cd-kpi-icon { color: #60a5fa; background: rgba(59, 130, 246, 0.14); }
+    .cd-kpi-amber .cd-kpi-icon { color: #fb923c; background: rgba(249, 115, 22, 0.14); }
+    .cd-kpi-body { display: flex; flex-direction: column; min-width: 0; }
+    .cd-kpi-label { font-size: 11px; color: var(--text-muted); font-weight: 600; }
+    .cd-kpi-value { font-size: 20px; font-weight: 800; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+    .cd-kpi-sub { font-size: 11.5px; color: var(--text-secondary); font-weight: 600; }
+
+    .cd-type-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+    .cd-type-pill {
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface-elevated);
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .cd-type-pill.active {
+      background: rgba(245, 158, 11, 0.18);
+      border-color: var(--brand-gold);
+      color: var(--brand-gold-light);
+    }
+
+    /* ALERTAS & BADGE IA */
+    .fin-ai-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-top: 6px;
+    }
+    .fin-ai-pill.is-on {
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      color: #6ee7b7;
+    }
+    .fin-ai-pill.is-off {
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      color: #fde68a;
+    }
+
+    .fin-alert-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      border-radius: var(--radius-md);
+      font-size: 13px;
+    }
+    .fin-alert-banner.is-urgent {
+      background: linear-gradient(90deg, rgba(239, 68, 68, 0.2), rgba(245, 158, 11, 0.14));
+      border: 1px solid rgba(239, 68, 68, 0.55);
+      color: #fecaca;
+    }
+
+    /* COMPRAS */
+    .compras-quickadd-grid {
+      display: grid;
+      grid-template-columns: minmax(190px, 2fr) 82px 88px 170px auto auto;
+      gap: 8px;
+      align-items: center;
+    }
+    .compras-autocomplete-wrap { position: relative; }
+    .compras-sugestoes-box {
+      display: none;
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      right: 0;
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-gold);
+      border-radius: var(--radius-md);
+      box-shadow: 0 12px 30px rgba(0,0,0,0.7);
+      z-index: 70;
+      max-height: 240px;
+      overflow-y: auto;
+    }
+    .compras-sugestao-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 12px;
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      text-align: left;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .compras-sugestao-row:hover { background: rgba(245, 158, 11, 0.12); }
+
+    .compras-priority-btn {
+      height: 38px;
+      padding: 0 12px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface-elevated);
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .compras-priority-btn.is-urgente {
+      background: rgba(239, 68, 68, 0.2);
+      border-color: rgba(239, 68, 68, 0.6);
+      color: #fca5a5;
+    }
+
+    .compras-chips-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .compras-quick-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .compras-quick-chip:hover { border-color: var(--brand-gold); color: var(--brand-gold-light); }
+    .compras-quick-chip small { color: var(--text-muted); font-size: 10.5px; }
+
+    .compras-checklist { display: flex; flex-direction: column; gap: 8px; padding: 12px; }
+    .compras-item-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+    }
+    .compras-item-card.is-urgente { border-left: 3px solid #ef4444; }
+    .compras-item-card.is-falta { border-left: 3px solid #f97316; background: rgba(249, 115, 22, 0.06); }
+    .compras-item-card.is-comprado { opacity: 0.68; border-color: rgba(16, 185, 129, 0.25); }
+    .compras-item-card.is-comprado .compras-item-name { text-decoration: line-through; color: var(--text-muted); }
+    .compras-item-main { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1; }
+    .compras-checkbox-toggle {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 2px solid var(--border-gold);
+      background: transparent;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .compras-checkbox-toggle.checked { background: #10b981; border-color: #10b981; color: #fff; }
+    .compras-item-info { min-width: 0; flex: 1; }
+    .compras-item-title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .compras-item-name { font-size: 14.5px; font-weight: 700; color: var(--text-primary); }
+    .compras-qtd-badge {
+      font-size: 12px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: rgba(245, 158, 11, 0.14);
+      color: var(--brand-gold-light);
+    }
+    .compras-status-pill { font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px; }
+    .compras-status-pill.pill-pendente { background: rgba(148, 163, 184, 0.15); color: #cbd5e1; }
+    .compras-status-pill.pill-comprado { background: rgba(16, 185, 129, 0.18); color: #34d399; }
+    .compras-status-pill.pill-falta { background: rgba(249, 115, 22, 0.2); color: #fdba74; }
+    .compras-status-pill.pill-urgente { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+    .compras-item-meta { font-size: 11.5px; color: var(--text-muted); margin-top: 4px; display: flex; gap: 6px; flex-wrap: wrap; }
+    .compras-item-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex-shrink: 0; }
+    .compras-cat-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    /* FINANCEIRO & DETALHES DE PAGAMENTO */
+    .fin-actions-bar { display: flex; flex-wrap: wrap; gap: 8px; }
+    .fin-kpi-card.is-alerting {
+      border-color: rgba(239, 68, 68, 0.65) !important;
+      box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.25), 0 8px 24px rgba(239, 68, 68, 0.15);
+    }
+    .fin-contas-list { display: flex; flex-direction: column; gap: 10px; padding: 12px; }
+    .fin-conta-card {
+      padding: 14px 16px;
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .fin-conta-card.is-atrasado { border-left: 4px solid #ef4444; background: rgba(239, 68, 68, 0.06); }
+    .fin-conta-card.is-hoje { border-left: 4px solid #f59e0b; background: rgba(245, 158, 11, 0.06); }
+    .fin-conta-card.is-pago { opacity: 0.72; border-left: 4px solid #10b981; }
+    .fin-conta-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+    .fin-conta-valor {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--brand-gold-light);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .fin-status-pill { font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px; }
+    .fin-status-pill.pill-atrasado { background: rgba(239, 68, 68, 0.22); color: #fca5a5; }
+    .fin-status-pill.pill-hoje { background: rgba(245, 158, 11, 0.25); color: #fde68a; }
+    .fin-status-pill.pill-proximo { background: rgba(234, 179, 8, 0.16); color: #fef08a; }
+    .fin-status-pill.pill-futuro { background: rgba(148, 163, 184, 0.15); color: #cbd5e1; }
+    .fin-status-pill.pill-pago { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; }
+    .fin-cat-tag {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(255,255,255,0.05);
+      color: var(--text-muted);
+    }
+    .fin-linha-preview {
+      margin-top: 6px;
+      font-family: monospace;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      background: rgba(0,0,0,0.28);
+      padding: 6px 8px;
+      border-radius: 6px;
+      word-break: break-all;
+    }
+    .fin-conta-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+    .fin-decode-feedback {
+      padding: 9px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      margin-bottom: 12px;
+      line-height: 1.45;
+    }
+    .fin-decode-feedback.is-ok { background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.45); color: #6ee7b7; }
+    .fin-decode-feedback.is-warn { background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.45); color: #fde68a; }
+    .fin-decode-feedback.is-err { background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.45); color: #fca5a5; }
+
+    /* Modal Detalhes Completos de Pagamento */
+    .fin-detail-hero {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border-subtle);
+      margin-bottom: 12px;
+    }
+    .fin-detail-money-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .fin-detail-mini {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .fin-detail-mini span { font-size: 10.5px; color: var(--text-muted); }
+    .fin-detail-mini strong { font-size: 13px; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+    .fin-detail-copy-box {
+      background: rgba(0,0,0,0.3);
+      border: 1px solid var(--border-gold);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+    }
+    .fin-detail-code {
+      font-family: monospace;
+      font-size: 12.5px;
+      color: var(--text-primary);
+      word-break: break-all;
+      line-height: 1.45;
+    }
+    .fin-detail-kv-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .fin-detail-kv {
+      background: rgba(255,255,255,0.02);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .fin-detail-k { font-size: 10.5px; color: var(--text-muted); text-transform: uppercase; font-weight: 700; }
+    .fin-detail-v { font-size: 12.5px; color: var(--text-primary); font-weight: 600; word-break: break-word; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .fin-inline-copy {
+      border: 1px solid var(--border-subtle);
+      background: rgba(255,255,255,0.05);
+      color: var(--brand-gold-light);
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .fin-detail-instructions {
+      background: rgba(245, 158, 11, 0.08);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+    }
+    .fin-detail-footer {
+      border-top: 1px solid var(--border-subtle);
+      padding-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    @media (max-width: 900px) {
+      .cd-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .compras-quickadd-grid { grid-template-columns: 1fr 1fr; }
+      .compras-autocomplete-wrap { grid-column: 1 / -1; }
+      .compras-item-card { flex-direction: column; align-items: stretch; }
+      .compras-item-actions { justify-content: flex-end; }
+      .fin-conta-top { flex-direction: column; }
+      .fin-detail-money-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .fin-detail-kv-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <!-- LOGIN OVERLAY -->
+  <div id="adminAuthOverlay" class="admin-auth-overlay">
+    <div class="admin-auth-card">
+      <img src="/assets/logo-dark-theme.png" alt="Ao Ponto Carnes" class="admin-auth-logo" onerror="this.src='/assets/logo.png'">
+      <h2 style="font-size: 20px; font-weight: 800; margin: 0 0 6px;">Gestão Administrativa</h2>
+      <p style="font-size: 13px; color: var(--text-muted); margin: 0 0 20px;">Acesso exclusivo dos sócios — Compras &amp; Financeiro</p>
+      <form onsubmit="realizarLoginGestao(event)" style="text-align: left;">
+        <div style="margin-bottom: 12px;">
+          <label class="form-label" for="inpAdminUsuario" style="font-size: 12px; display: block; margin-bottom: 5px;">Usuário</label>
+          <input type="text" id="inpAdminUsuario" class="form-input" placeholder="Ex: admin" required autocomplete="username">
+        </div>
+        <div style="margin-bottom: 16px;">
+          <label class="form-label" for="inpAdminSenha" style="font-size: 12px; display: block; margin-bottom: 5px;">Senha</label>
+          <input type="password" id="inpAdminSenha" class="form-input" placeholder="Digite sua senha" required autocomplete="current-password">
+        </div>
+        <div id="msgErroAdminLogin" style="display: none; color: #ef4444; font-size: 12px; margin-bottom: 12px; text-align: center; font-weight: 600;"></div>
+        <button type="submit" id="btnAdminLoginSubmit" class="btn btn-gold" style="width: 100%; font-weight: 800;">ENTRAR NA GESTÃO</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- HEADER -->
+  <header class="gestao-header">
+    <div class="gestao-header-inner">
+      <div class="gestao-brand">
+        <img src="/assets/logo-dark-theme.png" alt="Ao Ponto" class="gestao-logo" onerror="this.src='/assets/logo.png'">
+        <div>
+          <div class="gestao-title">Gestão ADM • Ao Ponto</div>
+          <div class="gestao-sub" id="lblAdminLogado">Portal dos Sócios</div>
+        </div>
+      </div>
+
+      <div class="gestao-tabs" role="tablist">
+        <button type="button" class="gestao-tab-btn active" id="nav-financeiro" onclick="alternarVisao('financeiro')">
+          <i data-lucide="landmark" style="width: 15px; height: 15px;"></i>
+          <span>Financeiro</span>
+          <span id="badgeNavFinanceiro" class="fin-nav-badge">0</span>
+        </button>
+        <button type="button" class="gestao-tab-btn" id="nav-compras" onclick="alternarVisao('compras')">
+          <i data-lucide="shopping-cart" style="width: 15px; height: 15px;"></i>
+          <span>Compras</span>
+          <span id="badgeNavCompras" class="adm-nav-badge">0</span>
+        </button>
+      </div>
+
+      <button type="button" class="btn btn-logout btn-sm" onclick="realizarLogoutGestao()" title="Sair">
+        <i data-lucide="log-out"></i>
+        <span>Sair</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="gestao-container">
+    <!-- VISÃO: FINANCEIRO -->
+    <section class="view-section active" id="view-financeiro">
+      <div id="financeiroLockScreen" style="display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 400px; text-align: center; padding: 20px; width: 100%;">
+        <div class="panel-card" style="max-width: 440px; width: 100%; padding: 34px 28px; border: 1px solid var(--border-gold); box-shadow: 0 16px 36px rgba(0,0,0,0.6);">
+          <div style="margin-bottom: 12px; display: flex; justify-content: center; color: var(--accent-primary);">
+            <i data-lucide="lock" style="width: 42px; height: 42px;"></i>
+          </div>
+          <h3 style="font-size: 18px; font-weight: 800; color: var(--text-primary); margin-bottom: 6px;">Módulo Financeiro</h3>
+          <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 20px;">Área restrita para gestão de boletos e contas a pagar. Digite a senha administrativa:</p>
+          <form onsubmit="window.FinanceiroModule.autenticar(event)" style="display: flex; flex-direction: column; gap: 12px;">
+            <input type="password" id="inpSenhaAbaFinanceiro" class="form-input" placeholder="Senha Administrativa" style="text-align: center; font-size: 15px; letter-spacing: 2px;" required>
+            <div id="msgErroSenhaFinanceiro" style="color: #ef4444; font-size: 12px; display: none; font-weight: 600;"></div>
+            <button type="submit" id="btnDesbloquearFinanceiro" class="btn btn-gold" style="width: 100%; font-weight: 800;">
+              <i data-lucide="unlock"></i>
+              <span>DESBLOQUEAR FINANCEIRO</span>
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <div id="financeiroContentScreen" style="display: none; flex-direction: column; gap: 14px; width: 100%;">
+        <div style="display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
+          <div>
+            <h2 class="text-title" style="margin: 0;">Contas a Pagar &amp; Boletos</h2>
+            <p class="text-subtitle" style="margin: 2px 0 0;">Envie PDF/foto (IA), escaneie pela câmera ou cole a linha digitável com todos os detalhes de pagamento.</p>
+            <span id="finBadgeStatusIA" class="fin-ai-pill is-off">✨ Verificando IA...</span>
+          </div>
+          <div class="fin-actions-bar">
+            <button type="button" id="btnFinUploadBoleto" class="btn btn-gold btn-sm" onclick="window.FinanceiroModule.dispararUploadBoleto()">
+              <i data-lucide="file-up"></i>
+              <span>Upload PDF / Foto (IA)</span>
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="window.FinanceiroModule.abrirScannerCamera()">
+              <i data-lucide="camera"></i>
+              <span>Escanear Câmera</span>
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="window.FinanceiroModule.abrirModalCadastro()">
+              <i data-lucide="keyboard"></i>
+              <span>Linha / Manual</span>
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="window.FinanceiroModule.carregarContas(true)" title="Atualizar">
+              <i data-lucide="refresh-cw"></i>
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="window.FinanceiroModule.bloquear()" title="Bloquear Financeiro">
+              <i data-lucide="lock"></i>
+            </button>
+            <input type="file" id="inpArquivoBoleto" accept="image/*,application/pdf" style="display: none;" onchange="window.FinanceiroModule.processarArquivoSelecionado(event)">
+          </div>
+        </div>
+
+        <div id="finBannerUrgencia" style="display: none;"></div>
+
+        <div class="cd-kpis">
+          <div class="cd-kpi cd-kpi-amber fin-kpi-card" id="finCardAtrasados">
+            <div class="cd-kpi-icon" style="color: #fca5a5;"><i data-lucide="alert-octagon"></i></div>
+            <div class="cd-kpi-body">
+              <span class="cd-kpi-label">Atrasados</span>
+              <strong class="cd-kpi-value" id="finKpiAtrasadosQtd">0</strong>
+              <span class="cd-kpi-sub" id="finKpiAtrasadosVal">R$ 0,00</span>
+            </div>
+          </div>
+          <div class="cd-kpi cd-kpi-gold fin-kpi-card" id="finCardHoje">
+            <div class="cd-kpi-icon"><i data-lucide="calendar-clock"></i></div>
+            <div class="cd-kpi-body">
+              <span class="cd-kpi-label">Vence Hoje</span>
+              <strong class="cd-kpi-value" id="finKpiHojeQtd">0</strong>
+              <span class="cd-kpi-sub" id="finKpiHojeVal">R$ 0,00</span>
+            </div>
+          </div>
+          <div class="cd-kpi cd-kpi-blue">
+            <div class="cd-kpi-icon"><i data-lucide="calendar-days"></i></div>
+            <div class="cd-kpi-body">
+              <span class="cd-kpi-label">Próximos 7 dias</span>
+              <strong class="cd-kpi-value" id="finKpiProxQtd">0</strong>
+              <span class="cd-kpi-sub" id="finKpiProxVal">R$ 0,00</span>
+            </div>
+          </div>
+          <div class="cd-kpi cd-kpi-green">
+            <div class="cd-kpi-icon"><i data-lucide="check-circle-2"></i></div>
+            <div class="cd-kpi-body">
+              <span class="cd-kpi-label">Pagos no mês</span>
+              <strong class="cd-kpi-value" id="finKpiPagoQtd">0</strong>
+              <span class="cd-kpi-sub" id="finKpiPagoVal">R$ 0,00</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-header" style="flex-wrap: wrap; gap: 10px;">
+            <div class="cd-type-pills">
+              <button type="button" class="cd-type-pill active" data-fin-situacao="pendentes" onclick="window.FinanceiroModule.filtrarSituacao('pendentes')">Pendentes</button>
+              <button type="button" class="cd-type-pill" data-fin-situacao="atrasado" onclick="window.FinanceiroModule.filtrarSituacao('atrasado')">🔴 Atrasados</button>
+              <button type="button" class="cd-type-pill" data-fin-situacao="hoje" onclick="window.FinanceiroModule.filtrarSituacao('hoje')">🟠 Hoje</button>
+              <button type="button" class="cd-type-pill" data-fin-situacao="proximo" onclick="window.FinanceiroModule.filtrarSituacao('proximo')">🟡 Próx. 7 dias</button>
+              <button type="button" class="cd-type-pill" data-fin-situacao="pago" onclick="window.FinanceiroModule.filtrarSituacao('pago')">🟢 Pagos</button>
+              <button type="button" class="cd-type-pill" data-fin-situacao="todos" onclick="window.FinanceiroModule.filtrarSituacao('todos')">Todos</button>
+            </div>
+            <div class="search-box" style="width: 240px;">
+              <span class="search-icon"><i data-lucide="search" style="width: 14px; height: 14px;"></i></span>
+              <input type="text" class="form-input" style="padding: 6px 10px 6px 32px; font-size: 12px; height: 34px;" placeholder="Buscar fornecedor, CNPJ, NF..." oninput="window.FinanceiroModule.buscar(this.value)">
+            </div>
+          </div>
+          <div id="finListaContasContainer" class="fin-contas-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VISÃO: COMPRAS -->
+    <section class="view-section" id="view-compras">
+      <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 14px;">
+        <div>
+          <h2 class="text-title" style="margin: 0;">Lista de Compras</h2>
+          <p class="text-subtitle" style="margin: 2px 0 0;">Checklist em tempo real para quem está comprando e catálogo automático de insumos.</p>
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="window.ComprasModule.abrirModalCatalogo()">
+            <i data-lucide="book-open"></i>
+            <span>Catálogo Salvo</span>
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="window.ComprasModule.limparComprados()">
+            <i data-lucide="check-check"></i>
+            <span>Limpar Comprados</span>
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="window.ComprasModule.carregarLista(true)">
+            <i data-lucide="refresh-cw"></i>
+            <span>Atualizar</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="cd-kpis" style="margin-bottom: 14px;">
+        <div class="cd-kpi cd-kpi-gold">
+          <div class="cd-kpi-icon"><i data-lucide="list-todo"></i></div>
+          <div class="cd-kpi-body">
+            <span class="cd-kpi-label">Pendentes</span>
+            <strong class="cd-kpi-value" id="comprasKpiPendentes">0</strong>
+          </div>
+        </div>
+        <div class="cd-kpi cd-kpi-green">
+          <div class="cd-kpi-icon"><i data-lucide="check-circle"></i></div>
+          <div class="cd-kpi-body">
+            <span class="cd-kpi-label">Comprados</span>
+            <strong class="cd-kpi-value" id="comprasKpiComprados">0</strong>
+          </div>
+        </div>
+        <div class="cd-kpi cd-kpi-amber">
+          <div class="cd-kpi-icon"><i data-lucide="alert-circle"></i></div>
+          <div class="cd-kpi-body">
+            <span class="cd-kpi-label">Em falta</span>
+            <strong class="cd-kpi-value" id="comprasKpiFalta">0</strong>
+          </div>
+        </div>
+        <div class="cd-kpi cd-kpi-blue">
+          <div class="cd-kpi-icon"><i data-lucide="database"></i></div>
+          <div class="cd-kpi-body">
+            <span class="cd-kpi-label">Insumos no catálogo</span>
+            <strong class="cd-kpi-value" id="comprasKpiCatalogo">0</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-card" style="padding: 14px; margin-bottom: 14px;">
+        <form id="formAdicionarCompra" onsubmit="window.ComprasModule.adicionarForm(event)" class="compras-quickadd-grid">
+          <div class="compras-autocomplete-wrap">
+            <input type="text" id="inpCompraNome" class="form-input" placeholder="Digite o insumo (ex: Mussarela, Contrafilé, Embalagem)..." autocomplete="off"
+              oninput="window.ComprasModule.mostrarSugestoes(this.value)"
+              onfocus="window.ComprasModule.mostrarSugestoes(this.value)"
+              onblur="setTimeout(() => { const b = document.getElementById('comprasSugestoesBox'); if (b) b.style.display='none'; }, 180)">
+            <div id="comprasSugestoesBox" class="compras-sugestoes-box"></div>
+          </div>
+          <input type="text" id="inpCompraQtd" class="form-input" value="1" placeholder="Qtd">
+          <select id="selCompraUnidade" class="form-select">
+            <option value="un">un</option><option value="kg">kg</option><option value="g">g</option>
+            <option value="L">L</option><option value="cx">cx</option><option value="pct">pct</option><option value="fardo">fardo</option>
+          </select>
+          <select id="selCompraCategoria" class="form-select">
+            <option value="Açougue / Carnes">Açougue / Carnes</option><option value="Hortifruti">Hortifruti</option>
+            <option value="Laticínios / Frios">Laticínios / Frios</option><option value="Mercearia">Mercearia</option>
+            <option value="Bebidas">Bebidas</option><option value="Embalagens">Embalagens</option>
+            <option value="Limpeza">Limpeza</option><option value="Geral" selected>Geral</option>
+          </select>
+          <button type="button" id="btnCompraPrioridade" class="compras-priority-btn" onclick="window.ComprasModule.alternarPrioridadeNova()">Normal</button>
+          <button type="submit" class="btn btn-gold" style="height: 38px; font-weight: 800;">
+            <i data-lucide="plus"></i>
+            <span>Adicionar</span>
+          </button>
+        </form>
+        <div style="margin-top: 8px;">
+          <input type="text" id="inpCompraObs" class="form-input" style="font-size: 12px; padding: 6px 10px;" placeholder="Observação opcional...">
+        </div>
+        <div style="margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border-subtle);">
+          <div style="font-size: 11px; font-weight: 700; color: var(--text-muted); margin-bottom: 6px; text-transform: uppercase;">Mais comprados (1 toque para adicionar):</div>
+          <div id="comprasChipsRapidos" class="compras-chips-bar"></div>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <div class="panel-header" style="flex-wrap: wrap; gap: 10px;">
+          <div class="cd-type-pills">
+            <button type="button" class="cd-type-pill active" data-compra-status="todos" onclick="window.ComprasModule.filtrarStatus('todos')">Todos Ativos</button>
+            <button type="button" class="cd-type-pill" data-compra-status="pendente" onclick="window.ComprasModule.filtrarStatus('pendente')">Pendentes</button>
+            <button type="button" class="cd-type-pill" data-compra-status="em_falta" onclick="window.ComprasModule.filtrarStatus('em_falta')">Em falta</button>
+            <button type="button" class="cd-type-pill" data-compra-status="comprado" onclick="window.ComprasModule.filtrarStatus('comprado')">Comprados</button>
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+            <select class="form-select" style="height: 34px; font-size: 12px;" onchange="window.ComprasModule.filtrarCategoria(this.value)">
+              <option value="todas">Todas categorias</option>
+              <option value="Açougue / Carnes">Açougue / Carnes</option><option value="Hortifruti">Hortifruti</option>
+              <option value="Laticínios / Frios">Laticínios / Frios</option><option value="Mercearia">Mercearia</option>
+              <option value="Bebidas">Bebidas</option><option value="Embalagens">Embalagens</option>
+              <option value="Limpeza">Limpeza</option><option value="Geral">Geral</option>
+            </select>
+            <div class="search-box" style="width: 200px;">
+              <span class="search-icon"><i data-lucide="search" style="width: 14px; height: 14px;"></i></span>
+              <input type="text" class="form-input" style="padding: 6px 10px 6px 32px; font-size: 12px; height: 34px;" placeholder="Filtrar insumo..." oninput="window.ComprasModule.buscar(this.value)">
+            </div>
+          </div>
+        </div>
+        <div id="comprasChecklistContainer" class="compras-checklist"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAIS COMPRAS -->
+  <div class="modal-confirm-overlay" id="modalCompraPreco" style="display: none; align-items: center; justify-content: center; z-index: 99996;">
+    <div class="modal-confirm-box" style="max-width: 380px; width: 92%; text-align: left; padding: 20px;">
+      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+        <h3 style="font-size: 16px; font-weight: 800;">Registrar Preço Pago</h3>
+        <button class="btn btn-secondary btn-icon" onclick="window.ComprasModule.fecharModalPreco()">✕</button>
+      </div>
+      <p id="lblCompraPrecoItem" style="font-size: 13px; color: var(--text-muted); margin-bottom: 12px;"></p>
+      <form onsubmit="window.ComprasModule.salvarModalPreco(event)">
+        <input type="hidden" id="inpCompraPrecoId">
+        <label class="form-label" style="font-size: 12px; display: block; margin-bottom: 6px;">Valor pago (R$)</label>
+        <input type="number" step="0.01" min="0" id="inpCompraPrecoValor" class="form-input" placeholder="Ex: 42.90" style="margin-bottom: 14px;">
+        <div style="display: flex; gap: 8px;">
+          <button type="button" class="btn btn-secondary" style="flex: 1;" onclick="window.ComprasModule.fecharModalPreco()">Cancelar</button>
+          <button type="submit" class="btn btn-gold" style="flex: 1; font-weight: 800;">Salvar Preço</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal-confirm-overlay" id="modalCompraEditar" style="display: none; align-items: center; justify-content: center; z-index: 99996;">
+    <div class="modal-confirm-box" style="max-width: 440px; width: 94%; text-align: left; padding: 20px;">
+      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px;">
+        <h3 style="font-size: 16px; font-weight: 800;">Editar Item da Lista</h3>
+        <button class="btn btn-secondary btn-icon" onclick="window.ComprasModule.fecharModalEditar()">✕</button>
+      </div>
+      <form onsubmit="window.ComprasModule.salvarModalEditar(event)" style="display: flex; flex-direction: column; gap: 10px;">
+        <input type="hidden" id="inpCompraEditId">
+        <div>
+          <label style="font-size: 12px; color: var(--text-muted);">Insumo *</label>
+          <input type="text" id="inpCompraEditNome" class="form-input" required>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+          <div>
+            <label style="font-size: 12px; color: var(--text-muted);">Quantidade</label>
+            <input type="text" id="inpCompraEditQtd" class="form-input">
+          </div>
+          <div>
+            <label style="font-size: 12px; color: var(--text-muted);">Unidade</label>
+            <select id="selCompraEditUnidade" class="form-select">
+              <option value="un">un</option><option value="kg">kg</option><option value="g">g</option>
+              <option value="L">L</option><option value="cx">cx</option><option value="pct">pct</option><option value="fardo">fardo</option>
+            </select>
+          </div>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+          <div>
+            <label style="font-size: 12px; color: var(--text-muted);">Categoria</label>
+            <select id="selCompraEditCategoria" class="form-select">
+              <option value="Açougue / Carnes">Açougue / Carnes</option><option value="Hortifruti">Hortifruti</option>
+              <option value="Laticínios / Frios">Laticínios / Frios</option><option value="Mercearia">Mercearia</option>
+              <option value="Bebidas">Bebidas</option><option value="Embalagens">Embalagens</option>
+              <option value="Limpeza">Limpeza</option><option value="Geral">Geral</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size: 12px; color: var(--text-muted);">Prioridade</label>
+            <select id="selCompraEditPrioridade" class="form-select">
+              <option value="normal">Normal</option>
+              <option value="urgente">⚡ Urgente</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label style="font-size: 12px; color: var(--text-muted);">Observação</label>
+          <input type="text" id="inpCompraEditObs" class="form-input">
+        </div>
+        <div style="display: flex; gap: 8px; margin-top: 6px;">
+          <button type="button" class="btn btn-secondary" style="flex: 1;" onclick="window.ComprasModule.fecharModalEditar()">Cancelar</button>
+          <button type="submit" class="btn btn-gold" style="flex: 1; font-weight: 800;">Salvar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal-confirm-overlay" id="modalCatalogoInsumos" style="display: none; align-items: center; justify-content: center; z-index: 99996;">
+    <div class="modal-confirm-box" style="max-width: 720px; width: 95%; text-align: left; padding: 20px; max-height: 88vh; display: flex; flex-direction: column;">
+      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+        <h3 style="font-size: 17px; font-weight: 800;">Catálogo de Insumos Salvos</h3>
+        <button class="btn btn-secondary btn-icon" onclick="window.ComprasModule.fecharModalCatalogo()">✕</button>
+      </div>
+      <form onsubmit="window.ComprasModule.salvarCatalogo(event)" style="display: grid; grid-template-columns: 1.5fr 1fr 80px 1fr 95px auto; gap: 6px; margin-bottom: 12px; align-items: center;">
+        <input type="hidden" id="inpCatalogoId">
+        <input type="text" id="inpCatalogoNome" class="form-input" placeholder="Nome do insumo *" required>
+        <select id="selCatalogoCategoria" class="form-select">
+          <option value="Açougue / Carnes">Açougue / Carnes</option><option value="Hortifruti">Hortifruti</option>
+          <option value="Laticínios / Frios">Laticínios / Frios</option><option value="Mercearia">Mercearia</option>
+          <option value="Bebidas">Bebidas</option><option value="Embalagens">Embalagens</option>
+          <option value="Limpeza">Limpeza</option><option value="Geral">Geral</option>
+        </select>
+        <select id="selCatalogoUnidade" class="form-select">
+          <option value="un">un</option><option value="kg">kg</option><option value="g">g</option>
+          <option value="L">L</option><option value="cx">cx</option><option value="pct">pct</option><option value="fardo">fardo</option>
+        </select>
+        <input type="text" id="inpCatalogoFornecedor" class="form-input" placeholder="Fornecedor">
+        <input type="number" step="0.01" min="0" id="inpCatalogoPreco" class="form-input" placeholder="Últ. R$">
+        <button type="submit" class="btn btn-gold btn-sm" style="height: 36px;">Salvar</button>
+      </form>
+      <input type="text" id="inpBuscaCatalogo" class="form-input" placeholder="Buscar no catálogo..." style="margin-bottom: 10px;" oninput="window.ComprasModule.renderizarListaCatalogo()">
+      <div id="catalogoListaContainer" style="overflow-y: auto; flex: 1; border: 1px solid var(--border-subtle); border-radius: var(--radius-md);"></div>
+    </div>
+  </div>
+
+  <!-- MODAIS FINANCEIRO -->
+  <div class="modal-confirm-overlay" id="modalScannerBoleto" style="display: none; align-items: center; justify-content: center; z-index: 99997;">
+    <div class="modal-confirm-box" style="max-width: 460px; width: 95%; text-align: center; padding: 20px;">
+      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
+        <h3 style="font-size: 16px; font-weight: 800;">Escanear Código de Barras</h3>
+        <button class="btn btn-secondary btn-icon" onclick="window.FinanceiroModule.fecharScannerCamera()">✕</button>
+      </div>
+      <p id="scannerStatusMsg" style="font-size: 12px; color: var(--text-muted); margin-bottom: 10px;"></p>
+      <div id="readerBoletoContainer" style="width: 100%; min-height: 240px; border-radius: 8px; overflow: hidden; background: #000;"></div>
+      <div style="margin-top: 12px; display: flex; gap: 8px;">
+        <button type="button" class="btn btn-secondary" style="flex: 1;" onclick="window.FinanceiroModule.fecharScannerCamera()">Cancelar</button>
+        <button type="button" class="btn btn-gold" style="flex: 1;" onclick="window.FinanceiroModule.fecharScannerCamera(); window.FinanceiroModule.abrirModalCadastro();">Digitar / Colar Linha</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-confirm-overlay" id="modalDetalhesPagamento" style="display: none; align-items: center; justify-content: center; z-index: 99996;" onclick="if(event.target===this) window.FinanceiroModule.fecharDetalhesPagamento()">
+    <div class="modal-confirm-box" style="max-width: 640px; width: 95%; text-align: left; padding: 20px; max-height: 90vh; overflow-y: auto;">
+      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+        <h3 style="font-size: 16px; font-weight: 800; margin: 0;">Detalhes Completos para Pagamento</h3>
+        <button class="btn btn-secondary btn-icon" onclick="window.FinanceiroModule.fecharDetalhesPagamento()">✕</button>
+      </div>
+      <div id="bodyDetalhesPagamento"></div>
+    </div>
+  </div>
+
+  <div class="modal-confirm-overlay" id="modalContaPagar" style="display: none; align-items: center; justify-content: center; z-index: 99996;">
+    <div class="modal-confirm-box" style="max-width: 640px; width: 95%; text-align: left; padding: 20px; max-height: 90vh; overflow-y: auto;">
+      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; border-bottom: 1px solid var(--border-subtle); padding-bottom: 10px;">
+        <h3 id="tituloModalContaPagar" style="font-size: 16px; font-weight: 800; margin: 0;">Registrar Boleto / Conta a Pagar</h3>
+        <button class="btn btn-secondary btn-icon" onclick="window.FinanceiroModule.fecharModalCadastro()">✕</button>
+      </div>
+
+      <div id="finDecodeFeedback" style="display: none;"></div>
+
+      <form onsubmit="window.FinanceiroModule.salvarContaModal(event)" style="display: flex; flex-direction: column; gap: 10px;">
+        <input type="hidden" id="inpFinContaId">
+        <input type="hidden" id="inpFinCodigoBarras">
+        <input type="hidden" id="inpFinOrigemLeitura" value="manual">
+
+        <div>
+          <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Linha Digitável / Código de Barras (decodifica automático)</label>
+          <div style="display: flex; gap: 6px;">
+            <input type="text" id="inpFinLinhaDigitavel" class="form-input" placeholder="Cole os 44, 47 ou 48 dígitos aqui..." oninput="window.FinanceiroModule.aoDigitarLinhaDigitavel()">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="window.FinanceiroModule.decodificarNoFormulario()">Ler</button>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1.3fr 1fr; gap: 8px;">
+          <div>
+            <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Fornecedor / Beneficiário *</label>
+            <input type="text" id="inpFinFornecedor" class="form-input" required placeholder="Ex: Frigorífico Serra">
+          </div>
+          <div>
+            <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">CNPJ / CPF Beneficiário</label>
+            <input type="text" id="inpFinCnpjFornecedor" class="form-input" placeholder="00.000.000/0001-00">
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px;">
+          <div>
+            <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Valor Final (R$) *</label>
+            <input type="number" step="0.01" min="0.01" id="inpFinValor" class="form-input" required placeholder="0.00">
+          </div>
+          <div>
+            <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Vencimento *</label>
+            <input type="date" id="inpFinVencimento" class="form-input" required>
+          </div>
+          <div>
+            <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Data Emissão</label>
+            <input type="date" id="inpFinDataEmissao" class="form-input">
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px;">
+          <div>
+            <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Valor Original (R$)</label>
+            <input type="number" step="0.01" min="0" id="inpFinValorNominal" class="form-input" placeholder="Opcional">
+          </div>
+          <div>
+            <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Desconto (R$)</label>
+            <input type="number" step="0.01" min="0" id="inpFinDesconto" class="form-input" value="0">
+          </div>
+          <div>
+            <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Juros / Multa (R$)</label>
+            <input type="number" step="0.01" min="0" id="inpFinJurosMulta" class="form-input" value="0">
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+          <div>
+            <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Categoria</label>
+            <select id="selFinCategoria" class="form-select">
+              <option value="Fornecedores / Insumos">Fornecedores / Insumos</option>
+              <option value="Energia / Água / Gás">Energia / Água / Gás</option>
+              <option value="Aluguel / Condomínio">Aluguel / Condomínio</option>
+              <option value="Impostos / Taxas">Impostos / Taxas</option>
+              <option value="Equipamentos / Manutenção">Equipamentos / Manutenção</option>
+              <option value="Outros">Outros</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Forma de Pagamento Sugerida</label>
+            <select id="selFinFormaSugerida" class="form-select">
+              <option value="Boleto Bancário">Boleto Bancário</option>
+              <option value="PIX">PIX</option>
+              <option value="Guia / Concessionária">Guia / Concessionária</option>
+              <option value="Transferência / TED">Transferência / TED</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+          <div>
+            <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Banco / Órgão</label>
+            <input type="text" id="inpFinBanco" class="form-input" placeholder="Ex: Itaú">
+          </div>
+          <div>
+            <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Agência / Cód. Beneficiário</label>
+            <input type="text" id="inpFinAgenciaBeneficiario" class="form-input" placeholder="Ex: 1234 / 56789-0">
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px;">
+          <div>
+            <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Nº Documento / NF</label>
+            <input type="text" id="inpFinNumeroDocumento" class="form-input" placeholder="Ex: NF 4821">
+          </div>
+          <div>
+            <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Nosso Número</label>
+            <input type="text" id="inpFinNossoNumero" class="form-input" placeholder="Nosso número">
+          </div>
+          <div>
+            <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Pagador / Sacado</label>
+            <input type="text" id="inpFinPagador" class="form-input" placeholder="Empresa pagadora">
+          </div>
+        </div>
+
+        <div>
+          <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">PIX Copia-e-Cola / Chave PIX</label>
+          <input type="text" id="inpFinPix" class="form-input" placeholder="Chave ou código PIX">
+        </div>
+
+        <div>
+          <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Descrição</label>
+          <input type="text" id="inpFinDescricao" class="form-input" placeholder="Ex: Compra de carnes semana 1">
+        </div>
+
+        <div>
+          <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Instruções do Documento (multa, desconto, caixa)</label>
+          <input type="text" id="inpFinInstrucoes" class="form-input" placeholder="Instruções impressas no boleto...">
+        </div>
+
+        <div>
+          <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Observação interna</label>
+          <input type="text" id="inpFinObs" class="form-input" placeholder="Observações internas...">
+        </div>
+
+        <div style="display: flex; gap: 8px; margin-top: 6px;">
+          <button type="button" class="btn btn-secondary" style="flex: 1;" onclick="window.FinanceiroModule.fecharModalCadastro()">Cancelar</button>
+          <button type="submit" id="btnSalvarContaPagar" class="btn btn-gold" style="flex: 1.4; font-weight: 800;">CONFIRMAR &amp; SALVAR</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script>
+    window.state = {
+      admin: null,
+      visaoAtual: 'financeiro',
+      pollingTimer: null
+    };
+
+    window.escapeHtml = function (str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    };
+
+    window.normalizarTexto = function (str) {
+      return String(str || '')
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/^#+/, '')
+        .toLowerCase()
+        .trim();
+    };
+
+    window.showToast = function (msg, tipo = 'info') {
+      const container = document.getElementById('toastContainer');
+      if (!container) return;
+      const el = document.createElement('div');
+      el.className = `toast toast-${tipo}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => el.classList.add('show'), 20);
+      setTimeout(() => {
+        el.classList.remove('show');
+        setTimeout(() => el.remove(), 250);
+      }, 3600);
+    };
+
+    (function configurarInterceptorAuthGestao() {
+      const originalFetch = window.fetch.bind(window);
+      let tratandoExpiracao = false;
+
+      window.fetch = async function (input, init = {}) {
+        const urlStr = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+        const isApiCall = urlStr.startsWith('/api/') || urlStr.includes('/api/');
+        const isLoginCall = urlStr.includes('/api/auth/admin-login');
+        const isFinanceiroPassCheck = urlStr.includes('/api/admin/financeiro/verificar-senha');
+
+        if (isApiCall) {
+          const nextInit = { ...init };
+          if (!nextInit.credentials) nextInit.credentials = 'same-origin';
+          if (!isLoginCall && window.state.admin && window.state.admin.token) {
+            const headers = new Headers(nextInit.headers || (input instanceof Request ? input.headers : undefined));
+            if (!headers.has('Authorization')) {
+              headers.set('Authorization', `Bearer ${window.state.admin.token}`);
+            }
+            nextInit.headers = headers;
+          }
+          init = nextInit;
+        }
+
+        const res = await originalFetch(input, init);
+
+        if (isApiCall && !isLoginCall && !isFinanceiroPassCheck && res.status === 401) {
+          localStorage.removeItem('adminSession');
+          window.state.admin = null;
+          if (window.state.pollingTimer) {
+            clearInterval(window.state.pollingTimer);
+            window.state.pollingTimer = null;
+          }
+          const overlay = document.getElementById('adminAuthOverlay');
+          const jaVisivel = overlay && overlay.style.display === 'flex' && overlay.style.visibility === 'visible';
+          if (overlay) {
+            const inp = document.getElementById('inpAdminSenha');
+            if (inp) inp.value = '';
+            overlay.style.display = 'flex';
+            overlay.style.opacity = '1';
+            overlay.style.visibility = 'visible';
+          }
+          if (!tratandoExpiracao && !jaVisivel) {
+            tratandoExpiracao = true;
+            window.showToast('Sessão expirada. Faça login novamente.', 'error');
+            setTimeout(() => { tratandoExpiracao = false; }, 1500);
+          }
+        }
+
+        return res;
+      };
+    })();
+
+    window.alternarVisao = function (visao) {
+      const alvo = visao === 'compras' ? 'compras' : 'financeiro';
+      window.state.visaoAtual = alvo;
+
+      ['financeiro', 'compras'].forEach(v => {
+        const nav = document.getElementById('nav-' + v);
+        const sec = document.getElementById('view-' + v);
+        if (nav) nav.classList.toggle('active', v === alvo);
+        if (sec) sec.classList.toggle('active', v === alvo);
+      });
+
+      if (alvo === 'compras' && window.ComprasModule) {
+        window.ComprasModule.onEnterView();
+      } else if (alvo === 'financeiro' && window.FinanceiroModule) {
+        window.FinanceiroModule.onEnterView();
+      }
+      if (window.lucide) window.lucide.createIcons();
+    };
+
+    function detectarVisaoInicialPorUrl() {
+      const path = window.location.pathname.toLowerCase();
+      if (path === '/compras') return 'compras';
+      if (path === '/financeiro') return 'financeiro';
+      const params = new URLSearchParams(window.location.search);
+      const q = (params.get('tab') || params.get('view') || window.location.hash.replace('#', '')).toLowerCase();
+      if (q === 'compras' || q === 'financeiro') return q;
+      return 'financeiro';
+    }
+
+    function sincronizarModulos() {
+      if (window.ComprasModule) window.ComprasModule.sincronizarEmSegundoPlano();
+      if (window.FinanceiroModule) window.FinanceiroModule.atualizarAlertasSilencioso();
+    }
+
+    function iniciarGestaoAutenticada() {
+      const lbl = document.getElementById('lblAdminLogado');
+      if (lbl && window.state.admin) {
+        lbl.textContent = `Portal dos Sócios • ${window.state.admin.nome || window.state.admin.usuario}`;
+      }
+
+      const visaoInicial = detectarVisaoInicialPorUrl();
+      window.alternarVisao(visaoInicial);
+      sincronizarModulos();
+
+      function agendarPolling() {
+        if (window.state.pollingTimer) clearInterval(window.state.pollingTimer);
+        const intervalo = document.hidden ? 45000 : 15000;
+        window.state.pollingTimer = setInterval(sincronizarModulos, intervalo);
+      }
+      agendarPolling();
+
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) sincronizarModulos();
+        agendarPolling();
+      });
+    }
+
+    async function verificarSessaoGestao() {
+      const overlay = document.getElementById('adminAuthOverlay');
+      const sessaoStr = localStorage.getItem('adminSession');
+      if (sessaoStr) {
+        try {
+          const adminObj = JSON.parse(sessaoStr);
+          if (adminObj && (adminObj.id || adminObj.usuario || adminObj.token)) {
+            const headers = {};
+            if (adminObj.token) {
+              headers.Authorization = `Bearer ${adminObj.token}`;
+            }
+            const checkRes = await fetch(`/api/admin/compras/resumo?_t=${Date.now()}`, {
+              cache: 'no-store',
+              credentials: 'same-origin',
+              headers
+            });
+            if (checkRes.ok) {
+              window.state.admin = adminObj;
+              if (overlay) {
+                overlay.style.opacity = '0';
+                overlay.style.visibility = 'hidden';
+                setTimeout(() => { overlay.style.display = 'none'; }, 250);
+              }
+              iniciarGestaoAutenticada();
+              return;
+            }
+          }
+        } catch (_) {}
+        localStorage.removeItem('adminSession');
+        window.state.admin = null;
+      }
+
+      if (overlay) {
+        overlay.style.display = 'flex';
+        overlay.style.opacity = '1';
+        overlay.style.visibility = 'visible';
+      }
+    }
+
+    async function realizarLoginGestao(e) {
+      if (e) e.preventDefault();
+      const usuario = (document.getElementById('inpAdminUsuario')?.value || '').trim();
+      const senha = (document.getElementById('inpAdminSenha')?.value || '').trim();
+      const msgErro = document.getElementById('msgErroAdminLogin');
+      const btn = document.getElementById('btnAdminLoginSubmit');
+      if (!usuario || !senha) return;
+
+      btn.disabled = true;
+      btn.textContent = 'Entrando...';
+      if (msgErro) msgErro.style.display = 'none';
+
+      try {
+        const res = await fetch('/api/auth/admin-login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ usuario, senha })
+        });
+        const data = await res.json();
+        if (res.ok && data.success && (data.admin || data.token)) {
+          const adminData = { ...(data.admin || {}), token: data.token || '' };
+          localStorage.setItem('adminSession', JSON.stringify(adminData));
+          window.state.admin = adminData;
+          const overlay = document.getElementById('adminAuthOverlay');
+          if (overlay) {
+            overlay.style.opacity = '0';
+            overlay.style.visibility = 'hidden';
+            setTimeout(() => { overlay.style.display = 'none'; }, 250);
+          }
+          iniciarGestaoAutenticada();
+        } else if (msgErro) {
+          msgErro.textContent = data.message || 'Credenciais inválidas.';
+          msgErro.style.display = 'block';
+        }
+      } catch (_) {
+        if (msgErro) {
+          msgErro.textContent = 'Erro de conexão com o servidor.';
+          msgErro.style.display = 'block';
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'ENTRAR NA GESTÃO';
+      }
+    }
+
+    async function realizarLogoutGestao() {
+      if (!confirm('Deseja sair do Portal de Gestão?')) return;
+      await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
+      localStorage.removeItem('adminSession');
+      sessionStorage.removeItem('financeiro_unlocked');
+      sessionStorage.removeItem('admin_financeiro_pass');
+      window.state.admin = null;
+      if (window.state.pollingTimer) {
+        clearInterval(window.state.pollingTimer);
+        window.state.pollingTimer = null;
+      }
+      const overlay = document.getElementById('adminAuthOverlay');
+      if (overlay) {
+        document.getElementById('inpAdminSenha').value = '';
+        overlay.style.display = 'flex';
+        overlay.style.opacity = '1';
+        overlay.style.visibility = 'visible';
+      }
+      window.showToast('Sessão encerrada.', 'success');
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) window.lucide.createIcons();
+      verificarSessaoGestao();
+    });
+  </script>
+  <script src="/js/compras.js?v=2"></script>
+  <script src="/js/financeiro.js?v=2"></script>
+</body>
+</html>

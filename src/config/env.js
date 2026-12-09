@@ -27,6 +27,7 @@ module.exports = {
   TRACCAR_USER: process.env.TRACCAR_USER || 'admin',
   TRACCAR_PASS: process.env.TRACCAR_PASS || 'admin',
   JWT_SECRET: process.env.JWT_SECRET || 'default_secret_key',
+  ADMIN_MOTOBOYS_PASSWORD: process.env.ADMIN_MOTOBOYS_PASSWORD || '',
   BALCAO_API_SECRET: process.env.BALCAO_API_SECRET || 'balcao_secret_token_aoponto_2026',
   // Configurações iFood (Oficial / rastv2)
   IFOOD_CLIENT_ID: process.env.IFOOD_CLIENT_ID || 'b7b5dda0-bbc4-40d2-b5c8-ebd904c88611',
@@ -45,6 +46,10 @@ module.exports = {
   CARDAPIOWEB_API_KEY: process.env.CARDAPIOWEB_API_KEY || 'injwmL35vqF4pn2YjDdHcjjGaoc4LE3S6wnH2d71Uk5UMcQ8Ym5ov36HRRiT',
   CARDAPIOWEB_STORE_ID: process.env.CARDAPIOWEB_STORE_ID || '24175',
   CARDAPIOWEB_API_URL: process.env.CARDAPIOWEB_API_URL || 'https://integracao.cardapioweb.com',
-  CARDAPIOWEB_WEBHOOK_TOKEN: process.env.CARDAPIOWEB_WEBHOOK_TOKEN || ''
+  CARDAPIOWEB_WEBHOOK_TOKEN: process.env.CARDAPIOWEB_WEBHOOK_TOKEN || '',
+  // Inteligência Artificial (Leitura opcional de PDF/Foto de Boletos - Free Tier)
+  GEMINI_API_KEY: process.env.GEMINI_API_KEY || '',
+  GEMINI_MODEL: process.env.GEMINI_MODEL || 'gemini-3.8-flash',
+  GEMINI_FALLBACK_MODELS: process.env.GEMINI_FALLBACK_MODELS || 'gemini-3.8-flash,gemini-3.6-flash,gemini-2.5-flash'
 };
 

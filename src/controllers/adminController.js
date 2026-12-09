@@ -1690,6 +1690,7 @@ module.exports = {
   criarPedidoManual,
   limparPedidosPendentesAntigos,
   verificarSenhaMotoboys,
+  SENHA_GESTAO_MOTOBOYS,
   atualizarMotoboy,
   cadastrarMotoboyAdmin,
   obterTaxasBairros,

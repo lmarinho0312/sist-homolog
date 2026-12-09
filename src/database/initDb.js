@@ -1,10 +1,5 @@
 const { getDb } = require('./db');
 
-async function initDb() {
-  try {
-    console.log('🔄 Inicializando o banco de dados...');
-    const db = getDb();
-    
 const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS motoboys (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -64,11 +59,76 @@ CREATE TABLE IF NOT EXISTS taxa_bairro_speed (
     taxa REAL NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS insumos_catalogo (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    nome TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    categoria TEXT NOT NULL DEFAULT 'Geral',
+    unidade_padrao TEXT NOT NULL DEFAULT 'un',
+    fornecedor_padrao TEXT DEFAULT '',
+    ultimo_preco REAL DEFAULT NULL,
+    vezes_comprado INTEGER NOT NULL DEFAULT 0,
+    ultima_compra_em DATETIME DEFAULT NULL,
+    criado_em DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS compras_lista (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    insumo_id INTEGER NULL,
+    nome_insumo TEXT NOT NULL,
+    categoria TEXT NOT NULL DEFAULT 'Geral',
+    quantidade TEXT NOT NULL DEFAULT '1',
+    unidade TEXT NOT NULL DEFAULT 'un',
+    prioridade TEXT NOT NULL DEFAULT 'normal',
+    status TEXT NOT NULL DEFAULT 'pendente',
+    preco_pago REAL DEFAULT NULL,
+    observacao TEXT DEFAULT '',
+    arquivado INTEGER NOT NULL DEFAULT 0,
+    comprado_em DATETIME DEFAULT NULL,
+    criado_em DATETIME DEFAULT CURRENT_TIMESTAMP,
+    atualizado_em DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (insumo_id) REFERENCES insumos_catalogo(id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS contas_pagar (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    fornecedor TEXT NOT NULL,
+    cnpj_fornecedor TEXT DEFAULT '',
+    pagador TEXT DEFAULT '',
+    descricao TEXT DEFAULT '',
+    categoria TEXT NOT NULL DEFAULT 'Fornecedores / Insumos',
+    numero_documento TEXT DEFAULT '',
+    nosso_numero TEXT DEFAULT '',
+    data_emissao TEXT DEFAULT '',
+    valor_nominal REAL DEFAULT NULL,
+    desconto REAL DEFAULT 0,
+    juros_multa REAL DEFAULT 0,
+    valor REAL NOT NULL,
+    data_vencimento TEXT NOT NULL,
+    codigo_barras TEXT DEFAULT '',
+    linha_digitavel TEXT DEFAULT '',
+    codigo_pix TEXT DEFAULT '',
+    banco TEXT DEFAULT '',
+    agencia_codigo_beneficiario TEXT DEFAULT '',
+    instrucoes_pagamento TEXT DEFAULT '',
+    forma_pagamento_sugerida TEXT DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'pendente',
+    forma_pagamento TEXT DEFAULT '',
+    origem_leitura TEXT NOT NULL DEFAULT 'manual',
+    observacao TEXT DEFAULT '',
+    pago_em DATETIME DEFAULT NULL,
+    criado_em DATETIME DEFAULT CURRENT_TIMESTAMP,
+    atualizado_em DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE INDEX IF NOT EXISTS idx_pedidos_motoboy_status ON pedidos(motoboy_id, status);
 CREATE INDEX IF NOT EXISTS idx_pedidos_status ON pedidos(status);
 CREATE INDEX IF NOT EXISTS idx_pedidos_grupo_status ON pedidos(grupo, status);
 CREATE INDEX IF NOT EXISTS idx_pedidos_origem_id ON pedidos(origem, pedido_id_origem);
 CREATE INDEX IF NOT EXISTS idx_pedido_rotas_pedido ON pedido_rotas(pedido_id);
+CREATE INDEX IF NOT EXISTS idx_compras_lista_status_arq ON compras_lista(arquivado, status);
+CREATE INDEX IF NOT EXISTS idx_insumos_catalogo_freq ON insumos_catalogo(vezes_comprado DESC, nome ASC);
+CREATE INDEX IF NOT EXISTS idx_contas_pagar_status_venc ON contas_pagar(status, data_vencimento);
+CREATE INDEX IF NOT EXISTS idx_contas_pagar_barras ON contas_pagar(codigo_barras);
 `.trim();
 
 async function initDb() {

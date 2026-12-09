@@ -116,6 +116,31 @@ registerRoute('GET', '/api/admin/taxas', adminController.obterTaxasBairros);
 registerRoute('POST', '/api/admin/taxas/atualizar', adminController.atualizarTaxaBairro);
 registerRoute('POST', '/api/admin/confirmar-pagamento', adminController.confirmarPagamentoMotoboy);
 
+// Módulo ADM: Compras (Checklist + Catálogo de Insumos)
+const comprasController = require('./src/controllers/comprasController');
+registerRoute('GET', '/api/admin/compras/resumo', comprasController.obterResumoCompras);
+registerRoute('GET', '/api/admin/compras/lista', comprasController.listarCompras);
+registerRoute('POST', '/api/admin/compras/adicionar', comprasController.adicionarItemCompra);
+registerRoute('POST', '/api/admin/compras/marcar', comprasController.marcarItemCompra);
+registerRoute('POST', '/api/admin/compras/editar', comprasController.editarItemCompra);
+registerRoute('POST', '/api/admin/compras/excluir', comprasController.excluirItemCompra);
+registerRoute('POST', '/api/admin/compras/limpar-comprados', comprasController.limparComprados);
+registerRoute('GET', '/api/admin/compras/catalogo', comprasController.listarCatalogoInsumos);
+registerRoute('POST', '/api/admin/compras/catalogo/salvar', comprasController.salvarCatalogoInsumo);
+registerRoute('POST', '/api/admin/compras/catalogo/excluir', comprasController.excluirCatalogoInsumo);
+
+// Módulo ADM: Financeiro (Boletos / Contas a Pagar)
+const financeiroController = require('./src/controllers/financeiroController');
+registerRoute('GET', '/api/admin/financeiro/alertas', financeiroController.obterAlertasFinanceiro);
+registerRoute('POST', '/api/admin/financeiro/verificar-senha', financeiroController.verificarSenhaFinanceiro);
+registerRoute('GET', '/api/admin/financeiro/contas', financeiroController.listarContasPagar);
+registerRoute('POST', '/api/admin/financeiro/decodificar-codigo', financeiroController.decodificarCodigoBoleto);
+registerRoute('POST', '/api/admin/financeiro/ler-boleto', financeiroController.lerBoletoUpload);
+registerRoute('POST', '/api/admin/financeiro/contas/criar', financeiroController.criarContaPagar);
+registerRoute('POST', '/api/admin/financeiro/contas/atualizar', financeiroController.atualizarContaPagar);
+registerRoute('POST', '/api/admin/financeiro/contas/pagar', financeiroController.alternarPagamentoConta);
+registerRoute('POST', '/api/admin/financeiro/contas/excluir', financeiroController.excluirContaPagar);
+
 // Chave Pix e Rendimentos Motoboy
 registerRoute('POST', '/api/motoboys/chave-pix', authController.salvarChavePix);
 registerRoute('POST', '/api/motoboy/chave-pix', authController.salvarChavePix);
@@ -181,7 +206,7 @@ async function requestHandler(req, res) {
   // CORS
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-API-KEY, X-Webhook-Token');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-API-KEY, X-Webhook-Token, X-Financeiro-Pass');
 
   if (req.method === 'OPTIONS') {
     res.writeHead(204);
@@ -226,7 +251,9 @@ async function requestHandler(req, res) {
         if (bodyData) {
           req.rawBody = bodyData;
           try {
-            const safeData = bodyData.replace(/"(order_id|app_id|shop_id|event_id)":\s*(\d{15,})/g, '"$1":"$2"');
+            const safeData = (bodyData.length > 15 && bodyData.includes('_id'))
+              ? bodyData.replace(/"(order_id|app_id|shop_id|event_id)":\s*(\d{15,})/g, '"$1":"$2"')
+              : bodyData;
             Object.defineProperty(req, 'body', { value: JSON.parse(safeData), writable: true, configurable: true, enumerable: true });
           } catch (e) {
             try {
@@ -241,7 +268,9 @@ async function requestHandler(req, res) {
         return finish();
       }
 
-      const safetyTimer = setTimeout(finish, 2000);
+      const contentLength = Number(req.headers['content-length'] || 0);
+      const bodyTimeoutMs = (pathname === '/api/admin/financeiro/ler-boleto' || contentLength > 50000) ? 15000 : 2000;
+      const safetyTimer = setTimeout(finish, bodyTimeoutMs);
       req.on('data', chunk => { bodyData += chunk; });
       req.on('end', () => { clearTimeout(safetyTimer); finish(); });
       req.on('error', () => { clearTimeout(safetyTimer); finish(); });
@@ -267,6 +296,9 @@ async function requestHandler(req, res) {
     '/admin': 'admin.html',
     '/motoboy': 'motoboy.html',
     '/fechamento': 'fechamento.html',
+    '/gestao': 'gestao.html',
+    '/compras': 'gestao.html',
+    '/financeiro': 'gestao.html',
     '/motoboy-teste': 'motoboy-teste.html'
   };
 
