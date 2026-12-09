@@ -1188,8 +1188,12 @@
       };
     })();
 
+    function isModoComprasFocado() {
+      return window.location.pathname.toLowerCase() === '/compras';
+    }
+
     window.alternarVisao = function (visao) {
-      const alvo = visao === 'compras' ? 'compras' : 'financeiro';
+      const alvo = isModoComprasFocado() ? 'compras' : (visao === 'compras' ? 'compras' : 'financeiro');
       window.state.visaoAtual = alvo;
 
       ['financeiro', 'compras'].forEach(v => {
@@ -1208,9 +1212,7 @@
     };
 
     function detectarVisaoInicialPorUrl() {
-      const path = window.location.pathname.toLowerCase();
-      if (path === '/compras') return 'compras';
-      if (path === '/financeiro') return 'financeiro';
+      if (isModoComprasFocado()) return 'compras';
       const params = new URLSearchParams(window.location.search);
       const q = (params.get('tab') || params.get('view') || window.location.hash.replace('#', '')).toLowerCase();
       if (q === 'compras' || q === 'financeiro') return q;
@@ -1219,13 +1221,27 @@
 
     function sincronizarModulos() {
       if (window.ComprasModule) window.ComprasModule.sincronizarEmSegundoPlano();
-      if (window.FinanceiroModule) window.FinanceiroModule.atualizarAlertasSilencioso();
+      if (!isModoComprasFocado() && window.FinanceiroModule) {
+        window.FinanceiroModule.atualizarAlertasSilencioso();
+      }
     }
 
     function iniciarGestaoAutenticada() {
+      const comprasFocado = isModoComprasFocado();
       const lbl = document.getElementById('lblAdminLogado');
       if (lbl && window.state.admin) {
-        lbl.textContent = `Portal dos Sócios • ${window.state.admin.nome || window.state.admin.usuario}`;
+        lbl.textContent = comprasFocado
+          ? `Lista de Compras • ${window.state.admin.nome || window.state.admin.usuario}`
+          : `Portal dos Sócios • ${window.state.admin.nome || window.state.admin.usuario}`;
+      }
+
+      if (comprasFocado) {
+        const titleEl = document.querySelector('.gestao-title');
+        if (titleEl) titleEl.textContent = 'Compras • Ao Ponto';
+        const tabsEl = document.querySelector('.gestao-tabs');
+        if (tabsEl) tabsEl.style.display = 'none';
+        const finSec = document.getElementById('view-financeiro');
+        if (finSec) finSec.style.display = 'none';
       }
 
       const visaoInicial = detectarVisaoInicialPorUrl();

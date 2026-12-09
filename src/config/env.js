@@ -48,7 +48,7 @@ module.exports = {
   CARDAPIOWEB_API_URL: process.env.CARDAPIOWEB_API_URL || 'https://integracao.cardapioweb.com',
   CARDAPIOWEB_WEBHOOK_TOKEN: process.env.CARDAPIOWEB_WEBHOOK_TOKEN || '',
   // Inteligência Artificial (Leitura opcional de PDF/Foto de Boletos - Free Tier)
-  GEMINI_API_KEY: process.env.GEMINI_API_KEY || '',
+  GEMINI_API_KEY: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || process.env.GOOGLE_GEMINI_API_KEY || '',
   GEMINI_MODEL: process.env.GEMINI_MODEL || 'gemini-3.8-flash',
   GEMINI_FALLBACK_MODELS: process.env.GEMINI_FALLBACK_MODELS || 'gemini-3.8-flash,gemini-3.6-flash,gemini-2.5-flash'
 };

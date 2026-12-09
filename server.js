@@ -288,6 +288,12 @@ async function requestHandler(req, res) {
     }
   }
 
+  // Redireciona /financeiro para o portal unificado /gestao (evita páginas duplicadas)
+  if (pathname === '/financeiro') {
+    res.writeHead(302, { Location: '/gestao' });
+    return res.end();
+  }
+
   // Arquivos estáticos e Rotas Amigáveis de Web App
   const publicDir = path.join(__dirname, 'public');
 
@@ -298,7 +304,7 @@ async function requestHandler(req, res) {
     '/fechamento': 'fechamento.html',
     '/gestao': 'gestao.html',
     '/compras': 'gestao.html',
-    '/financeiro': 'gestao.html',
+    // '/financeiro' redireciona acima para /gestao
     '/motoboy-teste': 'motoboy-teste.html'
   };
 
