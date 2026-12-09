@@ -476,7 +476,7 @@
     .fin-card-actions .btn { height: 36px; }
     .fin-card-icon-actions { display: flex; gap: 6px; }
 
-    /* ── FILA PERSISTENTE DE RASCUNHOS DA IA ─────────────────────────────────── */
+    /* ── FILA DE BOLETOS AGUARDANDO CONFIRMAÇÃO ── */
     .fin-rascunhos-box {
       background: linear-gradient(135deg, rgba(245, 158, 11, 0.08), rgba(16, 185, 129, 0.05));
       border: 1px solid rgba(245, 158, 11, 0.35);
@@ -1024,18 +1024,12 @@
         <div class="adm-page-head">
           <div class="adm-page-title-wrap">
             <h2 class="text-title" style="margin: 0;">Contas a Pagar &amp; Boletos</h2>
-            <p class="text-subtitle" style="margin: 3px 0 0;">Envie PDF/foto (IA), escaneie pela câmera ou cole a linha digitável.</p>
-            <div class="adm-status-row">
-              <span id="finBadgeStatusIA" class="fin-ai-pill is-off">✨ Verificando IA...</span>
-              <span class="fin-autosave-toggle" style="cursor: default;" title="As leituras ficam salvas no servidor em Aguardando Conferência mesmo se você sair da página.">
-                <span>☁️ Fila Persistente: envie e confira depois</span>
-              </span>
-            </div>
+            <p class="text-subtitle" style="margin: 3px 0 0;">Importe boletos em PDF ou foto, escaneie pela câmera ou cole a linha digitável.</p>
           </div>
           <div class="fin-actions-bar">
             <button type="button" id="btnFinUploadBoleto" class="btn btn-gold btn-sm" onclick="window.FinanceiroModule.dispararUploadBoleto()">
               <i data-lucide="file-up"></i>
-              <span>Upload PDF / Foto (IA)</span>
+              <span>Importar PDF / Foto</span>
             </button>
             <button type="button" class="btn btn-secondary btn-sm" onclick="window.FinanceiroModule.abrirScannerCamera()">
               <i data-lucide="camera"></i>
@@ -1819,7 +1813,7 @@
       verificarSessaoGestao();
     });
   </script>
-  <script src="/js/compras.js?v=4"></script>
-  <script src="/js/financeiro.js?v=4"></script>
+  <script src="/js/compras.js?v=5"></script>
+  <script src="/js/financeiro.js?v=5"></script>
 </body>
 </html>

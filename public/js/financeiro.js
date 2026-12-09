@@ -156,16 +156,6 @@
   }
 
   function atualizarBadgeStatusIA() {
-    const el = document.getElementById('finBadgeStatusIA');
-    if (el) {
-      if (finState.aiHabilitada) {
-        el.className = 'fin-ai-pill is-on';
-        el.textContent = '✨ Leitura IA (PDF/Foto): Ativa';
-      } else {
-        el.className = 'fin-ai-pill is-off';
-        el.textContent = '✨ IA PDF/Foto: Aguardando GEMINI_API_KEY';
-      }
-    }
     const chk = document.getElementById('chkFinAutoSalvar');
     if (chk) chk.checked = Boolean(finState.autoSalvar);
   }
@@ -323,7 +313,7 @@
     }
   }
 
-  // ── Caixa de Entrada Persistente: Leituras da IA Aguardando Conferência ─────
+  // ── Caixa de Entrada Persistente: Boletos Aguardando Confirmação ────────────
   function renderizarRascunhos() {
     const container = document.getElementById('finRascunhosContainer');
     if (!container) return;
@@ -343,9 +333,9 @@
       <div class="fin-rascunhos-box">
         <div class="fin-rascunhos-head">
           <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-            <span class="fin-rascunhos-title">📥 Leituras da IA Aguardando Conferência (${lista.length})</span>
-            ${processando > 0 ? `<span class="fin-status-pill pill-proximo">⏳ ${processando} lendo...</span>` : ''}
-            ${prontos > 0 ? `<span class="fin-status-pill pill-pago">✓ ${prontos} pronta(s) para conferir</span>` : ''}
+            <span class="fin-rascunhos-title">📥 Boletos Aguardando Confirmação (${lista.length})</span>
+            ${processando > 0 ? `<span class="fin-status-pill pill-proximo">⏳ ${processando} processando...</span>` : ''}
+            ${prontos > 0 ? `<span class="fin-status-pill pill-pago">✓ ${prontos} pronto(s)</span>` : ''}
           </div>
           <button type="button" class="btn btn-secondary btn-sm" style="padding: 4px 10px; font-size: 11.5px; height: 30px;" onclick="window.FinanceiroModule.descartarTodosRascunhos()">
             Limpar Fila
@@ -358,7 +348,7 @@
                 <div class="fin-rascunho-item is-processing">
                   <div class="fin-rascunho-info">
                     <div class="fin-rascunho-name">⏳ ${esc(r.nome_arquivo || 'Documento em leitura...')}</div>
-                    <div class="fin-rascunho-sub">Processando no servidor — você pode sair desta página e voltar para conferir depois.</div>
+                    <div class="fin-rascunho-sub">Processando documento — você pode sair desta página e voltar para confirmar depois.</div>
                   </div>
                   <div class="fin-rascunho-actions">
                     <button type="button" class="btn btn-secondary btn-sm" onclick="window.FinanceiroModule.descartarRascunho(${r.id})" title="Cancelar/Remover">✕</button>
@@ -407,7 +397,7 @@
                 <div class="fin-rascunho-actions">
                   <button type="button" class="btn btn-gold btn-sm" style="font-weight: 800;" onclick="window.FinanceiroModule.conferirRascunho(${r.id})">
                     <i data-lucide="check-square" style="width: 14px; height: 14px;"></i>
-                    <span>Conferir &amp; Salvar</span>
+                    <span>Revisar &amp; Salvar</span>
                   </button>
                   <button type="button" class="btn btn-secondary btn-icon btn-sm" onclick="window.FinanceiroModule.descartarRascunho(${r.id})" title="Descartar leitura">
                     <i data-lucide="trash-2"></i>
@@ -455,8 +445,8 @@
 
     const avisos = Array.isArray(r.avisos) ? r.avisos : [];
     let fbHtml = r.validacao_matematica
-      ? '✓ <strong>Leitura da IA salva em fila e validada pelo código de barras!</strong> Confira abaixo e clique em Salvar.'
-      : '⚠️ <strong>Leitura da IA salva em fila:</strong> confira os valores e o vencimento antes de salvar.';
+      ? '✓ <strong>Documento lido e validado pelo código de barras!</strong> Confira abaixo e clique em Salvar.'
+      : '⚠️ <strong>Documento importado:</strong> confira o valor e o vencimento antes de salvar.';
     if (r.duplicado && r.conta_existente) {
       fbHtml += `<br>⚠️ <strong>Possível duplicidade:</strong> já cadastrado para "${esc(r.conta_existente.fornecedor)}" (${esc(formatarDataBr(r.conta_existente.data_vencimento))}).`;
     }
@@ -548,6 +538,184 @@
     }
   }
 
+  const COMPE_TO_BANCO_KEY = {
+    '341': { pf: 'itau', pj: 'itau_empresas' },
+    '077': { pf: 'inter', pj: 'inter_empresas' },
+    '237': { pf: 'bradesco', pj: 'bradesco_empresas' },
+    '001': { pf: 'bb', pj: 'bb_empresas' },
+    '033': { pf: 'santander', pj: 'santander_empresas' },
+    '104': { pf: 'caixa', pj: 'caixa' },
+    '260': { pf: 'nubank', pj: 'nubank' },
+    '403': { pf: 'cora', pj: 'cora' },
+    '197': { pf: 'stone', pj: 'stone' },
+    '208': { pf: 'btg', pj: 'btg_empresas' },
+    '422': { pf: 'safra', pj: 'safra_empresas' },
+    '756': { pf: 'sicoob', pj: 'sicoob_empresas' },
+    '748': { pf: 'sicredi', pj: 'sicredi' },
+    '085': { pf: 'ailos', pj: 'ailos' },
+    '136': { pf: 'unicred', pj: 'unicred' },
+    '133': { pf: 'cresol', pj: 'cresol' },
+    '336': { pf: 'c6', pj: 'c6' },
+    '323': { pf: 'mercadopago', pj: 'mercadopago' },
+    '290': { pf: 'pagbank', pj: 'pagbank' },
+    '380': { pf: 'picpay', pj: 'picpay_negocios' },
+    '364': { pf: 'efi', pj: 'efi' },
+    '461': { pf: 'asaas', pj: 'asaas' },
+    '655': { pf: 'neon', pj: 'neon' },
+    '536': { pf: 'neon', pj: 'neon' },
+    '623': { pf: 'pan', pj: 'pan' },
+    '318': { pf: 'bmg', pj: 'bmg' },
+    '121': { pf: 'agibank', pj: 'agibank' },
+    '348': { pf: 'xp', pj: 'xp' },
+    '280': { pf: 'will', pj: 'will' },
+    '041': { pf: 'banrisul', pj: 'banrisul' },
+    '021': { pf: 'banestes', pj: 'banestes' },
+    '070': { pf: 'brb', pj: 'brb' },
+    '004': { pf: 'bnb', pj: 'bnb' },
+    '003': { pf: 'basa', pj: 'basa' },
+    '037': { pf: 'banpara', pj: 'banpara' },
+    '047': { pf: 'banese', pj: 'banese' },
+    '389': { pf: 'mercantil', pj: 'mercantil' },
+    '707': { pf: 'daycoval', pj: 'daycoval' },
+    '637': { pf: 'sofisa', pj: 'sofisa' }
+  };
+
+  function isBoletoPJ(conta) {
+    if (!conta) return false;
+    const bancoTxt = norm(conta.banco || '');
+    if (/(empresas|empresarial|net empresa|negocios|\bpj\b)/.test(bancoTxt)) return true;
+    if (/(personnalite|prime|caixa tem|\biti\b|\bnext\b|\bway\b|cartoes)/.test(bancoTxt)) return false;
+
+    const pagadorRaw = String(conta.pagador || '');
+    if (/\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}/.test(pagadorRaw)) return true;
+    const pagadorNorm = norm(pagadorRaw);
+    if (/\b(ltda|s\/a|s\.a|eireli|epp|mei|comercio|restaurante|carnes|alimentos|distribuidora|frigorifico|empresa)\b/.test(pagadorNorm)) {
+      return true;
+    }
+    if (/\d{3}\.?\d{3}\.?\d{3}-?\d{2}/.test(pagadorRaw)) return false;
+
+    const docFornecedor = String(conta.cnpj_fornecedor || '').replace(/\D/g, '');
+    if (docFornecedor.length === 14) return true;
+    if (docFornecedor.length === 11) return false;
+
+    const fornecedorRaw = String(conta.fornecedor || '');
+    if (/^\d{2}[\s.]?\d{3}[\s.]?\d{3}\b/.test(fornecedorRaw)) return true;
+    if (/\b(ltda|s\/a|s\.a|eireli|epp|mei)\b/.test(norm(fornecedorRaw))) return true;
+
+    return false;
+  }
+
+  function encontrarBancoPorKey(key) {
+    return BANCOS_APP_LINKS.find(b => b.key === key) || null;
+  }
+
+  function detectarBancoCorrespondente(conta) {
+    if (!conta) return null;
+    const bancoTxt = norm(conta.banco || '');
+
+    // 1. Sub-apps explícitos mencionados no nome do banco
+    const subAppRules = [
+      [/personnalite/, 'itau_personnalite'],
+      [/itau.*empresas/, 'itau_empresas'],
+      [/itau.*cartoes/, 'itau_cartoes'],
+      [/\biti\b/, 'iti'],
+      [/net empresa|bradesco.*empresas/, 'bradesco_empresas'],
+      [/bradesco.*prime/, 'bradesco_prime'],
+      [/\bnext\b/, 'next'],
+      [/bb.*empresas/, 'bb_empresas'],
+      [/santander.*empresas/, 'santander_empresas'],
+      [/santander.*way/, 'santander_way'],
+      [/inter.*empresas/, 'inter_empresas'],
+      [/caixa tem/, 'caixa_tem'],
+      [/btg.*empresas/, 'btg_empresas'],
+      [/safra.*empresas/, 'safra_empresas'],
+      [/sicoob.*empresarial|sicoob.*empresas/, 'sicoob_empresas'],
+      [/sicredi x/, 'sicredi_x'],
+      [/picpay.*negocios/, 'picpay_negocios'],
+      [/infinitepay/, 'infinitepay'],
+      [/sumup/, 'sumup'],
+      [/99pay/, '99pay'],
+      [/recargapay/, 'recargapay'],
+      [/\bton\b/, 'ton'],
+      [/wise/, 'wise'],
+      [/nomad/, 'nomad']
+    ];
+    for (const [regex, key] of subAppRules) {
+      if (regex.test(bancoTxt)) {
+        const found = encontrarBancoPorKey(key);
+        if (found) return found;
+      }
+    }
+
+    // 2. Código COMPE de 3 dígitos extraído da linha digitável / código de barras / banco
+    const pj = isBoletoPJ(conta);
+    const digits = String(conta.codigo_barras || conta.linha_digitavel || '').replace(/\D/g, '');
+    let compe = '';
+    if (digits.length >= 44 && !digits.startsWith('8')) {
+      compe = digits.slice(0, 3);
+    } else {
+      const m = String(conta.banco || '').trim().match(/^(\d{3})\b/);
+      if (m && !m[1].startsWith('8')) compe = m[1];
+    }
+    if (compe && COMPE_TO_BANCO_KEY[compe]) {
+      const pair = COMPE_TO_BANCO_KEY[compe];
+      const found = encontrarBancoPorKey(pj ? pair.pj : pair.pf);
+      if (found) return found;
+    }
+
+    // 3. Correspondência textual pelo nome do banco (respeitando PF vs PJ)
+    if (bancoTxt) {
+      const textRules = [
+        [/itau/, { pf: 'itau', pj: 'itau_empresas' }],
+        [/\binter\b/, { pf: 'inter', pj: 'inter_empresas' }],
+        [/nubank|nu pagamentos/, { pf: 'nubank', pj: 'nubank' }],
+        [/bradesco/, { pf: 'bradesco', pj: 'bradesco_empresas' }],
+        [/banco do brasil|\bbb\b/, { pf: 'bb', pj: 'bb_empresas' }],
+        [/santander/, { pf: 'santander', pj: 'santander_empresas' }],
+        [/\bcaixa\b|cef/, { pf: 'caixa', pj: 'caixa' }],
+        [/cora/, { pf: 'cora', pj: 'cora' }],
+        [/stone/, { pf: 'stone', pj: 'stone' }],
+        [/btg/, { pf: 'btg', pj: 'btg_empresas' }],
+        [/safra/, { pf: 'safra', pj: 'safra_empresas' }],
+        [/sicoob/, { pf: 'sicoob', pj: 'sicoob_empresas' }],
+        [/sicredi/, { pf: 'sicredi', pj: 'sicredi' }],
+        [/ailos|viacredi/, { pf: 'ailos', pj: 'ailos' }],
+        [/unicred/, { pf: 'unicred', pj: 'unicred' }],
+        [/cresol/, { pf: 'cresol', pj: 'cresol' }],
+        [/\bc6\b/, { pf: 'c6', pj: 'c6' }],
+        [/neon/, { pf: 'neon', pj: 'neon' }],
+        [/\bpan\b/, { pf: 'pan', pj: 'pan' }],
+        [/\bbmg\b/, { pf: 'bmg', pj: 'bmg' }],
+        [/agibank/, { pf: 'agibank', pj: 'agibank' }],
+        [/\bxp\b/, { pf: 'xp', pj: 'xp' }],
+        [/\bwill\b/, { pf: 'will', pj: 'will' }],
+        [/mercado pago|mercadopago/, { pf: 'mercadopago', pj: 'mercadopago' }],
+        [/pagbank|pagseguro/, { pf: 'pagbank', pj: 'pagbank' }],
+        [/picpay/, { pf: 'picpay', pj: 'picpay_negocios' }],
+        [/efi|gerencianet/, { pf: 'efi', pj: 'efi' }],
+        [/asaas/, { pf: 'asaas', pj: 'asaas' }],
+        [/banrisul/, { pf: 'banrisul', pj: 'banrisul' }],
+        [/banestes/, { pf: 'banestes', pj: 'banestes' }],
+        [/\bbrb\b/, { pf: 'brb', pj: 'brb' }],
+        [/nordeste|\bbnb\b/, { pf: 'bnb', pj: 'bnb' }],
+        [/amazonia|\bbasa\b/, { pf: 'basa', pj: 'basa' }],
+        [/banpara/, { pf: 'banpara', pj: 'banpara' }],
+        [/banese/, { pf: 'banese', pj: 'banese' }],
+        [/mercantil/, { pf: 'mercantil', pj: 'mercantil' }],
+        [/daycoval/, { pf: 'daycoval', pj: 'daycoval' }],
+        [/sofisa/, { pf: 'sofisa', pj: 'sofisa' }]
+      ];
+      for (const [regex, pair] of textRules) {
+        if (regex.test(bancoTxt)) {
+          const found = encontrarBancoPorKey(pj ? pair.pj : pair.pf);
+          if (found) return found;
+        }
+      }
+    }
+
+    return null;
+  }
+
   function obterBancoPadraoObj() {
     if (!finState.bancoPadraoKey) return null;
     return BANCOS_APP_LINKS.find(b => b.key === finState.bancoPadraoKey) || null;
@@ -590,7 +758,6 @@
     }
 
     const bancoFav = obterBancoPadraoObj();
-    const labelBancoBtn = bancoFav ? `Abrir ${bancoFav.nome}` : 'Pagar no App';
 
     container.innerHTML = filtradas.map(c => {
       let badgeHtml = '';
@@ -614,6 +781,9 @@
 
       const codigoCopiavel = c.linha_digitavel || c.codigo_pix || c.codigo_barras || '';
       const labelCopia = c.linha_digitavel ? 'Copiar' : (c.codigo_pix ? 'Copiar PIX' : 'Copiar');
+
+      const bancoAlvo = detectarBancoCorrespondente(c) || bancoFav;
+      const labelPagarBtn = bancoAlvo ? `Pagar • ${bancoAlvo.nome}` : 'Pagar';
 
       const metaChips = [
         c.banco ? `<span class="fin-meta-chip">${esc(c.banco)}</span>` : '',
@@ -655,9 +825,9 @@
               <span>Detalhes</span>
             </button>
             ${c.status === 'pendente' ? `
-              <button type="button" class="btn btn-secondary btn-sm fin-btn-bank" onclick="window.FinanceiroModule.abrirAppBanco(${c.id})" title="Copia o código e abre o app do seu banco">
+              <button type="button" class="btn btn-gold btn-sm fin-btn-bank" onclick="window.FinanceiroModule.abrirAppBanco(${c.id})" title="Copia o código e abre o app do banco correspondente">
                 <i data-lucide="landmark"></i>
-                <span>${esc(labelBancoBtn)}</span>
+                <span>${esc(labelPagarBtn)}</span>
               </button>
               <button type="button" class="btn btn-success btn-sm fin-btn-pay" onclick="window.FinanceiroModule.alternarPagamento(${c.id}, 'pago')">
                 <i data-lucide="check-circle"></i>
@@ -670,6 +840,11 @@
               </button>
             `}
             <div class="fin-card-icon-actions">
+              ${c.status === 'pendente' ? `
+                <button type="button" class="btn btn-secondary btn-icon btn-sm" onclick="window.FinanceiroModule.abrirModalSeletorBanco(${c.id})" title="Escolher outro app de banco">
+                  <i data-lucide="arrow-left-right"></i>
+                </button>
+              ` : ''}
               <button type="button" class="btn btn-secondary btn-icon btn-sm" onclick="window.FinanceiroModule.abrirModalEditar(${c.id})" title="Editar">
                 <i data-lucide="pencil"></i>
               </button>
@@ -860,14 +1035,14 @@
 
   async function abrirAppBanco(contaId, bancoKey = null) {
     const c = (finState.contas || []).find(item => Number(item.id) === Number(contaId));
-    const chosenKey = bancoKey || finState.bancoPadraoKey;
+    let banco = bancoKey ? encontrarBancoPorKey(bancoKey) : null;
 
-    if (!chosenKey) {
-      abrirModalSeletorBanco(contaId);
-      return;
+    if (!banco && c) {
+      banco = detectarBancoCorrespondente(c);
     }
-
-    const banco = BANCOS_APP_LINKS.find(b => b.key === chosenKey);
+    if (!banco) {
+      banco = obterBancoPadraoObj();
+    }
     if (!banco) {
       abrirModalSeletorBanco(contaId);
       return;
@@ -945,7 +1120,7 @@
     if (!c || !modal || !body) return;
 
     const origemLabels = {
-      ia_upload: 'Upload PDF / Foto (IA)',
+      ia_upload: 'Importação PDF / Foto',
       camera: 'Leitor de Câmera',
       linha: 'Linha Digitável',
       manual: 'Cadastro Manual'
@@ -990,7 +1165,7 @@
 
     const formaDefault = c.forma_pagamento || c.forma_pagamento_sugerida || 'Boleto Bancário';
     const formas = ['PIX', 'Boleto Bancário', 'Guia / Concessionária', 'Transferência / TED', 'Cartão', 'Dinheiro'];
-    const bancoFav = obterBancoPadraoObj();
+    const bancoAlvo = detectarBancoCorrespondente(c) || obterBancoPadraoObj();
 
     body.innerHTML = `
       <div class="fin-detail-hero">
@@ -1009,10 +1184,10 @@
         <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px;">
           <button type="button" class="btn btn-gold" style="flex: 1; min-width: 200px; font-weight: 800;" onclick="window.FinanceiroModule.abrirAppBanco(${c.id})">
             <i data-lucide="landmark"></i>
-            <span>${bancoFav ? `Copiar &amp; Abrir ${esc(bancoFav.nome)}` : 'Copiar &amp; Abrir App do Banco'}</span>
+            <span>${bancoAlvo ? `Pagar no ${esc(bancoAlvo.nome)}` : 'Pagar no App do Banco'}</span>
           </button>
           <button type="button" class="btn btn-secondary btn-sm" onclick="window.FinanceiroModule.abrirModalSeletorBanco(${c.id})" title="Escolher outro banco">
-            Trocar Banco
+            Outro Banco
           </button>
         </div>
       ` : ''}
@@ -1422,7 +1597,7 @@
     });
   }
 
-  // ── Modo 2: Upload de PDF ou Foto (com compressão client-side + Gemini) ─────
+  // ── Modo 2: Upload de PDF ou Foto (com compressão client-side) ─────────────
   function dispararUploadBoleto() {
     const inp = document.getElementById('inpArquivoBoleto');
     if (!inp) return;
@@ -1492,8 +1667,8 @@
     if (typeof window.showToast === 'function') {
       window.showToast(
         files.length > 1
-          ? `Enviando ${files.length} boletos para IA. Eles ficarão salvos em "Aguardando Conferência" mesmo se você sair da página.`
-          : 'Lendo boleto com IA... Você pode sair da página; o resultado ficará salvo em "Aguardando Conferência".',
+          ? `Importando ${files.length} boletos... Eles ficarão salvos em "Aguardando Confirmação" mesmo se você sair da página.`
+          : 'Lendo documento... Você pode sair da página; o boleto ficará salvo em "Aguardando Confirmação".',
         'info'
       );
     }
@@ -1552,8 +1727,8 @@
       if (files.length === 1 && qtdSucesso === 1 && ultimoSucesso) {
         const avisos = Array.isArray(ultimoSucesso.avisos) ? ultimoSucesso.avisos : [];
         let fbHtml = ultimoSucesso.validacao_matematica
-          ? '✓ <strong>Extraído pela IA com todos os detalhes e validado matematicamente pelo código de barras!</strong>'
-          : '⚠️ <strong>Extraído pela IA:</strong> confira os valores antes de salvar.';
+          ? '✓ <strong>Boleto lido e validado pelo código de barras!</strong> Confira os dados e clique em Salvar.'
+          : '⚠️ <strong>Boleto importado:</strong> confira o valor e o vencimento antes de salvar.';
         if (ultimoSucesso.duplicado && ultimoSucesso.conta_existente) {
           fbHtml += `<br>⚠️ <strong>Possível duplicidade:</strong> já cadastrado para "${esc(ultimoSucesso.conta_existente.fornecedor)}" (${esc(formatarDataBr(ultimoSucesso.conta_existente.data_vencimento))}).`;
         }
@@ -1570,7 +1745,7 @@
             : 'fin-decode-feedback is-warn'
         });
       } else if (qtdSucesso > 0 && typeof window.showToast === 'function') {
-        window.showToast(`${qtdSucesso} boleto(s) prontos em "Aguardando Conferência"!`, 'success');
+        window.showToast(`${qtdSucesso} boleto(s) prontos em "Aguardando Confirmação"!`, 'success');
       }
     } catch (err) {
       if (typeof window.showToast === 'function') {
@@ -1614,6 +1789,7 @@
     filtrarBancosModal,
     definirCategoriaBanco,
     limparBancoPadrao,
+    detectarBancoCorrespondente,
     abrirAppBanco,
     alternarPagamento,
     excluirConta,

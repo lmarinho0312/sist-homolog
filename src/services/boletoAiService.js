@@ -104,7 +104,7 @@ async function extrairDadosBoleto({ arquivo_base64, mime_type, nome_arquivo }) {
     return {
       success: false,
       ai_not_configured: true,
-      message: 'Chave GEMINI_API_KEY não configurada no servidor (.env / Vercel). Você pode usar Câmera, Linha Digitável ou configurar a chave para leitura de PDF/Foto.'
+      message: 'Leitura automática de PDF/foto indisponível no momento. Use a câmera ou cole a linha digitável.'
     };
   }
 
@@ -165,7 +165,7 @@ async function extrairDadosBoleto({ arquivo_base64, mime_type, nome_arquivo }) {
 
   let apiJson = null;
   let modeloUtilizado = '';
-  let ultimoErro = 'Falha na leitura por IA.';
+  let ultimoErro = 'Não foi possível ler este documento. Tente uma foto mais nítida, use a câmera ou cole a linha digitável.';
 
   for (let i = 0; i < modelos.length; i++) {
     const model = modelos[i];
@@ -188,9 +188,10 @@ async function extrairDadosBoleto({ arquivo_base64, mime_type, nome_arquivo }) {
       bodyJson = await apiRes.json().catch(() => ({}));
     } catch (err) {
       clearTimeout(timeout);
+      console.warn(`⚠️ Erro de rede/timeout no extrator (${model}):`, err && err.message);
       ultimoErro = err && err.name === 'AbortError'
-        ? `Tempo limite excedido ao consultar ${model}.`
-        : `Erro de comunicação com ${model}: ${err.message}`;
+        ? 'Tempo limite excedido ao ler o documento. Tente novamente ou cole a linha digitável.'
+        : 'Falha temporária ao ler o documento. Tente novamente ou cole a linha digitável.';
       if (i < modelos.length - 1) {
         console.warn(`⚠️ Falha de rede no modelo ${model}, tentando fallback...`);
         continue;
@@ -206,8 +207,9 @@ async function extrairDadosBoleto({ arquivo_base64, mime_type, nome_arquivo }) {
       break;
     }
 
-    const errMsg = bodyJson?.error?.message || `Erro HTTP ${apiRes.status} na API Gemini.`;
-    ultimoErro = `Falha na leitura por IA (${model}): ${errMsg}`;
+    const errMsg = bodyJson?.error?.message || `Erro HTTP ${apiRes.status}`;
+    console.warn(`⚠️ Extrator (${model}) retornou HTTP ${apiRes.status}: ${errMsg}`);
+    ultimoErro = 'Não foi possível ler este documento no momento. Tente novamente ou cole a linha digitável.';
 
     // Erros 400/401/403 indicam chave inválida ou requisição inválida — interrompe imediatamente
     if (apiRes.status === 400 || apiRes.status === 401 || apiRes.status === 403) {
@@ -229,7 +231,7 @@ async function extrairDadosBoleto({ arquivo_base64, mime_type, nome_arquivo }) {
 
   const rawText = apiJson?.candidates?.[0]?.content?.parts?.[0]?.text || '';
   if (!rawText) {
-    return { success: false, message: 'A IA não retornou texto legível para este documento.' };
+    return { success: false, message: 'Não foi possível extrair texto legível deste documento. Tente uma imagem mais nítida.' };
   }
 
   let extraido;

@@ -603,8 +603,8 @@ async function lerBoletoUpload(req, res) {
       if (temCamposMinimos) {
         if (!resultado.validacao_matematica) {
           dados.observacao = dados.observacao
-            ? `${dados.observacao} [Conferir leitura IA]`
-            : '[Conferir leitura IA]';
+            ? `${dados.observacao} [Conferir dados importados]`
+            : '[Conferir dados importados]';
         }
         const salvo = await inserirContaNoBanco(db, dados);
         if (salvo.ok) {
