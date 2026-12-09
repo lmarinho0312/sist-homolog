@@ -1,96 +1,6 @@
 (function () {
   'use strict';
 
-  const BANCOS_APP_LINKS = [
-    // ── Principais Bancos (separados por finalidade PF / PJ / Segmento, com App Links e pacotes oficiais) ──
-    { key: 'itau', nome: 'Itaú', subtitulo: 'Conta PF / Varejo', tipo: 'pf', cor: '#ec7000', androidPkg: 'com.itau', appLink: 'https://www.itau.com.br/opbconsentimento/mobilepf', iosUrl: 'itau://', webUrl: 'https://www.itau.com.br/' },
-    { key: 'itau_empresas', nome: 'Itaú Empresas', subtitulo: 'Conta PJ / Negócios', tipo: 'pj', cor: '#003865', androidPkg: 'com.itau.empresas', appLink: 'https://www.itau.com.br/opbconsentimento/mobilepj', iosUrl: 'itauempresas://', webUrl: 'https://www.itau.com.br/empresas/' },
-    { key: 'itau_personnalite', nome: 'Itaú Personnalité', subtitulo: 'Alta Renda', tipo: 'pf', cor: '#8b6f47', androidPkg: 'com.itau.pers', appLink: 'https://www.itau.com.br/opbconsentimento/mobilepfperson', iosUrl: 'itaupersonnalite://', webUrl: 'https://www.itau.com.br/personnalite/' },
-    { key: 'itau_cartoes', nome: 'Itaú Cartões', subtitulo: 'Faturas & Cartões', tipo: 'fintech', cor: '#f97316', androidPkg: 'com.itaucard.activity', appLink: 'https://www.itau.com.br/opbconsentimento/itaucard', iosUrl: 'itaucartoes://', webUrl: 'https://www.itau.com.br/cartoes/' },
-    { key: 'iti', nome: 'iti Itaú', subtitulo: 'Conta Digital / PIX', tipo: 'fintech', cor: '#ff5277', androidPkg: 'com.itau.iti', iosUrl: 'iti://', webUrl: 'https://iti.itau/' },
-
-    { key: 'bradesco', nome: 'Bradesco', subtitulo: 'Conta PF', tipo: 'pf', cor: '#cc092f', androidPkg: 'com.bradesco', appLink: 'https://banco.bradesco/app_redirect/', iosUrl: 'bradesco://', webUrl: 'https://banco.bradesco/' },
-    { key: 'bradesco_empresas', nome: 'Bradesco Net Empresa', subtitulo: 'Conta PJ / Jurídica', tipo: 'pj', cor: '#990022', androidPkg: 'br.com.bradesco.netempresa', appLink: 'https://banco.bradesco/pj_redirect/', iosUrl: 'bradescoempresa://', webUrl: 'https://www.bradesconetempresa.com.br/' },
-    { key: 'bradesco_prime', nome: 'Bradesco Prime', subtitulo: 'Alta Renda', tipo: 'pf', cor: '#881337', androidPkg: 'com.bradesco.prime', iosUrl: 'bradescoprime://', webUrl: 'https://banco.bradesco/prime/' },
-    { key: 'next', nome: 'Next (Bradesco)', subtitulo: 'Conta Digital PF', tipo: 'fintech', cor: '#00ff5f', androidPkg: 'br.com.bradesco.next', appLink: 'https://next.me/app_redirect/', iosUrl: 'next://', webUrl: 'https://next.me/' },
-
-    { key: 'bb', nome: 'Banco do Brasil', subtitulo: 'Conta PF', tipo: 'pf', cor: '#f8d117', androidPkg: 'br.com.bb.android', iosUrl: 'bb://', webUrl: 'https://www.bb.com.br/' },
-    { key: 'bb_empresas', nome: 'BB Empresas', subtitulo: 'Conta PJ / Gerenciador', tipo: 'pj', cor: '#003da5', androidPkg: 'br.com.bb.android', iosUrl: 'bb://', webUrl: 'https://www.bb.com.br/pbb/pagina-inicial/empresas/' },
-
-    { key: 'santander', nome: 'Santander', subtitulo: 'Conta PF', tipo: 'pf', cor: '#ec0000', androidPkg: 'com.santander.app', iosUrl: 'santanderbrasil://', webUrl: 'https://www.santander.com.br/' },
-    { key: 'santander_empresas', nome: 'Santander Empresas', subtitulo: 'Conta PJ / Negócios', tipo: 'pj', cor: '#b91c1c', androidPkg: 'com.santandermovelempresarial.app', iosUrl: 'santanderempresas://', webUrl: 'https://www.santander.com.br/empresas/' },
-    { key: 'santander_way', nome: 'Santander Way', subtitulo: 'Cartões & Faturas', tipo: 'fintech', cor: '#dc2626', androidPkg: 'br.com.santander.way', iosUrl: 'santanderway://', webUrl: 'https://www.santander.com.br/way/' },
-
-    { key: 'inter', nome: 'Banco Inter', subtitulo: 'Super App PF', tipo: 'pf', cor: '#ff7a00', androidPkg: 'br.com.intermedium', appLink: 'https://inter.co/', iosUrl: 'intermedium://', webUrl: 'https://internetbanking.bancointer.com.br/' },
-    { key: 'inter_empresas', nome: 'Inter Empresas', subtitulo: 'Conta Digital PJ / MEI', tipo: 'pj', cor: '#ea580c', androidPkg: 'br.com.intermedium', appLink: 'https://inter.co/', iosUrl: 'intermedium://', webUrl: 'https://internetbanking.bancointer.com.br/' },
-
-    { key: 'caixa', nome: 'Caixa Econômica', subtitulo: 'Conta PF / PJ', tipo: 'pf', cor: '#005ca9', androidPkg: 'br.com.gabba.Caixa', iosUrl: 'caixa://', webUrl: 'https://internetbanking.caixa.gov.br/' },
-    { key: 'caixa_tem', nome: 'Caixa Tem', subtitulo: 'Conta Digital / PIX', tipo: 'fintech', cor: '#0284c7', androidPkg: 'br.gov.caixa.tem', iosUrl: 'caixatem://', webUrl: 'https://www.caixa.gov.br/caixatem/' },
-
-    { key: 'nubank', nome: 'Nubank', subtitulo: 'Conta PF & PJ', tipo: 'fintech', cor: '#820ad1', androidPkg: 'com.nu.production', appLink: 'https://nubank.com.br/payment/', iosUrl: 'nubank://', webUrl: 'https://app.nubank.com.br/' },
-    { key: 'cora', nome: 'Cora PJ', subtitulo: 'Conta Exclusiva PJ', tipo: 'pj', cor: '#fe3e6d', androidPkg: 'br.com.cora.bank', appLink: 'https://cora.com.br/app/', iosUrl: 'cora://', webUrl: 'https://web.cora.com.br/' },
-    { key: 'stone', nome: 'Stone', subtitulo: 'Conta PJ & Maquininha', tipo: 'pj', cor: '#00a868', androidPkg: 'co.stone.banking.mobile.flagship', appLink: 'https://conta.stone.com.br/', iosUrl: 'stone://', webUrl: 'https://conta.stone.com.br/' },
-    { key: 'ton', nome: 'Ton (Stone)', subtitulo: 'Conta Digital MEI / Autônomo', tipo: 'pj', cor: '#10b981', androidPkg: 'br.com.stone.ton', appLink: 'https://conta.stone.com.br/deeplink/open-finance/', iosUrl: 'ton://', webUrl: 'https://www.ton.com.br/' },
-
-    { key: 'btg', nome: 'BTG Pactual Banking', subtitulo: 'Conta PF & Investimentos', tipo: 'pf', cor: '#193b68', androidPkg: 'com.btg.pactual.banking', appLink: 'https://banking.btgpactual.com/banking/deeplink/', iosUrl: 'btgbanking://', webUrl: 'https://banking.btgpactual.com/' },
-    { key: 'btg_empresas', nome: 'BTG Pactual Empresas', subtitulo: 'Conta PJ / Corporativa', tipo: 'pj', cor: '#0f294a', androidPkg: 'com.btg.pactual.digital.mobile', appLink: 'https://btgpactual.com/app/', iosUrl: 'btgempresas://', webUrl: 'https://empresas.btgpactual.com/' },
-
-    { key: 'safra', nome: 'Banco Safra', subtitulo: 'Conta PF / Private', tipo: 'pf', cor: '#1e3a5f', androidPkg: 'br.livetouch.safra.net', appLink: 'https://safra.com.br/store_redirect/', iosUrl: 'safra://', webUrl: 'https://www.safra.com.br/' },
-    { key: 'safra_empresas', nome: 'Safra Empresas', subtitulo: 'Conta PJ / SafraPay', tipo: 'pj', cor: '#0f2942', androidPkg: 'br.livetouch.safra.empresas', appLink: 'https://safra.com.br/store_redirect/', iosUrl: 'safraempresas://', webUrl: 'https://www.safra.com.br/empresas/' },
-
-    // ── Cooperativas de Crédito ────────────────────────────────────────────────
-    { key: 'sicoob', nome: 'Sicoob', subtitulo: 'Cooperado PF', tipo: 'coop', cor: '#003641', androidPkg: 'br.com.sicoobnet', appLink: 'https://app.sicoob.com.br/url/', iosUrl: 'sicoob://', webUrl: 'https://www.sicoob.com.br/' },
-    { key: 'sicoob_empresas', nome: 'Sicoob Empresarial', subtitulo: 'Cooperativa PJ', tipo: 'coop', cor: '#005966', androidPkg: 'br.com.sicoobnet', appLink: 'https://app.sicoob.com.br/url/', iosUrl: 'sicoob://', webUrl: 'https://www.sicoob.com.br/' },
-    { key: 'sicredi', nome: 'Sicredi', subtitulo: 'Associado PF / PJ', tipo: 'coop', cor: '#3fa110', androidPkg: 'br.com.sicredimobi.smart', appLink: 'https://sicredi.com.br/site/deeplink/mobi/', iosUrl: 'sicredi://', webUrl: 'https://www.sicredi.com.br/' },
-    { key: 'sicredi_x', nome: 'Sicredi X', subtitulo: 'Conta Digital / PJ', tipo: 'coop', cor: '#65a30d', androidPkg: 'br.com.sicredi.app', appLink: 'https://sicredi.com.br/site/deeplink/sicredix/', iosUrl: 'sicredix://', webUrl: 'https://www.sicredi.com.br/' },
-    { key: 'ailos', nome: 'Ailos (Viacredi)', subtitulo: 'Cooperativa PF / PJ', tipo: 'coop', cor: '#007a87', androidPkg: 'br.coop.ailos', appLink: 'https://www.ailos.coop.br/mobileapp/', iosUrl: 'ailos://', webUrl: 'https://www.ailos.coop.br/' },
-    { key: 'unicred', nome: 'Unicred Mobile', subtitulo: 'Cooperativa PF / PJ', tipo: 'coop', cor: '#14532d', androidPkg: 'br.com.unicred.mobile', iosUrl: 'unicred://', webUrl: 'https://www.unicred.com.br/' },
-    { key: 'cresol', nome: 'Cresol', subtitulo: 'Cooperativa PF / PJ', tipo: 'coop', cor: '#d97706', androidPkg: 'br.com.cresol.app', iosUrl: 'cresol://', webUrl: 'https://cresol.com.br/' },
-
-    // ── Bancos Regionais, Públicos e Médios ────────────────────────────────────
-    { key: 'banrisul', nome: 'Banrisul Digital', subtitulo: 'Conta PF / PJ (RS)', tipo: 'pf', cor: '#0066b3', androidPkg: 'br.com.banrisul.mobile', iosUrl: 'banrisul://', webUrl: 'https://www.banrisul.com.br/' },
-    { key: 'banestes', nome: 'Banestes', subtitulo: 'Banco do ES PF / PJ', tipo: 'pf', cor: '#1d4ed8', androidPkg: 'br.com.banestes.app', iosUrl: 'banestes://', webUrl: 'https://www.banestes.com.br/' },
-    { key: 'brb', nome: 'BRB Mobile', subtitulo: 'Banco de Brasília', tipo: 'pf', cor: '#0369a1', androidPkg: 'br.com.brb.banknet', iosUrl: 'brbmobile://', webUrl: 'https://novo.brb.com.br/' },
-    { key: 'bnb', nome: 'Banco do Nordeste', subtitulo: 'BNB Mobile / Agro / PJ', tipo: 'pf', cor: '#be123c', androidPkg: 'br.gov.bnb.mobile', iosUrl: 'bnb://', webUrl: 'https://www.bnb.gov.br/' },
-    { key: 'basa', nome: 'Banco da Amazônia', subtitulo: 'BASA Digital PF / PJ', tipo: 'pf', cor: '#15803d', androidPkg: 'br.com.basa.mobile', iosUrl: 'basa://', webUrl: 'https://www.bancoamazonia.com.br/' },
-    { key: 'banpara', nome: 'Banpará', subtitulo: 'Banco do Pará', tipo: 'pf', cor: '#0284c7', androidPkg: 'br.com.banpara.app', iosUrl: 'banpara://', webUrl: 'https://www.banpara.b.br/' },
-    { key: 'banese', nome: 'Banese', subtitulo: 'Banco de Sergipe', tipo: 'pf', cor: '#16a34a', androidPkg: 'br.com.banese.mobile', iosUrl: 'banese://', webUrl: 'https://www.banese.com.br/' },
-    { key: 'mercantil', nome: 'Banco Mercantil', subtitulo: 'Conta PF', tipo: 'pf', cor: '#0f766e', androidPkg: 'br.com.mercantil.app', iosUrl: 'mercantil://', webUrl: 'https://www.bancomercantil.com.br/' },
-    { key: 'daycoval', nome: 'Banco Daycoval', subtitulo: 'Conta PF & PJ', tipo: 'pj', cor: '#1e40af', androidPkg: 'br.com.daycoval.app', iosUrl: 'daycoval://', webUrl: 'https://www.daycoval.com.br/' },
-    { key: 'sofisa', nome: 'Sofisa Direto', subtitulo: 'Conta & Investimentos', tipo: 'fintech', cor: '#065f46', androidPkg: 'br.com.sofisadireto', iosUrl: 'sofisadireto://', webUrl: 'https://www.sofisadireto.com.br/' },
-
-    // ── Bancos Digitais, Carteiras e Adquirentes ───────────────────────────────
-    { key: 'c6', nome: 'C6 Bank', subtitulo: 'Conta PF, MEI & Empresas', tipo: 'fintech', cor: '#242424', androidPkg: 'com.c6bank.app', appLink: 'https://c6bank.onelink.me/fSbV/', iosUrl: 'c6bank://', webUrl: 'https://www.c6bank.com.br/' },
-    { key: 'neon', nome: 'Neon', subtitulo: 'Conta Digital PF / MEI', tipo: 'fintech', cor: '#00a5f0', androidPkg: 'br.com.neon', appLink: 'https://app.neon.com.br/WOEN/', iosUrl: 'neon://', webUrl: 'https://neon.com.br/' },
-    { key: 'pan', nome: 'Banco Pan', subtitulo: 'Conta Digital & Cartões', tipo: 'fintech', cor: '#0091ff', androidPkg: 'br.com.bancopan.cartoes', appLink: 'https://banking.btgpactual.com/pan/deeplink/', iosUrl: 'bancopan://', webUrl: 'https://www.bancopan.com.br/' },
-    { key: 'bmg', nome: 'Banco BMG', subtitulo: 'Conta Digital', tipo: 'fintech', cor: '#f97316', androidPkg: 'br.com.bancobmg.bmg', iosUrl: 'bancobmg://', webUrl: 'https://www.bancobmg.com.br/' },
-    { key: 'agibank', nome: 'Agibank', subtitulo: 'Conta Digital', tipo: 'fintech', cor: '#2563eb', androidPkg: 'br.com.agipag.app', appLink: 'https://agibank.com.br/appdoagi/', iosUrl: 'agibank://', webUrl: 'https://www.agibank.com.br/' },
-    { key: 'xp', nome: 'XP Investimentos', subtitulo: 'Conta Digital & Cartão', tipo: 'fintech', cor: '#eab308', androidPkg: 'br.com.xp.carteira', iosUrl: 'xp://', webUrl: 'https://www.xpi.com.br/' },
-    { key: 'will', nome: 'Will Bank', subtitulo: 'Conta Digital & Cartão', tipo: 'fintech', cor: '#facc15', androidPkg: 'br.com.willbank', iosUrl: 'willbank://', webUrl: 'https://www.willbank.com.br/' },
-    { key: 'mercadopago', nome: 'Mercado Pago', subtitulo: 'Conta PF & Negócios', tipo: 'fintech', cor: '#009ee3', androidPkg: 'com.mercadopago.wallet', appLink: 'https://www.mercadopago.com/m/', iosUrl: 'mercadopago://', webUrl: 'https://www.mercadopago.com.br/' },
-    { key: 'pagbank', nome: 'PagBank (PagSeguro)', subtitulo: 'Conta PF & PJ', tipo: 'fintech', cor: '#1eb980', androidPkg: 'br.com.uol.ps.myaccount', appLink: 'https://pagbank.onelink.me/2cZa/', iosUrl: 'pagseguro://', webUrl: 'https://acesso.pagbank.com.br/' },
-    { key: 'picpay', nome: 'PicPay', subtitulo: 'Carteira & Conta PF', tipo: 'fintech', cor: '#11c76f', androidPkg: 'com.picpay', appLink: 'https://app.picpay.com/', iosUrl: 'picpay://', webUrl: 'https://www.picpay.com/' },
-    { key: 'picpay_negocios', nome: 'PicPay Negócios', subtitulo: 'Conta PJ / Empresas', tipo: 'pj', cor: '#059669', androidPkg: 'com.picpay.business', appLink: 'https://app.picpay.com/', iosUrl: 'picpaynegocios://', webUrl: 'https://picpay.com/empresas' },
-    { key: 'efi', nome: 'Efí Bank (Gerencianet)', subtitulo: 'Conta PJ & Boletos', tipo: 'pj', cor: '#f37021', androidPkg: 'br.com.gerencianet.app', iosUrl: 'efibank://', webUrl: 'https://sejaefi.com.br/' },
-    { key: 'asaas', nome: 'Asaas', subtitulo: 'Conta PJ / Cobranças', tipo: 'pj', cor: '#0030b9', androidPkg: 'asaas.asaas', iosUrl: 'asaas://', webUrl: 'https://www.asaas.com/' },
-    { key: 'infinitepay', nome: 'InfinitePay', subtitulo: 'Conta PJ & PIX', tipo: 'pj', cor: '#10b981', androidPkg: 'io.cloudwalk.infinitepaydash', appLink: 'https://app.infinitepay.io/login-app', iosUrl: 'infinitepay://', webUrl: 'https://app.infinitepay.io/' },
-    { key: 'sumup', nome: 'SumUp Bank', subtitulo: 'Conta PJ / Autônomos', tipo: 'pj', cor: '#3b82f6', androidPkg: 'com.sumup.bank', iosUrl: 'sumupbank://', webUrl: 'https://www.sumup.com/pt-br/' },
-    { key: '99pay', nome: '99Pay', subtitulo: 'Carteira Digital & Boletos', tipo: 'fintech', cor: '#fbbf24', androidPkg: 'com.taxis99', iosUrl: 'taxis99://', webUrl: 'https://99app.com/99pay/' },
-    { key: 'recargapay', nome: 'RecargaPay', subtitulo: 'Pagamentos & Boletos', tipo: 'fintech', cor: '#0ea5e9', androidPkg: 'com.recargapay', iosUrl: 'recargapay://', webUrl: 'https://recargapay.com.br/' },
-    { key: 'wise', nome: 'Wise', subtitulo: 'Conta Global / Internacional', tipo: 'fintech', cor: '#9fe870', androidPkg: 'com.transferwise.android', appLink: 'https://wise.com/auth', iosUrl: 'wise://', webUrl: 'https://wise.com/' },
-    { key: 'nomad', nome: 'Nomad', subtitulo: 'Conta Global / Dólar', tipo: 'fintech', cor: '#facc15', androidPkg: 'com.nomadfintech.bank.app.android', appLink: 'https://nomadglobal.com/conta-internacional', iosUrl: 'nomad://', webUrl: 'https://www.nomadglobal.com/' }
-  ];
-
-  function carregarBancosFavoritos() {
-    try {
-      const raw = localStorage.getItem('fin_bancos_favoritos');
-      const arr = raw ? JSON.parse(raw) : [];
-      return Array.isArray(arr) ? arr.map(String) : [];
-    } catch {
-      return [];
-    }
-  }
-
   const finState = {
     contas: [],
     rascunhos: [],
@@ -99,11 +9,6 @@
     hoje: '',
     aiHabilitada: false,
     autoSalvar: localStorage.getItem('fin_auto_salvar') === 'true',
-    bancoPadraoKey: localStorage.getItem('fin_banco_padrao') || '',
-    bancosFavoritos: carregarBancosFavoritos(),
-    bancoFiltroCategoria: 'todos',
-    bancoBuscaTermo: '',
-    bancoModalContaId: null,
     alertas: { atrasados: 0, vence_hoje: 0, proximos_7_dias: 0, total_urgentes: 0 },
     filtroSituacao: 'pendentes', // 'pendentes' | 'atrasado' | 'hoje' | 'proximo' | 'pago' | 'todos'
     termoBusca: '',
@@ -183,7 +88,6 @@
       if (lockScreen) lockScreen.style.display = 'none';
       if (contentScreen) contentScreen.style.display = 'flex';
       atualizarBadgeStatusIA();
-      atualizarBotaoMeuBanco();
       carregarContas(false);
     } else {
       if (lockScreen) lockScreen.style.display = 'flex';
@@ -294,7 +198,6 @@
         finState.hoje = data.hoje || '';
         finState.aiHabilitada = Boolean(data.ai_habilitada);
         atualizarBadgeStatusIA();
-        atualizarBotaoMeuBanco();
 
         renderizarAlertasVisuais({
           atrasados: finState.kpis.atrasados_qtd || 0,
@@ -540,22 +443,6 @@
     }
   }
 
-  function encontrarBancoPorKey(key) {
-    return BANCOS_APP_LINKS.find(b => b.key === key) || null;
-  }
-
-  function obterBancoPadraoObj() {
-    if (!finState.bancoPadraoKey) return null;
-    return BANCOS_APP_LINKS.find(b => b.key === finState.bancoPadraoKey) || null;
-  }
-
-  function atualizarBotaoMeuBanco() {
-    const lbl = document.getElementById('lblFinMeuBanco');
-    if (!lbl) return;
-    const banco = obterBancoPadraoObj();
-    lbl.textContent = banco ? `Meu Banco: ${banco.nome}` : 'Meu Banco';
-  }
-
   function renderizarListaContas() {
     const container = document.getElementById('finListaContasContainer');
     if (!container) return;
@@ -591,9 +478,6 @@
       `;
       return;
     }
-
-    const bancoPadrao = obterBancoPadraoObj();
-    const labelPagarBtn = bancoPadrao ? `Pagar • ${bancoPadrao.nome}` : 'Pagar';
 
     container.innerHTML = filtradas.map(c => {
       let badgeHtml = '';
@@ -658,10 +542,6 @@
               <span>Detalhes</span>
             </button>
             ${c.status === 'pendente' ? `
-              <button type="button" class="btn btn-gold btn-sm fin-btn-bank" onclick="window.FinanceiroModule.abrirAppBanco(${c.id})" title="Copia o código e direciona direto para o seu banco">
-                <i data-lucide="landmark"></i>
-                <span>${esc(labelPagarBtn)}</span>
-              </button>
               <button type="button" class="btn btn-success btn-sm fin-btn-pay" onclick="window.FinanceiroModule.alternarPagamento(${c.id}, 'pago')">
                 <i data-lucide="check-circle"></i>
                 <span>Marcar Pago</span>
@@ -673,11 +553,6 @@
               </button>
             `}
             <div class="fin-card-icon-actions">
-              ${c.status === 'pendente' ? `
-                <button type="button" class="btn btn-secondary btn-icon btn-sm" onclick="window.FinanceiroModule.abrirModalSeletorBanco(${c.id})" title="Pagar com outro banco meu">
-                  <i data-lucide="arrow-left-right"></i>
-                </button>
-              ` : ''}
               <button type="button" class="btn btn-secondary btn-icon btn-sm" onclick="window.FinanceiroModule.abrirModalEditar(${c.id})" title="Editar">
                 <i data-lucide="pencil"></i>
               </button>
@@ -725,268 +600,6 @@
     const texto = c.linha_digitavel || c.codigo_pix || c.codigo_barras || '';
     const label = c.linha_digitavel ? 'Linha digitável' : (c.codigo_pix ? 'PIX' : 'Código');
     await copiarTexto(texto, label);
-  }
-
-  // ── Lançador Completo para App do Banco / Internet Banking (55+ Bancos & Finalidades) ──
-  function alternarFavoritoBanco(bancoKey, event) {
-    if (event) event.stopPropagation();
-    const set = new Set(finState.bancosFavoritos || []);
-    if (set.has(bancoKey)) {
-      set.delete(bancoKey);
-    } else {
-      set.add(bancoKey);
-    }
-    finState.bancosFavoritos = Array.from(set);
-    try { localStorage.setItem('fin_bancos_favoritos', JSON.stringify(finState.bancosFavoritos)); } catch (_) {}
-    renderizarGridBancos();
-  }
-
-  function filtrarBancosModal(termo) {
-    finState.bancoBuscaTermo = termo || '';
-    renderizarGridBancos();
-  }
-
-  function definirCategoriaBanco(cat) {
-    finState.bancoFiltroCategoria = cat || 'todos';
-    document.querySelectorAll('[data-bank-cat]').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.bankCat === finState.bancoFiltroCategoria);
-    });
-    renderizarGridBancos();
-  }
-
-  function buildBancoTileHtml(b, padrao, favSet) {
-    const isFav = favSet.has(b.key);
-    return `
-      <div class="fin-bank-tile-wrap ${padrao === b.key ? 'is-selected' : ''}">
-        <button type="button" class="fin-bank-tile" onclick="window.FinanceiroModule.selecionarBancoEExecutar('${b.key}')">
-          <span class="fin-bank-dot" style="background: ${b.cor};"></span>
-          <span class="fin-bank-text">
-            <strong>${esc(b.nome)}</strong>
-            ${b.subtitulo ? `<small>${esc(b.subtitulo)}</small>` : ''}
-          </span>
-        </button>
-        <button type="button" class="fin-bank-fav-btn ${isFav ? 'is-fav' : ''}" onclick="window.FinanceiroModule.alternarFavoritoBanco('${b.key}', event)" title="${isFav ? 'Remover dos favoritos' : 'Fixar nos meus bancos'}">
-          ${isFav ? '★' : '☆'}
-        </button>
-      </div>
-    `;
-  }
-
-  function renderizarGridBancos() {
-    const favSec = document.getElementById('finFavoritosSection');
-    const favGrid = document.getElementById('gridBancosFavoritos');
-    const grid = document.getElementById('gridBancosApp');
-    const countEl = document.getElementById('finBancosCountLabel');
-    if (!grid) return;
-
-    const padrao = finState.bancoPadraoKey;
-    const favSet = new Set(finState.bancosFavoritos || []);
-    const termo = norm(finState.bancoBuscaTermo);
-    const cat = finState.bancoFiltroCategoria || 'todos';
-
-    // Favoritos no topo (só aparecem quando não filtrados fora pela busca)
-    const favBancos = BANCOS_APP_LINKS.filter(b => {
-      if (!favSet.has(b.key)) return false;
-      if (termo && !norm(`${b.nome} ${b.subtitulo}`).includes(termo)) return false;
-      return true;
-    });
-    if (favSec && favGrid) {
-      if (favBancos.length > 0) {
-        favSec.style.display = 'block';
-        favGrid.innerHTML = favBancos.map(b => buildBancoTileHtml(b, padrao, favSet)).join('');
-      } else {
-        favSec.style.display = 'none';
-        favGrid.innerHTML = '';
-      }
-    }
-
-    const filtrados = BANCOS_APP_LINKS.filter(b => {
-      if (cat !== 'todos' && b.tipo !== cat) return false;
-      if (termo && !norm(`${b.nome} ${b.subtitulo} ${b.tipo}`).includes(termo)) return false;
-      return true;
-    });
-
-    if (countEl) {
-      countEl.textContent = `${filtrados.length} app(s) disponíveis (toque na ☆ para fixar seus favoritos)`;
-    }
-
-    if (!filtrados.length) {
-      grid.innerHTML = '<div style="grid-column: 1 / -1; text-align: center; padding: 18px; color: var(--text-muted); font-size: 12.5px;">Nenhum banco encontrado com esse filtro.</div>';
-      return;
-    }
-
-    grid.innerHTML = filtrados.map(b => buildBancoTileHtml(b, padrao, favSet)).join('');
-  }
-
-  function abrirModalSeletorBanco(contaId) {
-    finState.bancoModalContaId = contaId;
-    finState.bancoBuscaTermo = '';
-    finState.bancoFiltroCategoria = 'todos';
-
-    const modal = document.getElementById('modalAbrirBanco');
-    const chk = document.getElementById('chkLembrarBancoPadrao');
-    const inpBusca = document.getElementById('inpBuscaBancoApp');
-    if (!modal) return;
-
-    if (chk) chk.checked = true;
-    if (inpBusca) inpBusca.value = '';
-    document.querySelectorAll('[data-bank-cat]').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.bankCat === 'todos');
-    });
-
-    renderizarGridBancos();
-    modal.style.display = 'flex';
-    if (window.lucide) window.lucide.createIcons();
-    if (inpBusca) setTimeout(() => inpBusca.focus(), 80);
-  }
-
-  function fecharModalSeletorBanco() {
-    const modal = document.getElementById('modalAbrirBanco');
-    if (modal) modal.style.display = 'none';
-  }
-
-  function selecionarBancoEExecutar(bancoKey) {
-    const banco = encontrarBancoPorKey(bancoKey);
-    const contaId = finState.bancoModalContaId;
-
-    if (contaId === null || contaId === undefined) {
-      finState.bancoPadraoKey = bancoKey;
-      try { localStorage.setItem('fin_banco_padrao', bancoKey); } catch (_) {}
-      if (!finState.bancosFavoritos.includes(bancoKey)) {
-        finState.bancosFavoritos = [...finState.bancosFavoritos, bancoKey];
-        try { localStorage.setItem('fin_bancos_favoritos', JSON.stringify(finState.bancosFavoritos)); } catch (_) {}
-      }
-      fecharModalSeletorBanco();
-      atualizarBotaoMeuBanco();
-      renderizarListaContas();
-      if (window.lucide) window.lucide.createIcons();
-      if (typeof window.showToast === 'function') {
-        window.showToast(`Banco padrão de pagamento definido: ${banco ? banco.nome : bancoKey}`, 'success');
-      }
-      return;
-    }
-
-    const lembrar = document.getElementById('chkLembrarBancoPadrao')?.checked;
-    if (lembrar) {
-      finState.bancoPadraoKey = bancoKey;
-      try { localStorage.setItem('fin_banco_padrao', bancoKey); } catch (_) {}
-      atualizarBotaoMeuBanco();
-      renderizarListaContas();
-      if (window.lucide) window.lucide.createIcons();
-    }
-    fecharModalSeletorBanco();
-    abrirAppBanco(contaId, bancoKey);
-  }
-
-  function limparBancoPadrao() {
-    finState.bancoPadraoKey = '';
-    try { localStorage.removeItem('fin_banco_padrao'); } catch (_) {}
-    atualizarBotaoMeuBanco();
-    renderizarListaContas();
-    if (window.lucide) window.lucide.createIcons();
-    if (typeof window.showToast === 'function') window.showToast('Banco padrão limpo. Escolha novamente ao pagar.', 'info');
-  }
-
-  function copiarTextoSincrono(texto) {
-    const clean = String(texto || '').trim();
-    if (!clean) return false;
-    let copiado = false;
-    try {
-      if (document && document.body && typeof document.createElement === 'function' && typeof document.execCommand === 'function') {
-        const ta = document.createElement('textarea');
-        ta.value = clean;
-        ta.setAttribute('readonly', '');
-        ta.style.position = 'fixed';
-        ta.style.top = '-9999px';
-        ta.style.left = '-9999px';
-        document.body.appendChild(ta);
-        ta.select();
-        if (typeof ta.setSelectionRange === 'function') ta.setSelectionRange(0, clean.length);
-        copiado = Boolean(document.execCommand('copy'));
-        document.body.removeChild(ta);
-      }
-    } catch (_) {}
-    try {
-      if (navigator && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-        navigator.clipboard.writeText(clean).catch(() => {});
-        copiado = true;
-      }
-    } catch (_) {}
-    return copiado;
-  }
-
-  function construirUrlAppNativo(banco, ua = (navigator.userAgent || '')) {
-    if (!banco) return null;
-    const isAndroid = /Android/i.test(ua);
-    const isIOS = /iPhone|iPad|iPod/i.test(ua);
-
-    if (isAndroid && banco.androidPkg) {
-      const playFallback = `https://play.google.com/store/apps/details?id=${encodeURIComponent(banco.androidPkg)}`;
-      if (banco.appLink) {
-        const hostPath = banco.appLink.replace(/^https?:\/\//i, '');
-        return {
-          type: 'navigate',
-          url: `intent://${hostPath}#Intent;scheme=https;package=${banco.androidPkg};S.browser_fallback_url=${encodeURIComponent(playFallback)};end`
-        };
-      }
-      const schemeMatch = String(banco.iosUrl || '').match(/^([a-z0-9+.-]+):\/\//i);
-      const scheme = schemeMatch && !/^https?$/i.test(schemeMatch[1]) ? schemeMatch[1] : '';
-      if (scheme) {
-        return {
-          type: 'navigate',
-          url: `intent://#Intent;scheme=${scheme};package=${banco.androidPkg};S.browser_fallback_url=${encodeURIComponent(playFallback)};end`
-        };
-      }
-      return {
-        type: 'navigate',
-        url: `intent://#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=${banco.androidPkg};S.browser_fallback_url=${encodeURIComponent(playFallback)};end`
-      };
-    }
-
-    if (isIOS) {
-      if (banco.appLink) {
-        return { type: 'navigate', url: banco.appLink };
-      }
-      if (banco.iosUrl) {
-        return { type: 'navigate', url: banco.iosUrl };
-      }
-    }
-
-    return { type: 'open', url: banco.webUrl };
-  }
-
-  function abrirAppBanco(contaId, bancoKey = null) {
-    const c = (finState.contas || []).find(item => Number(item.id) === Number(contaId));
-    let banco = bancoKey ? encontrarBancoPorKey(bancoKey) : null;
-
-    if (!banco) {
-      banco = obterBancoPadraoObj();
-    }
-    if (!banco) {
-      abrirModalSeletorBanco(contaId);
-      return;
-    }
-
-    const codigoCopiavel = c ? (c.linha_digitavel || c.codigo_pix || c.codigo_barras || '') : '';
-    if (codigoCopiavel) {
-      copiarTextoSincrono(codigoCopiavel);
-    }
-
-    const target = construirUrlAppNativo(banco, navigator.userAgent || '');
-    if (!target) return;
-
-    if (target.type === 'navigate') {
-      if (typeof window.showToast === 'function') {
-        window.showToast(`Código copiado! Abrindo app ${banco.nome}...`, 'success');
-      }
-      window.location.href = target.url;
-      return;
-    }
-
-    if (typeof window.showToast === 'function') {
-      window.showToast(`Código copiado! No PC abrimos o Internet Banking do ${banco.nome} (no celular abre direto o app).`, 'success');
-    }
-    window.open(target.url, '_blank', 'noopener');
   }
 
   async function alternarPagamento(id, status, formaPagamento = '') {
@@ -1080,7 +693,6 @@
 
     const formaDefault = c.forma_pagamento || c.forma_pagamento_sugerida || 'Boleto Bancário';
     const formas = ['PIX', 'Boleto Bancário', 'Guia / Concessionária', 'Transferência / TED', 'Cartão', 'Dinheiro'];
-    const bancoPadrao = obterBancoPadraoObj();
 
     body.innerHTML = `
       <div class="fin-detail-hero">
@@ -1094,18 +706,6 @@
           <div style="font-size: 24px; font-weight: 900; color: var(--brand-gold-light); font-variant-numeric: tabular-nums;">${esc(formatarMoeda(c.valor))}</div>
         </div>
       </div>
-
-      ${c.status === 'pendente' ? `
-        <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px;">
-          <button type="button" class="btn btn-gold" style="flex: 1; min-width: 200px; font-weight: 800;" onclick="window.FinanceiroModule.abrirAppBanco(${c.id})">
-            <i data-lucide="landmark"></i>
-            <span>${bancoPadrao ? `Pagar no ${esc(bancoPadrao.nome)}` : 'Pagar no Meu Banco'}</span>
-          </button>
-          <button type="button" class="btn btn-secondary btn-sm" onclick="window.FinanceiroModule.abrirModalSeletorBanco(${c.id})" title="Escolher outro banco meu">
-            Trocar Meu Banco
-          </button>
-        </div>
-      ` : ''}
 
       <div class="fin-detail-money-grid">
         <div class="fin-detail-mini">
@@ -1684,7 +1284,6 @@
 
   window.FinanceiroModule = {
     onEnterView,
-    BANCOS_APP_LINKS,
     autenticar,
     bloquear,
     carregarContas,
@@ -1697,17 +1296,6 @@
     buscar,
     copiarTexto,
     copiarCodigo,
-    abrirModalSeletorBanco,
-    fecharModalSeletorBanco,
-    selecionarBancoEExecutar,
-    alternarFavoritoBanco,
-    filtrarBancosModal,
-    definirCategoriaBanco,
-    limparBancoPadrao,
-    atualizarBotaoMeuBanco,
-    copiarTextoSincrono,
-    construirUrlAppNativo,
-    abrirAppBanco,
     alternarPagamento,
     excluirConta,
     abrirDetalhesPagamento,

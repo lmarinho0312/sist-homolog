@@ -521,86 +521,6 @@
     .fin-rascunho-sub { font-size: 12px; color: var(--text-muted); line-height: 1.4; }
     .fin-rascunho-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 
-    /* ── SELETOR DE BANCO (55+ APPS + FAVORITOS + BUSCA) ─────────────────────── */
-    .fin-bank-fav-section {
-      background: rgba(245, 158, 11, 0.06);
-      border: 1px solid rgba(245, 158, 11, 0.25);
-      border-radius: 10px;
-      padding: 10px;
-      margin-bottom: 10px;
-    }
-    .fin-bank-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 8px;
-      margin: 8px 0;
-    }
-    .fin-bank-tile-wrap {
-      display: flex;
-      align-items: stretch;
-      border-radius: 10px;
-      border: 1px solid var(--border-subtle);
-      background: var(--bg-surface-elevated);
-      overflow: hidden;
-      transition: all var(--transition-fast);
-    }
-    .fin-bank-tile-wrap:hover, .fin-bank-tile-wrap.is-selected {
-      border-color: var(--brand-gold);
-      background: rgba(245, 158, 11, 0.11);
-    }
-    .fin-bank-tile {
-      flex: 1;
-      min-width: 0;
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      padding: 9px 8px 9px 10px;
-      border: none;
-      background: transparent;
-      color: var(--text-primary);
-      cursor: pointer;
-      text-align: left;
-    }
-    .fin-bank-text {
-      display: flex;
-      flex-direction: column;
-      min-width: 0;
-    }
-    .fin-bank-text strong {
-      font-size: 12.5px;
-      font-weight: 700;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .fin-bank-text small {
-      font-size: 10.5px;
-      color: var(--text-muted);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .fin-bank-fav-btn {
-      width: 32px;
-      flex-shrink: 0;
-      border: none;
-      border-left: 1px solid rgba(255,255,255,0.06);
-      background: transparent;
-      color: var(--text-muted);
-      font-size: 14px;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .fin-bank-fav-btn.is-fav { color: #fbbf24; }
-    .fin-bank-dot {
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      flex-shrink: 0;
-    }
-
     /* ── COMPRAS ────────────────────────────────────────────────────────────── */
     .compras-quickadd-grid {
       display: grid;
@@ -933,7 +853,6 @@
       }
       .compras-item-actions .compras-btn-check { grid-column: 1 / -1; min-height: 42px; }
 
-      .fin-bank-grid { grid-template-columns: 1fr; }
       .fin-rascunho-item { flex-direction: column; align-items: stretch; }
       .fin-rascunho-actions { width: 100%; justify-content: flex-end; }
       .fin-rascunho-actions .btn-gold { flex: 1; }
@@ -1038,10 +957,6 @@
             <button type="button" class="btn btn-secondary btn-sm" onclick="window.FinanceiroModule.abrirModalCadastro()">
               <i data-lucide="keyboard"></i>
               <span>Linha / Manual</span>
-            </button>
-            <button type="button" id="btnFinMeuBanco" class="btn btn-secondary btn-sm" onclick="window.FinanceiroModule.abrirModalSeletorBanco(null)" title="Definir o banco da sua conta para pagar boletos">
-              <i data-lucide="landmark"></i>
-              <span id="lblFinMeuBanco">Meu Banco</span>
             </button>
             <div class="fin-actions-util-row" style="display: flex; gap: 8px;">
               <button type="button" class="btn btn-secondary btn-sm" onclick="window.FinanceiroModule.carregarContas(true)" title="Atualizar lista">
@@ -1334,47 +1249,6 @@
   </div>
 
   <!-- MODAIS FINANCEIRO -->
-  <div class="modal-confirm-overlay" id="modalAbrirBanco" style="display: none; align-items: center; justify-content: center; z-index: 99998;" onclick="if(event.target===this) window.FinanceiroModule.fecharModalSeletorBanco()">
-    <div class="modal-confirm-box" style="max-width: 620px; width: 95%; text-align: left; padding: 18px; max-height: 90vh; display: flex; flex-direction: column;">
-      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
-        <h3 style="font-size: 16px; font-weight: 800; margin: 0;">Meu Banco para Pagamento</h3>
-        <button class="btn btn-secondary btn-icon" onclick="window.FinanceiroModule.fecharModalSeletorBanco()">✕</button>
-      </div>
-      <p style="font-size: 12px; color: var(--text-muted); margin: 0 0 10px;">Escolha o banco da sua conta que fará o pagamento. Ao clicar em &quot;Pagar&quot; em qualquer boleto, o código já é copiado e você vai direto para o seu banco.</p>
-
-      <input type="text" id="inpBuscaBancoApp" class="form-input" placeholder="Buscar banco (ex: Itaú Empresas, Sicoob, Bradesco, Cora...)" oninput="window.FinanceiroModule.filtrarBancosModal(this.value)" style="margin-bottom: 8px;">
-
-      <div class="cd-type-pills" style="margin-bottom: 8px;">
-        <button type="button" class="cd-type-pill active" data-bank-cat="todos" onclick="window.FinanceiroModule.definirCategoriaBanco('todos')">Todos</button>
-        <button type="button" class="cd-type-pill" data-bank-cat="pj" onclick="window.FinanceiroModule.definirCategoriaBanco('pj')">🏢 Empresas (PJ)</button>
-        <button type="button" class="cd-type-pill" data-bank-cat="pf" onclick="window.FinanceiroModule.definirCategoriaBanco('pf')">👤 Pessoa Física</button>
-        <button type="button" class="cd-type-pill" data-bank-cat="coop" onclick="window.FinanceiroModule.definirCategoriaBanco('coop')">🤝 Cooperativas</button>
-        <button type="button" class="cd-type-pill" data-bank-cat="fintech" onclick="window.FinanceiroModule.definirCategoriaBanco('fintech')">💳 Digitais / Carteiras</button>
-      </div>
-
-      <div style="overflow-y: auto; flex: 1; padding-right: 2px;">
-        <div id="finFavoritosSection" class="fin-bank-fav-section" style="display: none;">
-          <div style="font-size: 11px; font-weight: 800; color: var(--brand-gold-light); text-transform: uppercase; margin-bottom: 6px;">⭐ Meus Bancos Favoritos</div>
-          <div id="gridBancosFavoritos" class="fin-bank-grid" style="margin: 0;"></div>
-        </div>
-
-        <div id="finBancosCountLabel" style="font-size: 11px; color: var(--text-muted); margin-bottom: 4px;"></div>
-        <div id="gridBancosApp" class="fin-bank-grid"></div>
-      </div>
-
-      <div style="border-top: 1px solid var(--border-subtle); padding-top: 10px; margin-top: 8px;">
-        <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-secondary); cursor: pointer;">
-          <input type="checkbox" id="chkLembrarBancoPadrao" checked style="accent-color: var(--brand-gold);">
-          <span>Definir como meu banco padrão para o botão Pagar</span>
-        </label>
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px; gap: 8px;">
-          <button type="button" class="btn btn-secondary btn-sm" onclick="window.FinanceiroModule.limparBancoPadrao()">Limpar Padrão</button>
-          <button type="button" class="btn btn-secondary btn-sm" onclick="window.FinanceiroModule.fecharModalSeletorBanco()">Fechar</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <div class="modal-confirm-overlay" id="modalScannerBoleto" style="display: none; align-items: center; justify-content: center; z-index: 99997;">
     <div class="modal-confirm-box" style="max-width: 460px; width: 95%; text-align: center; padding: 20px;">
       <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
@@ -1817,7 +1691,7 @@
       verificarSessaoGestao();
     });
   </script>
-  <script src="/js/compras.js?v=7"></script>
-  <script src="/js/financeiro.js?v=7"></script>
+  <script src="/js/compras.js?v=8"></script>
+  <script src="/js/financeiro.js?v=8"></script>
 </body>
 </html>
