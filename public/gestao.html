@@ -1039,6 +1039,10 @@
               <i data-lucide="keyboard"></i>
               <span>Linha / Manual</span>
             </button>
+            <button type="button" id="btnFinMeuBanco" class="btn btn-secondary btn-sm" onclick="window.FinanceiroModule.abrirModalSeletorBanco(null)" title="Definir o banco da sua conta para pagar boletos">
+              <i data-lucide="landmark"></i>
+              <span id="lblFinMeuBanco">Meu Banco</span>
+            </button>
             <div class="fin-actions-util-row" style="display: flex; gap: 8px;">
               <button type="button" class="btn btn-secondary btn-sm" onclick="window.FinanceiroModule.carregarContas(true)" title="Atualizar lista">
                 <i data-lucide="refresh-cw"></i>
@@ -1333,10 +1337,10 @@
   <div class="modal-confirm-overlay" id="modalAbrirBanco" style="display: none; align-items: center; justify-content: center; z-index: 99998;" onclick="if(event.target===this) window.FinanceiroModule.fecharModalSeletorBanco()">
     <div class="modal-confirm-box" style="max-width: 620px; width: 95%; text-align: left; padding: 18px; max-height: 90vh; display: flex; flex-direction: column;">
       <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
-        <h3 style="font-size: 16px; font-weight: 800; margin: 0;">Escolha o App do Seu Banco</h3>
+        <h3 style="font-size: 16px; font-weight: 800; margin: 0;">Meu Banco para Pagamento</h3>
         <button class="btn btn-secondary btn-icon" onclick="window.FinanceiroModule.fecharModalSeletorBanco()">✕</button>
       </div>
-      <p style="font-size: 12px; color: var(--text-muted); margin: 0 0 10px;">O código já será copiado antes de abrir o app. Separado por finalidade (PF, Empresas PJ, Cooperativas, Cartões):</p>
+      <p style="font-size: 12px; color: var(--text-muted); margin: 0 0 10px;">Escolha o banco da sua conta que fará o pagamento. Ao clicar em &quot;Pagar&quot; em qualquer boleto, o código já é copiado e você vai direto para o seu banco.</p>
 
       <input type="text" id="inpBuscaBancoApp" class="form-input" placeholder="Buscar banco (ex: Itaú Empresas, Sicoob, Bradesco, Cora...)" oninput="window.FinanceiroModule.filtrarBancosModal(this.value)" style="margin-bottom: 8px;">
 
@@ -1361,7 +1365,7 @@
       <div style="border-top: 1px solid var(--border-subtle); padding-top: 10px; margin-top: 8px;">
         <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-secondary); cursor: pointer;">
           <input type="checkbox" id="chkLembrarBancoPadrao" checked style="accent-color: var(--brand-gold);">
-          <span>Lembrar último escolhido como botão rápido dos cards</span>
+          <span>Definir como meu banco padrão para o botão Pagar</span>
         </label>
         <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px; gap: 8px;">
           <button type="button" class="btn btn-secondary btn-sm" onclick="window.FinanceiroModule.limparBancoPadrao()">Limpar Padrão</button>
@@ -1813,7 +1817,7 @@
       verificarSessaoGestao();
     });
   </script>
-  <script src="/js/compras.js?v=5"></script>
-  <script src="/js/financeiro.js?v=5"></script>
+  <script src="/js/compras.js?v=6"></script>
+  <script src="/js/financeiro.js?v=6"></script>
 </body>
 </html>
