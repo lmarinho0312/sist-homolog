@@ -136,6 +136,8 @@ registerRoute('POST', '/api/admin/financeiro/verificar-senha', financeiroControl
 registerRoute('GET', '/api/admin/financeiro/contas', financeiroController.listarContasPagar);
 registerRoute('POST', '/api/admin/financeiro/decodificar-codigo', financeiroController.decodificarCodigoBoleto);
 registerRoute('POST', '/api/admin/financeiro/ler-boleto', financeiroController.lerBoletoUpload);
+registerRoute('GET', '/api/admin/financeiro/rascunhos', financeiroController.listarRascunhosBoletos);
+registerRoute('POST', '/api/admin/financeiro/rascunhos/descartar', financeiroController.descartarRascunhoBoleto);
 registerRoute('POST', '/api/admin/financeiro/contas/criar', financeiroController.criarContaPagar);
 registerRoute('POST', '/api/admin/financeiro/contas/atualizar', financeiroController.atualizarContaPagar);
 registerRoute('POST', '/api/admin/financeiro/contas/pagar', financeiroController.alternarPagamentoConta);

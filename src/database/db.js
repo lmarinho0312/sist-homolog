@@ -260,6 +260,22 @@ CREATE TABLE IF NOT EXISTS contas_pagar (
     atualizado_em DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS boletos_rascunhos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    nome_arquivo TEXT DEFAULT '',
+    mime_type TEXT DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'processando',
+    dados_json TEXT DEFAULT '{}',
+    validacao_matematica INTEGER NOT NULL DEFAULT 0,
+    avisos_json TEXT DEFAULT '[]',
+    duplicado INTEGER NOT NULL DEFAULT 0,
+    conta_existente_json TEXT DEFAULT '',
+    modelo_utilizado TEXT DEFAULT '',
+    erro_msg TEXT DEFAULT '',
+    criado_em DATETIME DEFAULT CURRENT_TIMESTAMP,
+    atualizado_em DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE INDEX IF NOT EXISTS idx_pedidos_motoboy_status ON pedidos(motoboy_id, status);
 CREATE INDEX IF NOT EXISTS idx_pedidos_status ON pedidos(status);
 CREATE INDEX IF NOT EXISTS idx_pedidos_criado_em ON pedidos(criado_em);
@@ -272,6 +288,7 @@ CREATE INDEX IF NOT EXISTS idx_compras_lista_status_arq ON compras_lista(arquiva
 CREATE INDEX IF NOT EXISTS idx_insumos_catalogo_freq ON insumos_catalogo(vezes_comprado DESC, nome ASC);
 CREATE INDEX IF NOT EXISTS idx_contas_pagar_status_venc ON contas_pagar(status, data_vencimento);
 CREATE INDEX IF NOT EXISTS idx_contas_pagar_barras ON contas_pagar(codigo_barras);
+CREATE INDEX IF NOT EXISTS idx_boletos_rascunhos_status ON boletos_rascunhos(status, criado_em DESC);
     `);
   } catch (err) {
     console.warn('⚠️ Inicialização de schema local:', err.message);

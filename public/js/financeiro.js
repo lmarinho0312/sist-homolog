@@ -2,135 +2,107 @@
   'use strict';
 
   const BANCOS_APP_LINKS = [
-    {
-      key: 'inter',
-      nome: 'Banco Inter',
-      cor: '#ff7a00',
-      androidPkg: 'br.com.intermedium',
-      iosUrl: 'https://bancointer.onelink.me/',
-      webUrl: 'https://internetbanking.bancointer.com.br/'
-    },
-    {
-      key: 'nubank',
-      nome: 'Nubank',
-      cor: '#820ad1',
-      androidPkg: 'com.nu.production',
-      iosUrl: 'nubank://',
-      webUrl: 'https://app.nubank.com.br/'
-    },
-    {
-      key: 'itau',
-      nome: 'Itaú',
-      cor: '#ec7000',
-      androidPkg: 'com.itau',
-      iosUrl: 'itau://',
-      webUrl: 'https://www.itau.com.br/'
-    },
-    {
-      key: 'bradesco',
-      nome: 'Bradesco',
-      cor: '#cc092f',
-      androidPkg: 'com.bradesco',
-      iosUrl: 'bradesco://',
-      webUrl: 'https://banco.bradesco/'
-    },
-    {
-      key: 'bb',
-      nome: 'Banco do Brasil',
-      cor: '#f8d117',
-      androidPkg: 'br.com.bb.android',
-      iosUrl: 'bb://',
-      webUrl: 'https://www2.bancodobrasil.com.br/'
-    },
-    {
-      key: 'santander',
-      nome: 'Santander',
-      cor: '#ec0000',
-      androidPkg: 'com.santander.app',
-      iosUrl: 'santanderbrasil://',
-      webUrl: 'https://www.santander.com.br/'
-    },
-    {
-      key: 'caixa',
-      nome: 'Caixa',
-      cor: '#005ca9',
-      androidPkg: 'br.com.gabba.Caixa',
-      iosUrl: 'caixa://',
-      webUrl: 'https://internetbanking.caixa.gov.br/'
-    },
-    {
-      key: 'c6',
-      nome: 'C6 Bank',
-      cor: '#242424',
-      androidPkg: 'com.c6bank.app',
-      iosUrl: 'c6bank://',
-      webUrl: 'https://www.c6bank.com.br/'
-    },
-    {
-      key: 'cora',
-      nome: 'Cora PJ',
-      cor: '#fe3e6d',
-      androidPkg: 'com.cora.app',
-      iosUrl: 'cora://',
-      webUrl: 'https://web.cora.com.br/'
-    },
-    {
-      key: 'sicoob',
-      nome: 'Sicoob',
-      cor: '#003641',
-      androidPkg: 'br.com.sicoobnet.mobile',
-      iosUrl: 'sicoob://',
-      webUrl: 'https://www.sicoob.com.br/'
-    },
-    {
-      key: 'sicredi',
-      nome: 'Sicredi',
-      cor: '#3fa110',
-      androidPkg: 'br.com.sicredi.app',
-      iosUrl: 'sicredi://',
-      webUrl: 'https://www.sicredi.com.br/'
-    },
-    {
-      key: 'btg',
-      nome: 'BTG Pactual',
-      cor: '#193b68',
-      androidPkg: 'com.btg.pactual.banking',
-      iosUrl: 'btgbanking://',
-      webUrl: 'https://banking.btgpactual.com/'
-    },
-    {
-      key: 'mercadopago',
-      nome: 'Mercado Pago',
-      cor: '#009ee3',
-      androidPkg: 'com.mercadopago.wallet',
-      iosUrl: 'mercadopago://',
-      webUrl: 'https://www.mercadopago.com.br/'
-    },
-    {
-      key: 'pagbank',
-      nome: 'PagBank',
-      cor: '#1eb980',
-      androidPkg: 'br.com.uol.ps.myaccount',
-      iosUrl: 'pagseguro://',
-      webUrl: 'https://acesso.pagbank.com.br/'
-    },
-    {
-      key: 'picpay',
-      nome: 'PicPay',
-      cor: '#11c76f',
-      androidPkg: 'com.picpay',
-      iosUrl: 'picpay://',
-      webUrl: 'https://www.picpay.com/'
-    }
+    // ── Principais Bancos (separados por finalidade PF / PJ / Segmento) ────────
+    { key: 'itau', nome: 'Itaú', subtitulo: 'Conta PF / Varejo', tipo: 'pf', cor: '#ec7000', androidPkg: 'com.itau', iosUrl: 'itau://', webUrl: 'https://www.itau.com.br/' },
+    { key: 'itau_empresas', nome: 'Itaú Empresas', subtitulo: 'Conta PJ / Negócios', tipo: 'pj', cor: '#003865', androidPkg: 'com.itau.empresas', iosUrl: 'itauempresas://', webUrl: 'https://www.itau.com.br/empresas/' },
+    { key: 'itau_personnalite', nome: 'Itaú Personnalité', subtitulo: 'Alta Renda', tipo: 'pf', cor: '#8b6f47', androidPkg: 'com.itau.personnalite', iosUrl: 'itaupersonnalite://', webUrl: 'https://www.itau.com.br/personnalite/' },
+    { key: 'itau_cartoes', nome: 'Itaú Cartões', subtitulo: 'Faturas & Cartões', tipo: 'fintech', cor: '#f97316', androidPkg: 'br.com.itau.cartoes', iosUrl: 'itaucartoes://', webUrl: 'https://www.itau.com.br/cartoes/' },
+    { key: 'iti', nome: 'iti Itaú', subtitulo: 'Conta Digital / PIX', tipo: 'fintech', cor: '#ff5277', androidPkg: 'com.itau.iti', iosUrl: 'iti://', webUrl: 'https://iti.itau/' },
+
+    { key: 'bradesco', nome: 'Bradesco', subtitulo: 'Conta PF', tipo: 'pf', cor: '#cc092f', androidPkg: 'com.bradesco', iosUrl: 'bradesco://', webUrl: 'https://banco.bradesco/' },
+    { key: 'bradesco_empresas', nome: 'Bradesco Net Empresa', subtitulo: 'Conta PJ / Jurídica', tipo: 'pj', cor: '#990022', androidPkg: 'br.com.bradesco.netempresa', iosUrl: 'bradescoempresa://', webUrl: 'https://www.bradesconetempresa.com.br/' },
+    { key: 'bradesco_prime', nome: 'Bradesco Prime', subtitulo: 'Alta Renda', tipo: 'pf', cor: '#881337', androidPkg: 'com.bradesco.prime', iosUrl: 'bradescoprime://', webUrl: 'https://banco.bradesco/prime/' },
+    { key: 'next', nome: 'Next (Bradesco)', subtitulo: 'Conta Digital PF', tipo: 'fintech', cor: '#00ff5f', androidPkg: 'br.com.bradesco.next', iosUrl: 'next://', webUrl: 'https://next.me/' },
+
+    { key: 'bb', nome: 'Banco do Brasil', subtitulo: 'Conta PF', tipo: 'pf', cor: '#f8d117', androidPkg: 'br.com.bb.android', iosUrl: 'bb://', webUrl: 'https://www.bb.com.br/' },
+    { key: 'bb_empresas', nome: 'BB Empresas', subtitulo: 'Conta PJ / Gerenciador', tipo: 'pj', cor: '#003da5', androidPkg: 'br.com.bb.empresas', iosUrl: 'bbempresas://', webUrl: 'https://www.bb.com.br/pbb/pagina-inicial/empresas/' },
+
+    { key: 'santander', nome: 'Santander', subtitulo: 'Conta PF', tipo: 'pf', cor: '#ec0000', androidPkg: 'com.santander.app', iosUrl: 'santanderbrasil://', webUrl: 'https://www.santander.com.br/' },
+    { key: 'santander_empresas', nome: 'Santander Empresas', subtitulo: 'Conta PJ / Negócios', tipo: 'pj', cor: '#b91c1c', androidPkg: 'com.santander.empresas', iosUrl: 'santanderempresas://', webUrl: 'https://www.santander.com.br/empresas/' },
+    { key: 'santander_way', nome: 'Santander Way', subtitulo: 'Cartões & Faturas', tipo: 'fintech', cor: '#dc2626', androidPkg: 'br.com.santander.way', iosUrl: 'santanderway://', webUrl: 'https://www.santander.com.br/way/' },
+
+    { key: 'inter', nome: 'Banco Inter', subtitulo: 'Super App PF', tipo: 'pf', cor: '#ff7a00', androidPkg: 'br.com.intermedium', iosUrl: 'https://bancointer.onelink.me/', webUrl: 'https://internetbanking.bancointer.com.br/' },
+    { key: 'inter_empresas', nome: 'Inter Empresas', subtitulo: 'Conta Digital PJ / MEI', tipo: 'pj', cor: '#ea580c', androidPkg: 'br.com.intermedium.empresas', iosUrl: 'interempresas://', webUrl: 'https://internetbanking.bancointer.com.br/' },
+
+    { key: 'caixa', nome: 'Caixa Econômica', subtitulo: 'Conta PF / PJ', tipo: 'pf', cor: '#005ca9', androidPkg: 'br.com.gabba.Caixa', iosUrl: 'caixa://', webUrl: 'https://internetbanking.caixa.gov.br/' },
+    { key: 'caixa_tem', nome: 'Caixa Tem', subtitulo: 'Conta Digital / PIX', tipo: 'fintech', cor: '#0284c7', androidPkg: 'br.gov.caixa.tem', iosUrl: 'caixatem://', webUrl: 'https://www.caixa.gov.br/caixatem/' },
+
+    { key: 'nubank', nome: 'Nubank', subtitulo: 'Conta PF & PJ', tipo: 'fintech', cor: '#820ad1', androidPkg: 'com.nu.production', iosUrl: 'nubank://', webUrl: 'https://app.nubank.com.br/' },
+    { key: 'cora', nome: 'Cora PJ', subtitulo: 'Conta Exclusiva PJ', tipo: 'pj', cor: '#fe3e6d', androidPkg: 'com.cora.app', iosUrl: 'cora://', webUrl: 'https://web.cora.com.br/' },
+    { key: 'stone', nome: 'Stone', subtitulo: 'Conta PJ & Maquininha', tipo: 'pj', cor: '#00a868', androidPkg: 'br.com.stone.ton.bank', iosUrl: 'stone://', webUrl: 'https://conta.stone.com.br/' },
+    { key: 'ton', nome: 'Ton (Stone)', subtitulo: 'Conta Digital MEI / Autônomo', tipo: 'pj', cor: '#10b981', androidPkg: 'br.com.stone.ton', iosUrl: 'ton://', webUrl: 'https://www.ton.com.br/' },
+
+    { key: 'btg', nome: 'BTG Pactual Banking', subtitulo: 'Conta PF & Investimentos', tipo: 'pf', cor: '#193b68', androidPkg: 'com.btg.pactual.banking', iosUrl: 'btgbanking://', webUrl: 'https://banking.btgpactual.com/' },
+    { key: 'btg_empresas', nome: 'BTG Pactual Empresas', subtitulo: 'Conta PJ / Corporativa', tipo: 'pj', cor: '#0f294a', androidPkg: 'com.btg.pactual.empresas', iosUrl: 'btgempresas://', webUrl: 'https://empresas.btgpactual.com/' },
+
+    { key: 'safra', nome: 'Banco Safra', subtitulo: 'Conta PF / Private', tipo: 'pf', cor: '#1e3a5f', androidPkg: 'br.com.safra.banking', iosUrl: 'safra://', webUrl: 'https://www.safra.com.br/' },
+    { key: 'safra_empresas', nome: 'Safra Empresas', subtitulo: 'Conta PJ / SafraPay', tipo: 'pj', cor: '#0f2942', androidPkg: 'br.com.safra.empresas', iosUrl: 'safraempresas://', webUrl: 'https://www.safra.com.br/empresas/' },
+
+    // ── Cooperativas de Crédito ────────────────────────────────────────────────
+    { key: 'sicoob', nome: 'Sicoob', subtitulo: 'Cooperado PF', tipo: 'coop', cor: '#003641', androidPkg: 'br.com.sicoobnet.mobile', iosUrl: 'sicoob://', webUrl: 'https://www.sicoob.com.br/' },
+    { key: 'sicoob_empresas', nome: 'Sicoob Empresarial', subtitulo: 'Cooperativa PJ', tipo: 'coop', cor: '#005966', androidPkg: 'br.com.sicoob.empresarial', iosUrl: 'sicoobempresarial://', webUrl: 'https://www.sicoob.com.br/' },
+    { key: 'sicredi', nome: 'Sicredi', subtitulo: 'Associado PF / PJ', tipo: 'coop', cor: '#3fa110', androidPkg: 'br.com.sicredi.app', iosUrl: 'sicredi://', webUrl: 'https://www.sicredi.com.br/' },
+    { key: 'sicredi_x', nome: 'Sicredi X', subtitulo: 'Conta Digital / PJ', tipo: 'coop', cor: '#65a30d', androidPkg: 'br.com.sicredix', iosUrl: 'sicredix://', webUrl: 'https://www.sicredi.com.br/' },
+    { key: 'ailos', nome: 'Ailos (Viacredi)', subtitulo: 'Cooperativa PF / PJ', tipo: 'coop', cor: '#007a87', androidPkg: 'br.com.ailos.mobile', iosUrl: 'ailos://', webUrl: 'https://www.ailos.coop.br/' },
+    { key: 'unicred', nome: 'Unicred Mobile', subtitulo: 'Cooperativa PF / PJ', tipo: 'coop', cor: '#14532d', androidPkg: 'br.com.unicred.mobile', iosUrl: 'unicred://', webUrl: 'https://www.unicred.com.br/' },
+    { key: 'cresol', nome: 'Cresol', subtitulo: 'Cooperativa PF / PJ', tipo: 'coop', cor: '#d97706', androidPkg: 'br.com.cresol.app', iosUrl: 'cresol://', webUrl: 'https://cresol.com.br/' },
+
+    // ── Bancos Regionais, Públicos e Médios ────────────────────────────────────
+    { key: 'banrisul', nome: 'Banrisul Digital', subtitulo: 'Conta PF / PJ (RS)', tipo: 'pf', cor: '#0066b3', androidPkg: 'br.com.banrisul.mobile', iosUrl: 'banrisul://', webUrl: 'https://www.banrisul.com.br/' },
+    { key: 'banestes', nome: 'Banestes', subtitulo: 'Banco do ES PF / PJ', tipo: 'pf', cor: '#1d4ed8', androidPkg: 'br.com.banestes.app', iosUrl: 'banestes://', webUrl: 'https://www.banestes.com.br/' },
+    { key: 'brb', nome: 'BRB Mobile', subtitulo: 'Banco de Brasília', tipo: 'pf', cor: '#0369a1', androidPkg: 'br.com.brb.banknet', iosUrl: 'brbmobile://', webUrl: 'https://novo.brb.com.br/' },
+    { key: 'bnb', nome: 'Banco do Nordeste', subtitulo: 'BNB Mobile / Agro / PJ', tipo: 'pf', cor: '#be123c', androidPkg: 'br.gov.bnb.mobile', iosUrl: 'bnb://', webUrl: 'https://www.bnb.gov.br/' },
+    { key: 'basa', nome: 'Banco da Amazônia', subtitulo: 'BASA Digital PF / PJ', tipo: 'pf', cor: '#15803d', androidPkg: 'br.com.basa.mobile', iosUrl: 'basa://', webUrl: 'https://www.bancoamazonia.com.br/' },
+    { key: 'banpara', nome: 'Banpará', subtitulo: 'Banco do Pará', tipo: 'pf', cor: '#0284c7', androidPkg: 'br.com.banpara.app', iosUrl: 'banpara://', webUrl: 'https://www.banpara.b.br/' },
+    { key: 'banese', nome: 'Banese', subtitulo: 'Banco de Sergipe', tipo: 'pf', cor: '#16a34a', androidPkg: 'br.com.banese.mobile', iosUrl: 'banese://', webUrl: 'https://www.banese.com.br/' },
+    { key: 'mercantil', nome: 'Banco Mercantil', subtitulo: 'Conta PF', tipo: 'pf', cor: '#0f766e', androidPkg: 'br.com.mercantil.app', iosUrl: 'mercantil://', webUrl: 'https://www.bancomercantil.com.br/' },
+    { key: 'daycoval', nome: 'Banco Daycoval', subtitulo: 'Conta PF & PJ', tipo: 'pj', cor: '#1e40af', androidPkg: 'br.com.daycoval.app', iosUrl: 'daycoval://', webUrl: 'https://www.daycoval.com.br/' },
+    { key: 'sofisa', nome: 'Sofisa Direto', subtitulo: 'Conta & Investimentos', tipo: 'fintech', cor: '#065f46', androidPkg: 'br.com.sofisadireto', iosUrl: 'sofisadireto://', webUrl: 'https://www.sofisadireto.com.br/' },
+
+    // ── Bancos Digitais, Carteiras e Adquirentes ───────────────────────────────
+    { key: 'c6', nome: 'C6 Bank', subtitulo: 'Conta PF, MEI & Empresas', tipo: 'fintech', cor: '#242424', androidPkg: 'com.c6bank.app', iosUrl: 'c6bank://', webUrl: 'https://www.c6bank.com.br/' },
+    { key: 'neon', nome: 'Neon', subtitulo: 'Conta Digital PF / MEI', tipo: 'fintech', cor: '#00a5f0', androidPkg: 'br.com.neon', iosUrl: 'neon://', webUrl: 'https://neon.com.br/' },
+    { key: 'pan', nome: 'Banco Pan', subtitulo: 'Conta Digital & Cartões', tipo: 'fintech', cor: '#0091ff', androidPkg: 'br.com.bancopan.app', iosUrl: 'bancopan://', webUrl: 'https://www.bancopan.com.br/' },
+    { key: 'bmg', nome: 'Banco BMG', subtitulo: 'Conta Digital', tipo: 'fintech', cor: '#f97316', androidPkg: 'br.com.bancobmg.bmg', iosUrl: 'bancobmg://', webUrl: 'https://www.bancobmg.com.br/' },
+    { key: 'agibank', nome: 'Agibank', subtitulo: 'Conta Digital', tipo: 'fintech', cor: '#2563eb', androidPkg: 'br.com.agibank.mobile', iosUrl: 'agibank://', webUrl: 'https://www.agibank.com.br/' },
+    { key: 'xp', nome: 'XP Investimentos', subtitulo: 'Conta Digital & Cartão', tipo: 'fintech', cor: '#eab308', androidPkg: 'br.com.xp.carteira', iosUrl: 'xp://', webUrl: 'https://www.xpi.com.br/' },
+    { key: 'will', nome: 'Will Bank', subtitulo: 'Conta Digital & Cartão', tipo: 'fintech', cor: '#facc15', androidPkg: 'br.com.willbank', iosUrl: 'willbank://', webUrl: 'https://www.willbank.com.br/' },
+    { key: 'mercadopago', nome: 'Mercado Pago', subtitulo: 'Conta PF & Negócios', tipo: 'fintech', cor: '#009ee3', androidPkg: 'com.mercadopago.wallet', iosUrl: 'mercadopago://', webUrl: 'https://www.mercadopago.com.br/' },
+    { key: 'pagbank', nome: 'PagBank (PagSeguro)', subtitulo: 'Conta PF & PJ', tipo: 'fintech', cor: '#1eb980', androidPkg: 'br.com.uol.ps.myaccount', iosUrl: 'pagseguro://', webUrl: 'https://acesso.pagbank.com.br/' },
+    { key: 'picpay', nome: 'PicPay', subtitulo: 'Carteira & Conta PF', tipo: 'fintech', cor: '#11c76f', androidPkg: 'com.picpay', iosUrl: 'picpay://', webUrl: 'https://www.picpay.com/' },
+    { key: 'picpay_negocios', nome: 'PicPay Negócios', subtitulo: 'Conta PJ / Empresas', tipo: 'pj', cor: '#059669', androidPkg: 'com.picpay.business', iosUrl: 'picpaynegocios://', webUrl: 'https://picpay.com/empresas' },
+    { key: 'efi', nome: 'Efí Bank (Gerencianet)', subtitulo: 'Conta PJ & Boletos', tipo: 'pj', cor: '#f37021', androidPkg: 'br.com.gerencianet.app', iosUrl: 'efibank://', webUrl: 'https://sejaefi.com.br/' },
+    { key: 'asaas', nome: 'Asaas', subtitulo: 'Conta PJ / Cobranças', tipo: 'pj', cor: '#0030b9', androidPkg: 'com.asaas', iosUrl: 'asaas://', webUrl: 'https://www.asaas.com/' },
+    { key: 'infinitepay', nome: 'InfinitePay', subtitulo: 'Conta PJ & PIX', tipo: 'pj', cor: '#10b981', androidPkg: 'io.cloudwalk.infinitepay', iosUrl: 'infinitepay://', webUrl: 'https://app.infinitepay.io/' },
+    { key: 'sumup', nome: 'SumUp Bank', subtitulo: 'Conta PJ / Autônomos', tipo: 'pj', cor: '#3b82f6', androidPkg: 'com.sumup.bank', iosUrl: 'sumupbank://', webUrl: 'https://www.sumup.com/pt-br/' },
+    { key: '99pay', nome: '99Pay', subtitulo: 'Carteira Digital & Boletos', tipo: 'fintech', cor: '#fbbf24', androidPkg: 'com.taxis99', iosUrl: 'taxis99://', webUrl: 'https://99app.com/99pay/' },
+    { key: 'recargapay', nome: 'RecargaPay', subtitulo: 'Pagamentos & Boletos', tipo: 'fintech', cor: '#0ea5e9', androidPkg: 'com.recargapay', iosUrl: 'recargapay://', webUrl: 'https://recargapay.com.br/' },
+    { key: 'wise', nome: 'Wise', subtitulo: 'Conta Global / Internacional', tipo: 'fintech', cor: '#9fe870', androidPkg: 'com.transferwise.android', iosUrl: 'wise://', webUrl: 'https://wise.com/' },
+    { key: 'nomad', nome: 'Nomad', subtitulo: 'Conta Global / Dólar', tipo: 'fintech', cor: '#facc15', androidPkg: 'com.nomad.app', iosUrl: 'nomad://', webUrl: 'https://www.nomadglobal.com/' }
   ];
+
+  function carregarBancosFavoritos() {
+    try {
+      const raw = localStorage.getItem('fin_bancos_favoritos');
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr.map(String) : [];
+    } catch {
+      return [];
+    }
+  }
 
   const finState = {
     contas: [],
+    rascunhos: [],
+    pollTimer: null,
     kpis: {},
     hoje: '',
     aiHabilitada: false,
     autoSalvar: localStorage.getItem('fin_auto_salvar') === 'true',
     bancoPadraoKey: localStorage.getItem('fin_banco_padrao') || '',
+    bancosFavoritos: carregarBancosFavoritos(),
+    bancoFiltroCategoria: 'todos',
+    bancoBuscaTermo: '',
     bancoModalContaId: null,
     alertas: { atrasados: 0, vence_hoje: 0, proximos_7_dias: 0, total_urgentes: 0 },
     filtroSituacao: 'pendentes', // 'pendentes' | 'atrasado' | 'hoje' | 'proximo' | 'pago' | 'todos'
@@ -326,6 +298,7 @@
       });
       if (res.ok && data && data.success) {
         finState.contas = data.contas || [];
+        finState.rascunhos = data.rascunhos || [];
         finState.kpis = data.kpis || {};
         finState.hoje = data.hoje || '';
         finState.aiHabilitada = Boolean(data.ai_habilitada);
@@ -336,6 +309,8 @@
           vence_hoje: finState.kpis.hoje_qtd || 0,
           proximos_7_dias: finState.kpis.proximos_qtd || 0
         });
+        renderizarRascunhos();
+        gerenciarPollingRascunhos();
         renderizarKpis();
         renderizarListaContas();
         if (window.lucide) window.lucide.createIcons();
@@ -346,6 +321,190 @@
     } catch (err) {
       console.error('Erro ao carregar contas a pagar:', err);
     }
+  }
+
+  // ── Caixa de Entrada Persistente: Leituras da IA Aguardando Conferência ─────
+  function renderizarRascunhos() {
+    const container = document.getElementById('finRascunhosContainer');
+    if (!container) return;
+
+    const lista = finState.rascunhos || [];
+    if (!lista.length) {
+      container.style.display = 'none';
+      container.innerHTML = '';
+      return;
+    }
+
+    const prontos = lista.filter(r => r.status === 'pronto').length;
+    const processando = lista.filter(r => r.status === 'processando').length;
+
+    container.style.display = 'block';
+    container.innerHTML = `
+      <div class="fin-rascunhos-box">
+        <div class="fin-rascunhos-head">
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <span class="fin-rascunhos-title">📥 Leituras da IA Aguardando Conferência (${lista.length})</span>
+            ${processando > 0 ? `<span class="fin-status-pill pill-proximo">⏳ ${processando} lendo...</span>` : ''}
+            ${prontos > 0 ? `<span class="fin-status-pill pill-pago">✓ ${prontos} pronta(s) para conferir</span>` : ''}
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" style="padding: 4px 10px; font-size: 11.5px; height: 30px;" onclick="window.FinanceiroModule.descartarTodosRascunhos()">
+            Limpar Fila
+          </button>
+        </div>
+        <div class="fin-rascunhos-list">
+          ${lista.map(r => {
+            if (r.status === 'processando') {
+              return `
+                <div class="fin-rascunho-item is-processing">
+                  <div class="fin-rascunho-info">
+                    <div class="fin-rascunho-name">⏳ ${esc(r.nome_arquivo || 'Documento em leitura...')}</div>
+                    <div class="fin-rascunho-sub">Processando no servidor — você pode sair desta página e voltar para conferir depois.</div>
+                  </div>
+                  <div class="fin-rascunho-actions">
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="window.FinanceiroModule.descartarRascunho(${r.id})" title="Cancelar/Remover">✕</button>
+                  </div>
+                </div>
+              `;
+            }
+
+            if (r.status === 'erro') {
+              return `
+                <div class="fin-rascunho-item is-error">
+                  <div class="fin-rascunho-info">
+                    <div class="fin-rascunho-name">⚠️ ${esc(r.nome_arquivo || 'Falha na leitura')}</div>
+                    <div class="fin-rascunho-sub" style="color: #fca5a5;">${esc(r.erro_msg || 'Não foi possível extrair os dados do arquivo.')}</div>
+                  </div>
+                  <div class="fin-rascunho-actions">
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="window.FinanceiroModule.descartarRascunho(${r.id})">Descartar</button>
+                  </div>
+                </div>
+              `;
+            }
+
+            const d = r.dados || {};
+            const fornecedor = d.fornecedor || r.nome_arquivo || 'Beneficiário não identificado';
+            const valorTxt = d.valor ? formatarMoeda(d.valor) : 'Valor a conferir';
+            const vencTxt = d.data_vencimento ? `Venc. ${formatarDataBr(d.data_vencimento)}` : 'Sem data';
+            const bancoTxt = d.banco ? ` • ${d.banco}` : '';
+
+            return `
+              <div class="fin-rascunho-item is-ready">
+                <div class="fin-rascunho-info">
+                  <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                    <span class="fin-rascunho-name">${esc(fornecedor)}</span>
+                    ${r.validacao_matematica
+                      ? '<span class="fin-status-pill pill-pago">✓ Cód. Validado</span>'
+                      : '<span class="fin-status-pill pill-hoje">⚠️ Conferir Dados</span>'}
+                    ${r.duplicado
+                      ? '<span class="fin-status-pill pill-atrasado">⚠️ Possível Duplicidade</span>'
+                      : ''}
+                  </div>
+                  <div class="fin-rascunho-sub">
+                    <strong>${esc(valorTxt)}</strong> • ${esc(vencTxt)}${esc(bancoTxt)}
+                    ${r.nome_arquivo ? ` • <em>${esc(r.nome_arquivo)}</em>` : ''}
+                  </div>
+                </div>
+                <div class="fin-rascunho-actions">
+                  <button type="button" class="btn btn-gold btn-sm" style="font-weight: 800;" onclick="window.FinanceiroModule.conferirRascunho(${r.id})">
+                    <i data-lucide="check-square" style="width: 14px; height: 14px;"></i>
+                    <span>Conferir &amp; Salvar</span>
+                  </button>
+                  <button type="button" class="btn btn-secondary btn-icon btn-sm" onclick="window.FinanceiroModule.descartarRascunho(${r.id})" title="Descartar leitura">
+                    <i data-lucide="trash-2"></i>
+                  </button>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  function gerenciarPollingRascunhos() {
+    const temProcessando = (finState.rascunhos || []).some(r => r.status === 'processando');
+    if (temProcessando && !finState.pollTimer) {
+      finState.pollTimer = setInterval(async () => {
+        if (!isDesbloqueado()) {
+          clearInterval(finState.pollTimer);
+          finState.pollTimer = null;
+          return;
+        }
+        try {
+          const { res, data } = await apiFetchFinanceiro(`/api/admin/financeiro/rascunhos?_t=${Date.now()}`, { cache: 'no-store' });
+          if (res.ok && data && data.success) {
+            finState.rascunhos = data.rascunhos || [];
+            renderizarRascunhos();
+            if (window.lucide) window.lucide.createIcons();
+            if (!finState.rascunhos.some(r => r.status === 'processando')) {
+              clearInterval(finState.pollTimer);
+              finState.pollTimer = null;
+            }
+          }
+        } catch (_) {}
+      }, 3000);
+    } else if (!temProcessando && finState.pollTimer) {
+      clearInterval(finState.pollTimer);
+      finState.pollTimer = null;
+    }
+  }
+
+  function conferirRascunho(rascunhoId) {
+    const r = (finState.rascunhos || []).find(item => Number(item.id) === Number(rascunhoId));
+    if (!r) return;
+
+    const avisos = Array.isArray(r.avisos) ? r.avisos : [];
+    let fbHtml = r.validacao_matematica
+      ? '✓ <strong>Leitura da IA salva em fila e validada pelo código de barras!</strong> Confira abaixo e clique em Salvar.'
+      : '⚠️ <strong>Leitura da IA salva em fila:</strong> confira os valores e o vencimento antes de salvar.';
+    if (r.duplicado && r.conta_existente) {
+      fbHtml += `<br>⚠️ <strong>Possível duplicidade:</strong> já cadastrado para "${esc(r.conta_existente.fornecedor)}" (${esc(formatarDataBr(r.conta_existente.data_vencimento))}).`;
+    }
+    if (avisos.length) {
+      fbHtml += `<br><small>${avisos.map(a => esc(a)).join(' ')}</small>`;
+    }
+
+    abrirModalCadastro({
+      ...(r.dados || {}),
+      rascunho_id: r.id,
+      _feedbackHtml: fbHtml,
+      _feedbackClass: (r.validacao_matematica && !r.duplicado)
+        ? 'fin-decode-feedback is-ok'
+        : 'fin-decode-feedback is-warn'
+    });
+  }
+
+  async function descartarRascunho(id) {
+    try {
+      const { res, data } = await apiFetchFinanceiro('/api/admin/financeiro/rascunhos/descartar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id })
+      });
+      if (res.ok && data.success) {
+        finState.rascunhos = (finState.rascunhos || []).filter(r => Number(r.id) !== Number(id));
+        renderizarRascunhos();
+        gerenciarPollingRascunhos();
+        if (window.lucide) window.lucide.createIcons();
+      }
+    } catch (_) {}
+  }
+
+  async function descartarTodosRascunhos() {
+    if (!confirm('Descartar todas as leituras aguardando conferência?')) return;
+    try {
+      const { res, data } = await apiFetchFinanceiro('/api/admin/financeiro/rascunhos/descartar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ todos: true })
+      });
+      if (res.ok && data.success) {
+        finState.rascunhos = [];
+        renderizarRascunhos();
+        gerenciarPollingRascunhos();
+        if (typeof window.showToast === 'function') window.showToast('Fila de leituras limpa.', 'info');
+      }
+    } catch (_) {}
   }
 
   function renderizarKpis() {
@@ -560,26 +719,117 @@
     await copiarTexto(texto, label);
   }
 
-  // ── Lançador para App do Banco / Internet Banking ───────────────────────────
+  // ── Lançador Completo para App do Banco / Internet Banking (55+ Bancos & Finalidades) ──
+  function alternarFavoritoBanco(bancoKey, event) {
+    if (event) event.stopPropagation();
+    const set = new Set(finState.bancosFavoritos || []);
+    if (set.has(bancoKey)) {
+      set.delete(bancoKey);
+    } else {
+      set.add(bancoKey);
+    }
+    finState.bancosFavoritos = Array.from(set);
+    try { localStorage.setItem('fin_bancos_favoritos', JSON.stringify(finState.bancosFavoritos)); } catch (_) {}
+    renderizarGridBancos();
+  }
+
+  function filtrarBancosModal(termo) {
+    finState.bancoBuscaTermo = termo || '';
+    renderizarGridBancos();
+  }
+
+  function definirCategoriaBanco(cat) {
+    finState.bancoFiltroCategoria = cat || 'todos';
+    document.querySelectorAll('[data-bank-cat]').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.bankCat === finState.bancoFiltroCategoria);
+    });
+    renderizarGridBancos();
+  }
+
+  function buildBancoTileHtml(b, padrao, favSet) {
+    const isFav = favSet.has(b.key);
+    return `
+      <div class="fin-bank-tile-wrap ${padrao === b.key ? 'is-selected' : ''}">
+        <button type="button" class="fin-bank-tile" onclick="window.FinanceiroModule.selecionarBancoEExecutar('${b.key}')">
+          <span class="fin-bank-dot" style="background: ${b.cor};"></span>
+          <span class="fin-bank-text">
+            <strong>${esc(b.nome)}</strong>
+            ${b.subtitulo ? `<small>${esc(b.subtitulo)}</small>` : ''}
+          </span>
+        </button>
+        <button type="button" class="fin-bank-fav-btn ${isFav ? 'is-fav' : ''}" onclick="window.FinanceiroModule.alternarFavoritoBanco('${b.key}', event)" title="${isFav ? 'Remover dos favoritos' : 'Fixar nos meus bancos'}">
+          ${isFav ? '★' : '☆'}
+        </button>
+      </div>
+    `;
+  }
+
+  function renderizarGridBancos() {
+    const favSec = document.getElementById('finFavoritosSection');
+    const favGrid = document.getElementById('gridBancosFavoritos');
+    const grid = document.getElementById('gridBancosApp');
+    const countEl = document.getElementById('finBancosCountLabel');
+    if (!grid) return;
+
+    const padrao = finState.bancoPadraoKey;
+    const favSet = new Set(finState.bancosFavoritos || []);
+    const termo = norm(finState.bancoBuscaTermo);
+    const cat = finState.bancoFiltroCategoria || 'todos';
+
+    // Favoritos no topo (só aparecem quando não filtrados fora pela busca)
+    const favBancos = BANCOS_APP_LINKS.filter(b => {
+      if (!favSet.has(b.key)) return false;
+      if (termo && !norm(`${b.nome} ${b.subtitulo}`).includes(termo)) return false;
+      return true;
+    });
+    if (favSec && favGrid) {
+      if (favBancos.length > 0) {
+        favSec.style.display = 'block';
+        favGrid.innerHTML = favBancos.map(b => buildBancoTileHtml(b, padrao, favSet)).join('');
+      } else {
+        favSec.style.display = 'none';
+        favGrid.innerHTML = '';
+      }
+    }
+
+    const filtrados = BANCOS_APP_LINKS.filter(b => {
+      if (cat !== 'todos' && b.tipo !== cat) return false;
+      if (termo && !norm(`${b.nome} ${b.subtitulo} ${b.tipo}`).includes(termo)) return false;
+      return true;
+    });
+
+    if (countEl) {
+      countEl.textContent = `${filtrados.length} app(s) disponíveis (toque na ☆ para fixar seus favoritos)`;
+    }
+
+    if (!filtrados.length) {
+      grid.innerHTML = '<div style="grid-column: 1 / -1; text-align: center; padding: 18px; color: var(--text-muted); font-size: 12.5px;">Nenhum banco encontrado com esse filtro.</div>';
+      return;
+    }
+
+    grid.innerHTML = filtrados.map(b => buildBancoTileHtml(b, padrao, favSet)).join('');
+  }
+
   function abrirModalSeletorBanco(contaId) {
     finState.bancoModalContaId = contaId;
+    finState.bancoBuscaTermo = '';
+    finState.bancoFiltroCategoria = 'todos';
+
     const modal = document.getElementById('modalAbrirBanco');
-    const grid = document.getElementById('gridBancosApp');
     const chk = document.getElementById('chkLembrarBancoPadrao');
-    if (!modal || !grid) return;
+    const inpBusca = document.getElementById('inpBuscaBancoApp');
+    if (!modal) return;
 
     if (chk) chk.checked = true;
-    const padrao = finState.bancoPadraoKey;
+    if (inpBusca) inpBusca.value = '';
+    document.querySelectorAll('[data-bank-cat]').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.bankCat === 'todos');
+    });
 
-    grid.innerHTML = BANCOS_APP_LINKS.map(b => `
-      <button type="button" class="fin-bank-tile ${padrao === b.key ? 'is-selected' : ''}" onclick="window.FinanceiroModule.selecionarBancoEExecutar('${b.key}')">
-        <span class="fin-bank-dot" style="background: ${b.cor};"></span>
-        <span>${esc(b.nome)}</span>
-      </button>
-    `).join('');
-
+    renderizarGridBancos();
     modal.style.display = 'flex';
     if (window.lucide) window.lucide.createIcons();
+    if (inpBusca) setTimeout(() => inpBusca.focus(), 80);
   }
 
   function fecharModalSeletorBanco() {
@@ -873,8 +1123,9 @@
 
     const d = dadosIniciais || {};
     setVal('inpFinContaId', d.id || '');
+    setVal('inpFinRascunhoId', d.rascunho_id || '');
     const tituloEl = document.getElementById('tituloModalContaPagar');
-    if (tituloEl) tituloEl.textContent = d.id ? 'Editar Conta a Pagar' : 'Registrar Boleto / Conta a Pagar';
+    if (tituloEl) tituloEl.textContent = d.id ? 'Editar Conta a Pagar' : (d.rascunho_id ? 'Conferir & Salvar Boleto' : 'Registrar Boleto / Conta a Pagar');
 
     setVal('inpFinFornecedor', d.fornecedor || '');
     setVal('inpFinCnpjFornecedor', d.cnpj_fornecedor || '');
@@ -986,8 +1237,10 @@
     if (e) e.preventDefault();
     const getVal = (id) => (document.getElementById(id)?.value || '').trim();
     const id = getVal('inpFinContaId');
+    const rascunhoId = getVal('inpFinRascunhoId');
     const payload = {
       id: id ? Number(id) : null,
+      rascunho_id: rascunhoId ? Number(rascunhoId) : null,
       fornecedor: getVal('inpFinFornecedor'),
       cnpj_fornecedor: getVal('inpFinCnpjFornecedor'),
       pagador: getVal('inpFinPagador'),
@@ -1225,88 +1478,107 @@
   }
 
   async function processarArquivoSelecionado(event) {
-    const file = event?.target?.files?.[0];
-    if (!file) return;
+    const input = event?.target;
+    const files = Array.from(input?.files || []);
+    if (!files.length) return;
 
     const btnUpload = document.getElementById('btnFinUploadBoleto');
     const textoOriginal = btnUpload ? btnUpload.innerHTML : '';
     if (btnUpload) {
       btnUpload.disabled = true;
-      btnUpload.innerHTML = '<span>Lendo documento...</span>';
+      btnUpload.innerHTML = `<span>Processando ${files.length > 1 ? `${files.length} arquivos` : 'documento'}...</span>`;
     }
 
+    if (typeof window.showToast === 'function') {
+      window.showToast(
+        files.length > 1
+          ? `Enviando ${files.length} boletos para IA. Eles ficarão salvos em "Aguardando Conferência" mesmo se você sair da página.`
+          : 'Lendo boleto com IA... Você pode sair da página; o resultado ficará salvo em "Aguardando Conferência".',
+        'info'
+      );
+    }
+
+    let ultimoSucesso = null;
+    let qtdSucesso = 0;
+
     try {
-      let arquivoObj;
-      if (file.type && file.type.startsWith('image/')) {
-        arquivoObj = await comprimirImagemParaBase64(file);
-      } else {
-        if (file.size > 3.8 * 1024 * 1024) {
-          if (typeof window.showToast === 'function') {
-            window.showToast('PDF acima de 3,8 MB. Tire uma foto ou envie um PDF menor.', 'warning');
+      for (const file of files) {
+        let arquivoObj;
+        if (file.type && file.type.startsWith('image/')) {
+          arquivoObj = await comprimirImagemParaBase64(file);
+        } else {
+          if (file.size > 3.8 * 1024 * 1024) {
+            if (typeof window.showToast === 'function') {
+              window.showToast(`${file.name}: PDF acima de 3,8 MB. Tire uma foto ou envie um PDF menor.`, 'warning');
+            }
+            continue;
           }
-          return;
+          arquivoObj = await lerArquivoComoBase64(file);
         }
-        arquivoObj = await lerArquivoComoBase64(file);
-      }
 
-      const { res, data } = await apiFetchFinanceiro('/api/admin/financeiro/ler-boleto', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          arquivo_base64: arquivoObj.base64,
-          mime_type: arquivoObj.mime,
-          nome_arquivo: file.name,
-          auto_salvar: finState.autoSalvar
-        })
-      });
+        const { res, data } = await apiFetchFinanceiro('/api/admin/financeiro/ler-boleto', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            arquivo_base64: arquivoObj.base64,
+            mime_type: arquivoObj.mime,
+            nome_arquivo: file.name,
+            auto_salvar: false
+          })
+        });
 
-      if (!res.ok || !data.success) {
-        if (data && data.ai_not_configured) {
-          if (typeof window.showToast === 'function') {
-            window.showToast(data.message, 'warning');
+        if (!res.ok || !data.success) {
+          if (data && data.ai_not_configured) {
+            if (typeof window.showToast === 'function') window.showToast(data.message, 'warning');
+            abrirModalCadastro({
+              origem_leitura: 'manual',
+              _feedbackHtml: `ℹ️ ${esc(data.message)}`,
+              _feedbackClass: 'fin-decode-feedback is-warn'
+            });
+            return;
           }
-          abrirModalCadastro({
-            origem_leitura: 'manual',
-            _feedbackHtml: `ℹ️ ${esc(data.message)}`,
-            _feedbackClass: 'fin-decode-feedback is-warn'
-          });
-        } else if (typeof window.showToast === 'function') {
-          window.showToast(data?.message || 'Não foi possível ler o documento.', 'error');
+          if (typeof window.showToast === 'function') {
+            window.showToast(`${file.name}: ${data?.message || 'Não foi possível ler o documento.'}`, 'error');
+          }
+          continue;
         }
-        return;
+
+        qtdSucesso += 1;
+        ultimoSucesso = data;
       }
 
-      if (data.auto_salvo && data.conta) {
-        if (typeof window.showToast === 'function') {
-          window.showToast('✓ Boleto lido pela IA e salvo automaticamente!', 'success');
+      await carregarContas(false);
+
+      if (files.length === 1 && qtdSucesso === 1 && ultimoSucesso) {
+        const avisos = Array.isArray(ultimoSucesso.avisos) ? ultimoSucesso.avisos : [];
+        let fbHtml = ultimoSucesso.validacao_matematica
+          ? '✓ <strong>Extraído pela IA com todos os detalhes e validado matematicamente pelo código de barras!</strong>'
+          : '⚠️ <strong>Extraído pela IA:</strong> confira os valores antes de salvar.';
+        if (ultimoSucesso.duplicado && ultimoSucesso.conta_existente) {
+          fbHtml += `<br>⚠️ <strong>Possível duplicidade:</strong> já cadastrado para "${esc(ultimoSucesso.conta_existente.fornecedor)}" (${esc(formatarDataBr(ultimoSucesso.conta_existente.data_vencimento))}).`;
         }
-        await carregarContas(false);
-        return;
-      }
+        if (avisos.length) {
+          fbHtml += `<br><small>${avisos.map(a => esc(a)).join(' ')}</small>`;
+        }
 
-      const avisos = Array.isArray(data.avisos) ? data.avisos : [];
-      let fbHtml = data.validacao_matematica
-        ? '✓ <strong>Extraído pela IA com todos os detalhes e validado matematicamente pelo código de barras!</strong>'
-        : '⚠️ <strong>Extraído pela IA:</strong> confira os valores antes de salvar.';
-      if (data.duplicado && data.conta_existente) {
-        fbHtml += `<br>⚠️ <strong>Possível duplicidade:</strong> já cadastrado para "${esc(data.conta_existente.fornecedor)}" (${esc(formatarDataBr(data.conta_existente.data_vencimento))}).`;
+        abrirModalCadastro({
+          ...ultimoSucesso.dados,
+          rascunho_id: ultimoSucesso.rascunho_id || null,
+          _feedbackHtml: fbHtml,
+          _feedbackClass: (ultimoSucesso.validacao_matematica && !ultimoSucesso.duplicado)
+            ? 'fin-decode-feedback is-ok'
+            : 'fin-decode-feedback is-warn'
+        });
+      } else if (qtdSucesso > 0 && typeof window.showToast === 'function') {
+        window.showToast(`${qtdSucesso} boleto(s) prontos em "Aguardando Conferência"!`, 'success');
       }
-      if (avisos.length) {
-        fbHtml += `<br><small>${avisos.map(a => esc(a)).join(' ')}</small>`;
-      }
-
-      abrirModalCadastro({
-        ...data.dados,
-        _feedbackHtml: fbHtml,
-        _feedbackClass: (data.validacao_matematica && !data.duplicado)
-          ? 'fin-decode-feedback is-ok'
-          : 'fin-decode-feedback is-warn'
-      });
     } catch (err) {
       if (typeof window.showToast === 'function') {
         window.showToast(err?.message || 'Erro ao enviar boleto.', 'error');
       }
+      await carregarContas(false);
     } finally {
+      if (input) input.value = '';
       if (btnUpload) {
         btnUpload.disabled = false;
         btnUpload.innerHTML = textoOriginal;
@@ -1322,11 +1594,15 @@
 
   window.FinanceiroModule = {
     onEnterView,
+    BANCOS_APP_LINKS,
     autenticar,
     bloquear,
     carregarContas,
     atualizarAlertasSilencioso,
     alternarAutoSalvar,
+    conferirRascunho,
+    descartarRascunho,
+    descartarTodosRascunhos,
     filtrarSituacao,
     buscar,
     copiarTexto,
@@ -1334,6 +1610,9 @@
     abrirModalSeletorBanco,
     fecharModalSeletorBanco,
     selecionarBancoEExecutar,
+    alternarFavoritoBanco,
+    filtrarBancosModal,
+    definirCategoriaBanco,
     limparBancoPadrao,
     abrirAppBanco,
     alternarPagamento,

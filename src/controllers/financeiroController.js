@@ -68,7 +68,23 @@ async function ensureFinanceiroTables(db) {
         atualizado_em DATETIME DEFAULT CURRENT_TIMESTAMP
       )`,
       `CREATE INDEX IF NOT EXISTS idx_contas_pagar_status_venc ON contas_pagar(status, data_vencimento)`,
-      `CREATE INDEX IF NOT EXISTS idx_contas_pagar_barras ON contas_pagar(codigo_barras)`
+      `CREATE INDEX IF NOT EXISTS idx_contas_pagar_barras ON contas_pagar(codigo_barras)`,
+      `CREATE TABLE IF NOT EXISTS boletos_rascunhos (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        nome_arquivo TEXT DEFAULT '',
+        mime_type TEXT DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'processando',
+        dados_json TEXT DEFAULT '{}',
+        validacao_matematica INTEGER NOT NULL DEFAULT 0,
+        avisos_json TEXT DEFAULT '[]',
+        duplicado INTEGER NOT NULL DEFAULT 0,
+        conta_existente_json TEXT DEFAULT '',
+        modelo_utilizado TEXT DEFAULT '',
+        erro_msg TEXT DEFAULT '',
+        criado_em DATETIME DEFAULT CURRENT_TIMESTAMP,
+        atualizado_em DATETIME DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE INDEX IF NOT EXISTS idx_boletos_rascunhos_status ON boletos_rascunhos(status, criado_em DESC)`
     ];
 
     for (const sql of statements) {
@@ -348,12 +364,15 @@ async function listarContasPagar(req, res) {
       kpis[k] = Number(kpis[k].toFixed(2));
     }
 
+    const rascunhos = await listarRascunhosPendentesDb(db);
+
     return res.json(200, {
       success: true,
       hoje: hojeStr,
       ai_habilitada: Boolean(String(config.GEMINI_API_KEY || '').trim()),
       kpis,
-      contas
+      contas,
+      rascunhos
     });
   } catch (error) {
     console.error('❌ Erro ao listar contas a pagar:', error);
@@ -479,21 +498,92 @@ async function inserirContaNoBanco(db, body = {}) {
   return { ok: true, conta };
 }
 
+function safeJsonParse(raw, fallback) {
+  try {
+    if (!raw) return fallback;
+    return JSON.parse(raw);
+  } catch {
+    return fallback;
+  }
+}
+
+function mapearRascunhoRow(r) {
+  return {
+    id: Number(r.id),
+    nome_arquivo: r.nome_arquivo || '',
+    mime_type: r.mime_type || '',
+    status: r.status || 'processando',
+    dados: safeJsonParse(r.dados_json, {}),
+    validacao_matematica: Boolean(Number(r.validacao_matematica)),
+    avisos: safeJsonParse(r.avisos_json, []),
+    duplicado: Boolean(Number(r.duplicado)),
+    conta_existente: safeJsonParse(r.conta_existente_json, null),
+    modelo_utilizado: r.modelo_utilizado || '',
+    erro_msg: r.erro_msg || '',
+    criado_em: r.criado_em || null,
+    atualizado_em: r.atualizado_em || null
+  };
+}
+
+async function listarRascunhosPendentesDb(db) {
+  // Se uma leitura ficou presa em 'processando' por mais de 3 min (ex: timeout de função), expira com erro claro
+  await db.execute(
+    `UPDATE boletos_rascunhos
+     SET status = 'erro',
+         erro_msg = 'Tempo limite excedido ao processar leitura (tente reenviar o arquivo).',
+         atualizado_em = CURRENT_TIMESTAMP
+     WHERE status = 'processando'
+       AND DATETIME(criado_em) <= DATETIME('now', '-3 minutes')`
+  );
+
+  const rows = await db.query(
+    `SELECT * FROM boletos_rascunhos
+     WHERE status IN ('processando', 'pronto', 'erro')
+     ORDER BY id DESC`
+  );
+  return (rows || []).map(mapearRascunhoRow);
+}
+
 /**
  * POST /api/admin/financeiro/ler-boleto
+ * Persiste um rascunho na tabela boletos_rascunhos antes mesmo da chamada à IA,
+ * garantindo que o resultado fique salvo para conferência mesmo se o usuário sair da página.
  */
 async function lerBoletoUpload(req, res) {
+  let db = null;
+  let rascunhoId = null;
+
   try {
     if (!(await exigirSenhaFinanceiro(req, res))) return;
 
-    const db = getDb();
+    db = getDb();
     await ensureFinanceiroTables(db);
 
     const { arquivo_base64, mime_type, nome_arquivo, auto_salvar } = req.body || {};
+
+    const insertDraft = await db.execute(
+      `INSERT INTO boletos_rascunhos (nome_arquivo, mime_type, status)
+       VALUES (?, ?, 'processando')`,
+      [String(nome_arquivo || '').slice(0, 180), String(mime_type || '').slice(0, 80)]
+    );
+    rascunhoId = Number(insertDraft.lastInsertRowid) || null;
+
     const resultado = await extrairDadosBoleto({ arquivo_base64, mime_type, nome_arquivo });
     if (!resultado.success) {
+      if (rascunhoId) {
+        if (resultado.ai_not_configured) {
+          await db.execute('DELETE FROM boletos_rascunhos WHERE id = ?', [rascunhoId]);
+        } else {
+          await db.execute(
+            `UPDATE boletos_rascunhos
+             SET status = 'erro', erro_msg = ?, atualizado_em = CURRENT_TIMESTAMP
+             WHERE id = ?`,
+            [String(resultado.message || 'Falha ao ler arquivo do boleto.'), rascunhoId]
+          );
+        }
+      }
       const status = resultado.ai_not_configured ? 503 : 400;
-      return res.json(status, resultado);
+      return res.json(status, { ...resultado, rascunho_id: rascunhoId });
     }
 
     const duplicado = await buscarBoletoDuplicado(
@@ -518,8 +608,28 @@ async function lerBoletoUpload(req, res) {
         }
         const salvo = await inserirContaNoBanco(db, dados);
         if (salvo.ok) {
+          if (rascunhoId) {
+            await db.execute(
+              `UPDATE boletos_rascunhos
+               SET status = 'confirmado',
+                   dados_json = ?,
+                   validacao_matematica = ?,
+                   avisos_json = ?,
+                   modelo_utilizado = ?,
+                   atualizado_em = CURRENT_TIMESTAMP
+               WHERE id = ?`,
+              [
+                JSON.stringify(resultado.dados || {}),
+                resultado.validacao_matematica ? 1 : 0,
+                JSON.stringify(resultado.avisos || []),
+                String(resultado.modelo_utilizado || ''),
+                rascunhoId
+              ]
+            );
+          }
           return res.json(201, {
             ...resultado,
+            rascunho_id: rascunhoId,
             auto_salvo: true,
             duplicado: false,
             conta: salvo.conta,
@@ -529,15 +639,51 @@ async function lerBoletoUpload(req, res) {
       }
     }
 
+    if (rascunhoId) {
+      await db.execute(
+        `UPDATE boletos_rascunhos
+         SET status = 'pronto',
+             dados_json = ?,
+             validacao_matematica = ?,
+             avisos_json = ?,
+             duplicado = ?,
+             conta_existente_json = ?,
+             modelo_utilizado = ?,
+             erro_msg = '',
+             atualizado_em = CURRENT_TIMESTAMP
+         WHERE id = ?`,
+        [
+          JSON.stringify(resultado.dados || {}),
+          resultado.validacao_matematica ? 1 : 0,
+          JSON.stringify(resultado.avisos || []),
+          duplicado ? 1 : 0,
+          duplicado ? JSON.stringify(duplicado) : '',
+          String(resultado.modelo_utilizado || ''),
+          rascunhoId
+        ]
+      );
+    }
+
     return res.json(200, {
       ...resultado,
+      rascunho_id: rascunhoId,
       auto_salvo: false,
       duplicado: Boolean(duplicado),
       conta_existente: duplicado || null
     });
   } catch (error) {
     console.error('❌ Erro ao ler boleto por upload:', error);
-    return res.json(500, { success: false, message: 'Erro ao processar arquivo do boleto.' });
+    if (db && rascunhoId) {
+      try {
+        await db.execute(
+          `UPDATE boletos_rascunhos
+           SET status = 'erro', erro_msg = ?, atualizado_em = CURRENT_TIMESTAMP
+           WHERE id = ?`,
+          [String(error.message || 'Erro ao processar arquivo do boleto.'), rascunhoId]
+        );
+      } catch {}
+    }
+    return res.json(500, { success: false, rascunho_id: rascunhoId, message: 'Erro ao processar arquivo do boleto.' });
   }
 }
 
@@ -551,7 +697,8 @@ async function criarContaPagar(req, res) {
     const db = getDb();
     await ensureFinanceiroTables(db);
 
-    const salvo = await inserirContaNoBanco(db, req.body || {});
+    const body = req.body || {};
+    const salvo = await inserirContaNoBanco(db, body);
     if (!salvo.ok) {
       return res.json(salvo.status, {
         success: false,
@@ -559,6 +706,16 @@ async function criarContaPagar(req, res) {
         conta_existente: salvo.conta_existente || null,
         message: salvo.message
       });
+    }
+
+    const rascunhoId = Number(body.rascunho_id);
+    if (rascunhoId > 0) {
+      await db.execute(
+        `UPDATE boletos_rascunhos
+         SET status = 'confirmado', atualizado_em = CURRENT_TIMESTAMP
+         WHERE id = ?`,
+        [rascunhoId]
+      );
     }
 
     return res.json(201, {
@@ -569,6 +726,59 @@ async function criarContaPagar(req, res) {
   } catch (error) {
     console.error('❌ Erro ao criar conta a pagar:', error);
     return res.json(500, { success: false, message: 'Erro ao salvar conta a pagar.' });
+  }
+}
+
+/**
+ * GET /api/admin/financeiro/rascunhos
+ */
+async function listarRascunhosBoletos(req, res) {
+  try {
+    if (!(await exigirSenhaFinanceiro(req, res))) return;
+    const db = getDb();
+    await ensureFinanceiroTables(db);
+    const rascunhos = await listarRascunhosPendentesDb(db);
+    return res.json(200, { success: true, rascunhos });
+  } catch (error) {
+    console.error('❌ Erro ao listar rascunhos de boletos:', error);
+    return res.json(500, { success: false, message: 'Erro ao listar leituras pendentes.' });
+  }
+}
+
+/**
+ * POST /api/admin/financeiro/rascunhos/descartar
+ */
+async function descartarRascunhoBoleto(req, res) {
+  try {
+    if (!(await exigirSenhaFinanceiro(req, res))) return;
+    const db = getDb();
+    await ensureFinanceiroTables(db);
+
+    const body = req.body || {};
+    if (body.todos === true) {
+      await db.execute(
+        `UPDATE boletos_rascunhos
+         SET status = 'descartado', atualizado_em = CURRENT_TIMESTAMP
+         WHERE status IN ('processando', 'pronto', 'erro')`
+      );
+      return res.json(200, { success: true, message: 'Leituras pendentes descartadas.' });
+    }
+
+    const id = Number(body.id || req.query?.id);
+    if (!id) {
+      return res.json(400, { success: false, message: 'ID da leitura é obrigatório.' });
+    }
+
+    await db.execute(
+      `UPDATE boletos_rascunhos
+       SET status = 'descartado', atualizado_em = CURRENT_TIMESTAMP
+       WHERE id = ?`,
+      [id]
+    );
+    return res.json(200, { success: true, message: 'Leitura descartada.' });
+  } catch (error) {
+    console.error('❌ Erro ao descartar leitura:', error);
+    return res.json(500, { success: false, message: 'Erro ao descartar leitura.' });
   }
 }
 
@@ -727,6 +937,8 @@ module.exports = {
   listarContasPagar,
   decodificarCodigoBoleto,
   lerBoletoUpload,
+  listarRascunhosBoletos,
+  descartarRascunhoBoleto,
   criarContaPagar,
   atualizarContaPagar,
   alternarPagamentoConta,
