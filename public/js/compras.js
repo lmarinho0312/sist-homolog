@@ -153,9 +153,10 @@
 
     if (!filtrados.length) {
       container.innerHTML = `
-        <div class="empty-state" style="padding: 40px 20px;">
-          <div class="empty-state-title" style="font-size: 15px;">Nenhum item nesta visualização</div>
-          <p style="font-size: 12px; color: var(--text-muted); margin-top: 6px;">
+        <div class="empty-state" style="padding: 44px 20px; text-align: center;">
+          <div class="empty-state-icon"><i data-lucide="shopping-bag" style="width: 22px; height: 22px;"></i></div>
+          <div class="empty-state-title" style="font-size: 15.5px; font-weight: 800;">Nenhum item nesta visualização</div>
+          <p style="font-size: 12.5px; color: var(--text-muted); margin-top: 6px; max-width: 360px; margin-left: auto; margin-right: auto;">
             Adicione um insumo acima ou ajuste os filtros da lista de compras.
           </p>
         </div>

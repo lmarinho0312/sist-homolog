@@ -469,10 +469,11 @@
 
     if (!filtradas.length) {
       container.innerHTML = `
-        <div class="empty-state" style="padding: 40px 20px; text-align: center;">
-          <div class="empty-state-title" style="font-size: 15px; font-weight: 700;">Nenhuma conta encontrada neste filtro</div>
-          <p style="font-size: 12.5px; color: var(--text-muted); margin-top: 6px;">
-            Use os botões acima para enviar PDF/foto, escanear código de barras ou colar a linha digitável.
+        <div class="empty-state" style="padding: 44px 20px; text-align: center;">
+          <div class="empty-state-icon"><i data-lucide="receipt" style="width: 22px; height: 22px;"></i></div>
+          <div class="empty-state-title" style="font-size: 15.5px; font-weight: 800;">Nenhuma conta encontrada neste filtro</div>
+          <p style="font-size: 12.5px; color: var(--text-muted); margin-top: 6px; max-width: 380px; margin-left: auto; margin-right: auto;">
+            Importe um boleto em PDF/foto, escaneie pela câmera ou cole a linha digitável nos botões acima.
           </p>
         </div>
       `;
@@ -484,23 +485,24 @@
       let cardClass = 'fin-conta-card';
 
       if (c.status === 'pago') {
-        badgeHtml = '<span class="fin-status-pill pill-pago">✓ Pago</span>';
+        badgeHtml = '<span class="fin-status-pill pill-pago"><span class="status-dot dot-green"></span><span>Pago</span></span>';
         cardClass += ' is-pago';
       } else if (c.situacao === 'atrasado') {
         const dias = Math.abs(Number(c.dias_restantes || 0));
-        badgeHtml = `<span class="fin-status-pill pill-atrasado">🔴 Atrasado ${dias}d</span>`;
+        badgeHtml = `<span class="fin-status-pill pill-atrasado"><span class="status-dot dot-red"></span><span>Atrasado ${dias}d</span></span>`;
         cardClass += ' is-atrasado';
       } else if (c.situacao === 'hoje') {
-        badgeHtml = '<span class="fin-status-pill pill-hoje">🟠 Vence Hoje!</span>';
+        badgeHtml = '<span class="fin-status-pill pill-hoje"><span class="status-dot dot-orange"></span><span>Vence Hoje!</span></span>';
         cardClass += ' is-hoje';
       } else if (c.situacao === 'proximo') {
-        badgeHtml = `<span class="fin-status-pill pill-proximo">🟡 Em ${c.dias_restantes}d</span>`;
+        badgeHtml = `<span class="fin-status-pill pill-proximo"><span class="status-dot dot-yellow"></span><span>Em ${c.dias_restantes}d</span></span>`;
       } else {
         badgeHtml = `<span class="fin-status-pill pill-futuro">Em ${c.dias_restantes ?? '--'}d</span>`;
       }
 
       const codigoCopiavel = c.linha_digitavel || c.codigo_pix || c.codigo_barras || '';
       const labelCopia = c.linha_digitavel ? 'Copiar' : (c.codigo_pix ? 'Copiar PIX' : 'Copiar');
+      const codeTypeBadge = c.linha_digitavel ? 'BOLETO' : (c.codigo_pix ? 'PIX' : 'CÓD.');
 
       const metaChips = [
         c.banco ? `<span class="fin-meta-chip">${esc(c.banco)}</span>` : '',
@@ -528,6 +530,7 @@
 
           ${codigoCopiavel ? `
             <div class="fin-code-bar">
+              <span class="fin-code-badge">${codeTypeBadge}</span>
               <span class="fin-code-text" title="${esc(codigoCopiavel)}">${esc(codigoCopiavel)}</span>
               <button type="button" class="fin-code-copy-btn" onclick="window.FinanceiroModule.copiarCodigo(${c.id})">
                 <i data-lucide="copy" style="width: 12px; height: 12px;"></i>
@@ -537,10 +540,18 @@
           ` : ''}
 
           <div class="fin-card-actions">
-            <button type="button" class="btn btn-secondary btn-sm fin-btn-sec" onclick="window.FinanceiroModule.abrirDetalhesPagamento(${c.id})">
-              <i data-lucide="file-text"></i>
-              <span>Detalhes</span>
-            </button>
+            <div class="fin-card-actions-left">
+              <button type="button" class="btn btn-secondary btn-sm fin-btn-sec" onclick="window.FinanceiroModule.abrirDetalhesPagamento(${c.id})">
+                <i data-lucide="file-text"></i>
+                <span>Detalhes</span>
+              </button>
+              <button type="button" class="btn btn-secondary btn-icon btn-sm" onclick="window.FinanceiroModule.abrirModalEditar(${c.id})" title="Editar">
+                <i data-lucide="pencil"></i>
+              </button>
+              <button type="button" class="btn btn-secondary btn-icon btn-sm" onclick="window.FinanceiroModule.excluirConta(${c.id})" title="Excluir">
+                <i data-lucide="trash-2"></i>
+              </button>
+            </div>
             ${c.status === 'pendente' ? `
               <button type="button" class="btn btn-success btn-sm fin-btn-pay" onclick="window.FinanceiroModule.alternarPagamento(${c.id}, 'pago')">
                 <i data-lucide="check-circle"></i>
@@ -552,14 +563,6 @@
                 <span>Reabrir</span>
               </button>
             `}
-            <div class="fin-card-icon-actions">
-              <button type="button" class="btn btn-secondary btn-icon btn-sm" onclick="window.FinanceiroModule.abrirModalEditar(${c.id})" title="Editar">
-                <i data-lucide="pencil"></i>
-              </button>
-              <button type="button" class="btn btn-secondary btn-icon btn-sm" onclick="window.FinanceiroModule.excluirConta(${c.id})" title="Excluir">
-                <i data-lucide="trash-2"></i>
-              </button>
-            </div>
           </div>
         </div>
       `;
@@ -655,11 +658,11 @@
     };
 
     const sitText = c.status === 'pago'
-      ? `✓ Pago${c.forma_pagamento ? ` via ${c.forma_pagamento}` : ''}`
+      ? `Pago${c.forma_pagamento ? ` via ${c.forma_pagamento}` : ''}`
       : (c.situacao === 'atrasado'
-        ? `🔴 Atrasado há ${Math.abs(Number(c.dias_restantes || 0))} dia(s)`
+        ? `Atrasado há ${Math.abs(Number(c.dias_restantes || 0))} dia(s)`
         : (c.situacao === 'hoje'
-          ? '🟠 Vence hoje!'
+          ? 'Vence hoje'
           : `Vence em ${c.dias_restantes ?? '--'} dia(s)`));
 
     const blocoCopia = (titulo, valor, labelCopia) => {
