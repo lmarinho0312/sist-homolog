@@ -3,6 +3,7 @@
 
   const finState = {
     contas: [],
+    favoritos: [],
     rascunhos: [],
     pollTimer: null,
     kpis: {},
@@ -10,7 +11,7 @@
     aiHabilitada: false,
     autoSalvar: localStorage.getItem('fin_auto_salvar') === 'true',
     alertas: { atrasados: 0, vence_hoje: 0, proximos_7_dias: 0, total_urgentes: 0 },
-    filtroSituacao: 'pendentes', // 'pendentes' | 'atrasado' | 'hoje' | 'proximo' | 'pago' | 'todos'
+    filtroSituacao: 'pendentes', // 'pendentes' | 'favoritos' | 'atrasado' | 'hoje' | 'proximo' | 'pago' | 'todos'
     termoBusca: '',
     scannerInstance: null,
     scannerAtivo: false,
@@ -193,6 +194,7 @@
       });
       if (res.ok && data && data.success) {
         finState.contas = data.contas || [];
+        finState.favoritos = data.fornecedores_favoritos || [];
         finState.rascunhos = data.rascunhos || [];
         finState.kpis = data.kpis || {};
         finState.hoje = data.hoje || '';
@@ -349,7 +351,11 @@
     if (!r) return;
 
     const avisos = Array.isArray(r.avisos) ? r.avisos : [];
-    let fbHtml = r.validacao_matematica
+    let fbHtml = '';
+    if (r.dados && r.dados.is_favorito) {
+      fbHtml += '✓ <strong>Fornecedor recorrente identificado automaticamente.</strong><br>';
+    }
+    fbHtml += r.validacao_matematica
       ? '✓ <strong>Documento lido e validado pelo código de barras!</strong> Confira abaixo e clique em Salvar.'
       : '⚠️ <strong>Documento importado:</strong> confira o valor e o vencimento antes de salvar.';
     if (r.duplicado && r.conta_existente) {
@@ -450,6 +456,7 @@
     const termo = norm(finState.termoBusca);
     const filtradas = (finState.contas || []).filter(c => {
       if (finState.filtroSituacao === 'pendentes' && c.status !== 'pendente') return false;
+      if (finState.filtroSituacao === 'favoritos' && !c.is_favorito) return false;
       if (finState.filtroSituacao === 'atrasado' && c.situacao !== 'atrasado') return false;
       if (finState.filtroSituacao === 'hoje' && c.situacao !== 'hoje') return false;
       if (finState.filtroSituacao === 'proximo' && c.situacao !== 'proximo') return false;
@@ -483,6 +490,7 @@
     container.innerHTML = filtradas.map(c => {
       let badgeHtml = '';
       let cardClass = 'fin-conta-card';
+      if (c.is_favorito) cardClass += ' is-favorito';
 
       if (c.status === 'pago') {
         badgeHtml = '<span class="fin-status-pill pill-pago"><span class="status-dot dot-green"></span><span>Pago</span></span>';
@@ -515,7 +523,11 @@
           <div class="fin-card-head">
             <div class="fin-card-title-col">
               <div class="fin-card-title-row">
+                <button type="button" class="fin-fav-toggle ${c.is_favorito ? 'is-fav' : ''}" onclick="window.FinanceiroModule.alternarFavorito(${c.id})" title="${c.is_favorito ? 'Remover fornecedor dos favoritos' : 'Salvar fornecedor como favorito (recorrente)'}" aria-label="Favoritar fornecedor">
+                  <i data-lucide="star" style="width: 14px; height: 14px;"></i>
+                </button>
                 <strong class="fin-card-fornecedor">${esc(c.fornecedor)}</strong>
+                ${c.is_favorito ? '<span class="fin-fav-tag">Recorrente</span>' : ''}
                 ${badgeHtml}
                 <span class="fin-cat-tag">${esc(c.categoria)}</span>
               </div>
@@ -594,6 +606,40 @@
     } catch (_) {
       if (typeof window.showToast === 'function') window.showToast('Não foi possível copiar automaticamente.', 'warning');
       return false;
+    }
+  }
+
+  async function alternarFavorito(contaId) {
+    try {
+      const { res, data } = await apiFetchFinanceiro('/api/admin/financeiro/favoritos/alternar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ conta_id: contaId })
+      });
+      if (res.ok && data.success) {
+        if (typeof window.showToast === 'function') window.showToast(data.message, 'success');
+        await carregarContas(false);
+      } else if (typeof window.showToast === 'function') {
+        window.showToast(data.message || 'Erro ao atualizar favorito.', 'error');
+      }
+    } catch (_) {
+      if (typeof window.showToast === 'function') window.showToast('Erro de conexão.', 'error');
+    }
+  }
+
+  function aplicarFornecedorFavorito(favId) {
+    const fav = (finState.favoritos || []).find(f => Number(f.id) === Number(favId));
+    if (!fav) return;
+    setVal('inpFinFornecedor', fav.fornecedor || '');
+    if (fav.cnpj_fornecedor) setVal('inpFinCnpjFornecedor', fav.cnpj_fornecedor);
+    if (fav.categoria) setVal('selFinCategoria', fav.categoria);
+    if (fav.banco && !document.getElementById('inpFinBanco')?.value) setVal('inpFinBanco', fav.banco);
+    if (fav.codigo_pix && !document.getElementById('inpFinPix')?.value) setVal('inpFinPix', fav.codigo_pix);
+    if (fav.forma_pagamento_sugerida) setVal('selFinFormaSugerida', fav.forma_pagamento_sugerida);
+    const chk = document.getElementById('chkFinFavoritarFornecedor');
+    if (chk) chk.checked = true;
+    if (typeof window.showToast === 'function') {
+      window.showToast(`Fornecedor ${fav.fornecedor} aplicado.`, 'info');
     }
   }
 
@@ -843,6 +889,27 @@
     setVal('inpFinObs', d.observacao || '');
     setVal('inpFinOrigemLeitura', d.origem_leitura || 'manual');
 
+    const chkFav = document.getElementById('chkFinFavoritarFornecedor');
+    if (chkFav) chkFav.checked = Boolean(d.is_favorito);
+
+    const quickBar = document.getElementById('finFavoritosQuickBar');
+    if (quickBar) {
+      const favs = finState.favoritos || [];
+      if (favs.length > 0 && !d.id) {
+        quickBar.innerHTML = `<span style="font-size: 11px; color: var(--text-muted); font-weight: 700; margin-right: 2px;">Recorrentes:</span>` +
+          favs.slice(0, 8).map(f => `
+            <button type="button" class="fin-fav-chip" onclick="window.FinanceiroModule.aplicarFornecedorFavorito(${Number(f.id)})">
+              <i data-lucide="star" style="width: 11px; height: 11px;"></i>
+              <span>${esc(f.fornecedor)}</span>
+            </button>
+          `).join('');
+        quickBar.style.display = 'flex';
+      } else {
+        quickBar.style.display = 'none';
+        quickBar.innerHTML = '';
+      }
+    }
+
     const statusBox = document.getElementById('finDecodeFeedback');
     if (statusBox) {
       if (d._feedbackHtml) {
@@ -956,6 +1023,7 @@
       instrucoes_pagamento: getVal('inpFinInstrucoes'),
       observacao: getVal('inpFinObs'),
       origem_leitura: getVal('inpFinOrigemLeitura') || 'manual',
+      favoritar_fornecedor: Boolean(document.getElementById('chkFinFavoritarFornecedor')?.checked),
       ignorar_duplicado: finState.ignorarDuplicadoAtual
     };
 
@@ -1244,7 +1312,11 @@
 
       if (files.length === 1 && qtdSucesso === 1 && ultimoSucesso) {
         const avisos = Array.isArray(ultimoSucesso.avisos) ? ultimoSucesso.avisos : [];
-        let fbHtml = ultimoSucesso.validacao_matematica
+        let fbHtml = '';
+        if (ultimoSucesso.fornecedor_reconhecido || (ultimoSucesso.dados && ultimoSucesso.dados.is_favorito)) {
+          fbHtml += '✓ <strong>Fornecedor recorrente identificado automaticamente.</strong><br>';
+        }
+        fbHtml += ultimoSucesso.validacao_matematica
           ? '✓ <strong>Boleto lido e validado pelo código de barras!</strong> Confira os dados e clique em Salvar.'
           : '⚠️ <strong>Boleto importado:</strong> confira o valor e o vencimento antes de salvar.';
         if (ultimoSucesso.duplicado && ultimoSucesso.conta_existente) {
@@ -1299,6 +1371,8 @@
     buscar,
     copiarTexto,
     copiarCodigo,
+    alternarFavorito,
+    aplicarFornecedorFavorito,
     alternarPagamento,
     excluirConta,
     abrirDetalhesPagamento,

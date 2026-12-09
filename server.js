@@ -142,6 +142,7 @@ registerRoute('POST', '/api/admin/financeiro/contas/criar', financeiroController
 registerRoute('POST', '/api/admin/financeiro/contas/atualizar', financeiroController.atualizarContaPagar);
 registerRoute('POST', '/api/admin/financeiro/contas/pagar', financeiroController.alternarPagamentoConta);
 registerRoute('POST', '/api/admin/financeiro/contas/excluir', financeiroController.excluirContaPagar);
+registerRoute('POST', '/api/admin/financeiro/favoritos/alternar', financeiroController.alternarFavoritoFornecedor);
 
 // Chave Pix e Rendimentos Motoboy
 registerRoute('POST', '/api/motoboys/chave-pix', authController.salvarChavePix);

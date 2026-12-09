@@ -122,6 +122,20 @@ CREATE TABLE IF NOT EXISTS boletos_rascunhos (
     atualizado_em DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS fornecedores_favoritos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    cnpj_normalizado TEXT DEFAULT '',
+    nome_normalizado TEXT NOT NULL,
+    fornecedor TEXT NOT NULL,
+    cnpj_fornecedor TEXT DEFAULT '',
+    categoria TEXT NOT NULL DEFAULT 'Fornecedores / Insumos',
+    banco TEXT DEFAULT '',
+    codigo_pix TEXT DEFAULT '',
+    forma_pagamento_sugerida TEXT DEFAULT '',
+    criado_em DATETIME DEFAULT CURRENT_TIMESTAMP,
+    atualizado_em DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE INDEX IF NOT EXISTS idx_pedidos_motoboy_status ON pedidos(motoboy_id, status);
 CREATE INDEX IF NOT EXISTS idx_pedidos_status ON pedidos(status);
 CREATE INDEX IF NOT EXISTS idx_pedidos_origem_id ON pedidos(origem, pedido_id_origem);
@@ -131,3 +145,5 @@ CREATE INDEX IF NOT EXISTS idx_insumos_catalogo_freq ON insumos_catalogo(vezes_c
 CREATE INDEX IF NOT EXISTS idx_contas_pagar_status_venc ON contas_pagar(status, data_vencimento);
 CREATE INDEX IF NOT EXISTS idx_contas_pagar_barras ON contas_pagar(codigo_barras);
 CREATE INDEX IF NOT EXISTS idx_boletos_rascunhos_status ON boletos_rascunhos(status, criado_em DESC);
+CREATE INDEX IF NOT EXISTS idx_forn_fav_cnpj ON fornecedores_favoritos(cnpj_normalizado);
+CREATE INDEX IF NOT EXISTS idx_forn_fav_nome ON fornecedores_favoritos(nome_normalizado);

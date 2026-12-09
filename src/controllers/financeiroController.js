@@ -84,7 +84,22 @@ async function ensureFinanceiroTables(db) {
         criado_em DATETIME DEFAULT CURRENT_TIMESTAMP,
         atualizado_em DATETIME DEFAULT CURRENT_TIMESTAMP
       )`,
-      `CREATE INDEX IF NOT EXISTS idx_boletos_rascunhos_status ON boletos_rascunhos(status, criado_em DESC)`
+      `CREATE INDEX IF NOT EXISTS idx_boletos_rascunhos_status ON boletos_rascunhos(status, criado_em DESC)`,
+      `CREATE TABLE IF NOT EXISTS fornecedores_favoritos (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        cnpj_normalizado TEXT DEFAULT '',
+        nome_normalizado TEXT NOT NULL,
+        fornecedor TEXT NOT NULL,
+        cnpj_fornecedor TEXT DEFAULT '',
+        categoria TEXT NOT NULL DEFAULT 'Fornecedores / Insumos',
+        banco TEXT DEFAULT '',
+        codigo_pix TEXT DEFAULT '',
+        forma_pagamento_sugerida TEXT DEFAULT '',
+        criado_em DATETIME DEFAULT CURRENT_TIMESTAMP,
+        atualizado_em DATETIME DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE INDEX IF NOT EXISTS idx_forn_fav_cnpj ON fornecedores_favoritos(cnpj_normalizado)`,
+      `CREATE INDEX IF NOT EXISTS idx_forn_fav_nome ON fornecedores_favoritos(nome_normalizado)`
     ];
 
     for (const sql of statements) {
@@ -293,6 +308,90 @@ async function verificarSenhaFinanceiro(req, res) {
   }
 }
 
+function normalizarCnpjDigits(v) {
+  const digits = String(v || '').replace(/\D/g, '');
+  return (digits.length === 11 || digits.length === 14) ? digits : '';
+}
+
+function normalizarNomeFornecedor(v) {
+  return String(v || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+async function buscarFornecedorFavorito(db, cnpj, fornecedor) {
+  const cnpjNorm = normalizarCnpjDigits(cnpj);
+  if (cnpjNorm) {
+    const byCnpj = await db.queryOne(
+      'SELECT * FROM fornecedores_favoritos WHERE cnpj_normalizado = ? LIMIT 1',
+      [cnpjNorm]
+    );
+    if (byCnpj) return byCnpj;
+  }
+  const nomeNorm = normalizarNomeFornecedor(fornecedor);
+  if (nomeNorm) {
+    const byNome = await db.queryOne(
+      'SELECT * FROM fornecedores_favoritos WHERE nome_normalizado = ? LIMIT 1',
+      [nomeNorm]
+    );
+    if (byNome) return byNome;
+  }
+  return null;
+}
+
+async function upsertFornecedorFavorito(db, dados) {
+  const fornecedor = String(dados?.fornecedor || '').trim();
+  if (!fornecedor) return null;
+
+  const cnpjFornecedor = String(dados?.cnpj_fornecedor || '').trim();
+  const cnpjNorm = normalizarCnpjDigits(cnpjFornecedor);
+  const nomeNorm = normalizarNomeFornecedor(fornecedor);
+  const categoria = String(dados?.categoria || 'Fornecedores / Insumos').trim() || 'Fornecedores / Insumos';
+  const banco = String(dados?.banco || '').trim();
+  const codigoPix = String(dados?.codigo_pix || '').trim();
+  const formaSugerida = String(dados?.forma_pagamento_sugerida || '').trim();
+
+  const existente = await buscarFornecedorFavorito(db, cnpjFornecedor, fornecedor);
+  if (existente) {
+    await db.execute(
+      `UPDATE fornecedores_favoritos
+       SET cnpj_normalizado = CASE WHEN ? != '' THEN ? ELSE cnpj_normalizado END,
+           nome_normalizado = ?,
+           fornecedor = ?,
+           cnpj_fornecedor = CASE WHEN ? != '' THEN ? ELSE cnpj_fornecedor END,
+           categoria = ?,
+           banco = CASE WHEN ? != '' THEN ? ELSE banco END,
+           codigo_pix = CASE WHEN ? != '' THEN ? ELSE codigo_pix END,
+           forma_pagamento_sugerida = CASE WHEN ? != '' THEN ? ELSE forma_pagamento_sugerida END,
+           atualizado_em = CURRENT_TIMESTAMP
+       WHERE id = ?`,
+      [
+        cnpjNorm, cnpjNorm,
+        nomeNorm,
+        fornecedor,
+        cnpjFornecedor, cnpjFornecedor,
+        categoria,
+        banco, banco,
+        codigoPix, codigoPix,
+        formaSugerida, formaSugerida,
+        Number(existente.id)
+      ]
+    );
+    return db.queryOne('SELECT * FROM fornecedores_favoritos WHERE id = ?', [Number(existente.id)]);
+  }
+
+  const resInsert = await db.execute(
+    `INSERT INTO fornecedores_favoritos
+     (cnpj_normalizado, nome_normalizado, fornecedor, cnpj_fornecedor, categoria, banco, codigo_pix, forma_pagamento_sugerida)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [cnpjNorm, nomeNorm, fornecedor, cnpjFornecedor, categoria, banco, codigoPix, formaSugerida]
+  );
+  return db.queryOne('SELECT * FROM fornecedores_favoritos WHERE id = ?', [Number(resInsert.lastInsertRowid)]);
+}
+
 /**
  * GET /api/admin/financeiro/contas
  */
@@ -306,10 +405,20 @@ async function listarContasPagar(req, res) {
     const hojeStr = hojeBrasilia();
     const mesAtualPrefix = hojeStr.slice(0, 7);
 
-    const rows = await db.query(
-      `SELECT * FROM contas_pagar
-       ORDER BY CASE status WHEN 'pendente' THEN 0 ELSE 1 END, data_vencimento ASC, id DESC`
-    );
+    const [rows, favoritos] = await Promise.all([
+      db.query(
+        `SELECT * FROM contas_pagar
+         ORDER BY CASE status WHEN 'pendente' THEN 0 ELSE 1 END, data_vencimento ASC, id DESC`
+      ),
+      db.query('SELECT * FROM fornecedores_favoritos ORDER BY fornecedor ASC')
+    ]);
+
+    const favByCnpj = new Map();
+    const favByNome = new Map();
+    for (const f of favoritos || []) {
+      if (f.cnpj_normalizado) favByCnpj.set(String(f.cnpj_normalizado), f);
+      if (f.nome_normalizado) favByNome.set(String(f.nome_normalizado), f);
+    }
 
     const kpis = {
       atrasados_qtd: 0,
@@ -349,6 +458,10 @@ async function listarContasPagar(req, res) {
         }
       }
 
+      const cnpjDigits = normalizarCnpjDigits(c.cnpj_fornecedor);
+      const nomeNorm = normalizarNomeFornecedor(c.fornecedor);
+      const favMatch = (cnpjDigits && favByCnpj.get(cnpjDigits)) || favByNome.get(nomeNorm) || null;
+
       return {
         ...c,
         valor: valorNum,
@@ -356,7 +469,9 @@ async function listarContasPagar(req, res) {
         desconto: Number(c.desconto || 0),
         juros_multa: Number(c.juros_multa || 0),
         situacao,
-        dias_restantes
+        dias_restantes,
+        is_favorito: Boolean(favMatch),
+        favorito_id: favMatch ? Number(favMatch.id) : null
       };
     });
 
@@ -372,7 +487,8 @@ async function listarContasPagar(req, res) {
       ai_habilitada: Boolean(String(config.GEMINI_API_KEY || '').trim()),
       kpis,
       contas,
-      rascunhos
+      rascunhos,
+      fornecedores_favoritos: favoritos || []
     });
   } catch (error) {
     console.error('❌ Erro ao listar contas a pagar:', error);
@@ -586,6 +702,30 @@ async function lerBoletoUpload(req, res) {
       return res.json(status, { ...resultado, rascunho_id: rascunhoId });
     }
 
+    const favReconhecidoRow = await buscarFornecedorFavorito(
+      db,
+      resultado.dados.cnpj_fornecedor,
+      resultado.dados.fornecedor
+    );
+    let fornecedorReconhecido = null;
+    if (favReconhecidoRow) {
+      resultado.dados.fornecedor = favReconhecidoRow.fornecedor;
+      if (favReconhecidoRow.categoria) resultado.dados.categoria = favReconhecidoRow.categoria;
+      if (!resultado.dados.cnpj_fornecedor && favReconhecidoRow.cnpj_fornecedor) {
+        resultado.dados.cnpj_fornecedor = favReconhecidoRow.cnpj_fornecedor;
+      }
+      if (!resultado.dados.codigo_pix && favReconhecidoRow.codigo_pix) {
+        resultado.dados.codigo_pix = favReconhecidoRow.codigo_pix;
+      }
+      resultado.dados.is_favorito = true;
+      fornecedorReconhecido = {
+        id: Number(favReconhecidoRow.id),
+        fornecedor: favReconhecidoRow.fornecedor,
+        cnpj_fornecedor: favReconhecidoRow.cnpj_fornecedor,
+        categoria: favReconhecidoRow.categoria
+      };
+    }
+
     const duplicado = await buscarBoletoDuplicado(
       db,
       resultado.dados.codigo_barras,
@@ -669,7 +809,8 @@ async function lerBoletoUpload(req, res) {
       rascunho_id: rascunhoId,
       auto_salvo: false,
       duplicado: Boolean(duplicado),
-      conta_existente: duplicado || null
+      conta_existente: duplicado || null,
+      fornecedor_reconhecido: fornecedorReconhecido
     });
   } catch (error) {
     console.error('❌ Erro ao ler boleto por upload:', error);
@@ -698,6 +839,11 @@ async function criarContaPagar(req, res) {
     await ensureFinanceiroTables(db);
 
     const body = req.body || {};
+    if (!String(body.categoria || '').trim()) {
+      const fav = await buscarFornecedorFavorito(db, body.cnpj_fornecedor, body.fornecedor);
+      if (fav && fav.categoria) body.categoria = fav.categoria;
+    }
+
     const salvo = await inserirContaNoBanco(db, body);
     if (!salvo.ok) {
       return res.json(salvo.status, {
@@ -706,6 +852,10 @@ async function criarContaPagar(req, res) {
         conta_existente: salvo.conta_existente || null,
         message: salvo.message
       });
+    }
+
+    if (body.favoritar_fornecedor === true) {
+      await upsertFornecedorFavorito(db, salvo.conta);
     }
 
     const rascunhoId = Number(body.rascunho_id);
@@ -848,6 +998,14 @@ async function atualizarContaPagar(req, res) {
     );
 
     const conta = await db.queryOne('SELECT * FROM contas_pagar WHERE id = ?', [id]);
+    if (body.favoritar_fornecedor === true) {
+      await upsertFornecedorFavorito(db, conta);
+    } else if (body.favoritar_fornecedor === false) {
+      const favExistente = await buscarFornecedorFavorito(db, conta.cnpj_fornecedor, conta.fornecedor);
+      if (favExistente) {
+        await db.execute('DELETE FROM fornecedores_favoritos WHERE id = ?', [Number(favExistente.id)]);
+      }
+    }
     return res.json(200, { success: true, message: 'Conta atualizada com sucesso!', conta });
   } catch (error) {
     console.error('❌ Erro ao atualizar conta a pagar:', error);
@@ -930,6 +1088,56 @@ async function excluirContaPagar(req, res) {
   }
 }
 
+/**
+ * POST /api/admin/financeiro/favoritos/alternar
+ */
+async function alternarFavoritoFornecedor(req, res) {
+  try {
+    if (!(await exigirSenhaFinanceiro(req, res))) return;
+
+    const db = getDb();
+    await ensureFinanceiroTables(db);
+
+    const body = req.body || {};
+    let dados = body;
+
+    if (body.conta_id) {
+      const conta = await db.queryOne('SELECT * FROM contas_pagar WHERE id = ?', [Number(body.conta_id)]);
+      if (!conta) {
+        return res.json(404, { success: false, message: 'Conta não encontrada.' });
+      }
+      dados = conta;
+    }
+
+    const fornecedor = String(dados.fornecedor || '').trim();
+    const cnpjFornecedor = String(dados.cnpj_fornecedor || '').trim();
+    if (!fornecedor && !normalizarCnpjDigits(cnpjFornecedor)) {
+      return res.json(400, { success: false, message: 'Fornecedor ou CNPJ é obrigatório.' });
+    }
+
+    const existente = await buscarFornecedorFavorito(db, cnpjFornecedor, fornecedor);
+    if (existente) {
+      await db.execute('DELETE FROM fornecedores_favoritos WHERE id = ?', [Number(existente.id)]);
+      return res.json(200, {
+        success: true,
+        favorito: false,
+        message: 'Fornecedor removido dos favoritos.'
+      });
+    }
+
+    const saved = await upsertFornecedorFavorito(db, dados);
+    return res.json(200, {
+      success: true,
+      favorito: true,
+      fornecedor_favorito: saved,
+      message: 'Fornecedor salvo nos favoritos.'
+    });
+  } catch (error) {
+    console.error('❌ Erro ao alternar fornecedor favorito:', error);
+    return res.json(500, { success: false, message: 'Erro ao atualizar favorito.' });
+  }
+}
+
 module.exports = {
   ensureFinanceiroTables,
   obterAlertasFinanceiro,
@@ -942,5 +1150,6 @@ module.exports = {
   criarContaPagar,
   atualizarContaPagar,
   alternarPagamentoConta,
-  excluirContaPagar
+  excluirContaPagar,
+  alternarFavoritoFornecedor
 };

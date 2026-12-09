@@ -480,6 +480,94 @@
       white-space: nowrap;
     }
 
+    /* ── FORNECEDORES FAVORITOS / RECORRENTES ───────────────────────────────── */
+    .fin-conta-card.is-favorito {
+      border-color: rgba(245, 158, 11, 0.24);
+    }
+    .fin-fav-toggle {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      padding: 0;
+      transition: all var(--transition-fast);
+    }
+    .fin-fav-toggle:hover {
+      border-color: rgba(245, 158, 11, 0.45);
+      color: var(--brand-gold-light);
+      background: rgba(245, 158, 11, 0.1);
+    }
+    .fin-fav-toggle.is-fav {
+      color: #fbbf24;
+      background: rgba(245, 158, 11, 0.14);
+      border-color: rgba(245, 158, 11, 0.42);
+    }
+    .fin-fav-toggle.is-fav svg {
+      fill: currentColor;
+    }
+    .fin-fav-tag {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.32);
+      color: var(--brand-gold-light);
+      white-space: nowrap;
+    }
+    .fin-fav-modal-toggle {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 11px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid var(--border-subtle);
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      cursor: pointer;
+      user-select: none;
+    }
+    .fin-fav-modal-toggle:hover {
+      border-color: rgba(245, 158, 11, 0.35);
+    }
+    .fin-fav-quick-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      padding: 8px 10px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--border-subtle);
+    }
+    .fin-fav-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(245, 158, 11, 0.32);
+      background: rgba(245, 158, 11, 0.1);
+      color: var(--brand-gold-light);
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background var(--transition-fast);
+    }
+    .fin-fav-chip:hover {
+      background: rgba(245, 158, 11, 0.2);
+    }
+    .fin-fav-chip svg { fill: currentColor; }
+
     /* Barra integrada de código de barras / PIX */
     .fin-code-bar {
       display: flex;
@@ -1106,6 +1194,7 @@
           <div class="adm-toolbar">
             <div class="cd-type-pills">
               <button type="button" class="cd-type-pill active" data-fin-situacao="pendentes" onclick="window.FinanceiroModule.filtrarSituacao('pendentes')">Pendentes</button>
+              <button type="button" class="cd-type-pill" data-fin-situacao="favoritos" onclick="window.FinanceiroModule.filtrarSituacao('favoritos')"><i data-lucide="star" style="width: 12px; height: 12px;"></i><span>Favoritos</span></button>
               <button type="button" class="cd-type-pill" data-fin-situacao="atrasado" onclick="window.FinanceiroModule.filtrarSituacao('atrasado')"><span class="status-dot dot-red"></span><span>Atrasados</span></button>
               <button type="button" class="cd-type-pill" data-fin-situacao="hoje" onclick="window.FinanceiroModule.filtrarSituacao('hoje')"><span class="status-dot dot-orange"></span><span>Hoje</span></button>
               <button type="button" class="cd-type-pill" data-fin-situacao="proximo" onclick="window.FinanceiroModule.filtrarSituacao('proximo')"><span class="status-dot dot-yellow"></span><span>Próx. 7d</span></button>
@@ -1391,6 +1480,8 @@
           </div>
         </div>
 
+        <div id="finFavoritosQuickBar" class="fin-fav-quick-bar" style="display: none;"></div>
+
         <div class="adm-grid-2">
           <div>
             <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Fornecedor / Beneficiário *</label>
@@ -1401,6 +1492,12 @@
             <input type="text" id="inpFinCnpjFornecedor" class="form-input" placeholder="00.000.000/0001-00">
           </div>
         </div>
+
+        <label class="fin-fav-modal-toggle">
+          <input type="checkbox" id="chkFinFavoritarFornecedor" style="accent-color: var(--brand-gold); margin: 0;">
+          <i data-lucide="star" style="width: 14px; height: 14px; color: var(--brand-gold-light); flex-shrink: 0;"></i>
+          <span>Salvar fornecedor como favorito (recorrente)</span>
+        </label>
 
         <div class="adm-grid-3">
           <div>
@@ -1785,7 +1882,7 @@
       verificarSessaoGestao();
     });
   </script>
-  <script src="/js/compras.js?v=9"></script>
-  <script src="/js/financeiro.js?v=9"></script>
+  <script src="/js/compras.js?v=10"></script>
+  <script src="/js/financeiro.js?v=10"></script>
 </body>
 </html>
