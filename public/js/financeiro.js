@@ -1,11 +1,137 @@
 (function () {
   'use strict';
 
+  const BANCOS_APP_LINKS = [
+    {
+      key: 'inter',
+      nome: 'Banco Inter',
+      cor: '#ff7a00',
+      androidPkg: 'br.com.intermedium',
+      iosUrl: 'https://bancointer.onelink.me/',
+      webUrl: 'https://internetbanking.bancointer.com.br/'
+    },
+    {
+      key: 'nubank',
+      nome: 'Nubank',
+      cor: '#820ad1',
+      androidPkg: 'com.nu.production',
+      iosUrl: 'nubank://',
+      webUrl: 'https://app.nubank.com.br/'
+    },
+    {
+      key: 'itau',
+      nome: 'Itaú',
+      cor: '#ec7000',
+      androidPkg: 'com.itau',
+      iosUrl: 'itau://',
+      webUrl: 'https://www.itau.com.br/'
+    },
+    {
+      key: 'bradesco',
+      nome: 'Bradesco',
+      cor: '#cc092f',
+      androidPkg: 'com.bradesco',
+      iosUrl: 'bradesco://',
+      webUrl: 'https://banco.bradesco/'
+    },
+    {
+      key: 'bb',
+      nome: 'Banco do Brasil',
+      cor: '#f8d117',
+      androidPkg: 'br.com.bb.android',
+      iosUrl: 'bb://',
+      webUrl: 'https://www2.bancodobrasil.com.br/'
+    },
+    {
+      key: 'santander',
+      nome: 'Santander',
+      cor: '#ec0000',
+      androidPkg: 'com.santander.app',
+      iosUrl: 'santanderbrasil://',
+      webUrl: 'https://www.santander.com.br/'
+    },
+    {
+      key: 'caixa',
+      nome: 'Caixa',
+      cor: '#005ca9',
+      androidPkg: 'br.com.gabba.Caixa',
+      iosUrl: 'caixa://',
+      webUrl: 'https://internetbanking.caixa.gov.br/'
+    },
+    {
+      key: 'c6',
+      nome: 'C6 Bank',
+      cor: '#242424',
+      androidPkg: 'com.c6bank.app',
+      iosUrl: 'c6bank://',
+      webUrl: 'https://www.c6bank.com.br/'
+    },
+    {
+      key: 'cora',
+      nome: 'Cora PJ',
+      cor: '#fe3e6d',
+      androidPkg: 'com.cora.app',
+      iosUrl: 'cora://',
+      webUrl: 'https://web.cora.com.br/'
+    },
+    {
+      key: 'sicoob',
+      nome: 'Sicoob',
+      cor: '#003641',
+      androidPkg: 'br.com.sicoobnet.mobile',
+      iosUrl: 'sicoob://',
+      webUrl: 'https://www.sicoob.com.br/'
+    },
+    {
+      key: 'sicredi',
+      nome: 'Sicredi',
+      cor: '#3fa110',
+      androidPkg: 'br.com.sicredi.app',
+      iosUrl: 'sicredi://',
+      webUrl: 'https://www.sicredi.com.br/'
+    },
+    {
+      key: 'btg',
+      nome: 'BTG Pactual',
+      cor: '#193b68',
+      androidPkg: 'com.btg.pactual.banking',
+      iosUrl: 'btgbanking://',
+      webUrl: 'https://banking.btgpactual.com/'
+    },
+    {
+      key: 'mercadopago',
+      nome: 'Mercado Pago',
+      cor: '#009ee3',
+      androidPkg: 'com.mercadopago.wallet',
+      iosUrl: 'mercadopago://',
+      webUrl: 'https://www.mercadopago.com.br/'
+    },
+    {
+      key: 'pagbank',
+      nome: 'PagBank',
+      cor: '#1eb980',
+      androidPkg: 'br.com.uol.ps.myaccount',
+      iosUrl: 'pagseguro://',
+      webUrl: 'https://acesso.pagbank.com.br/'
+    },
+    {
+      key: 'picpay',
+      nome: 'PicPay',
+      cor: '#11c76f',
+      androidPkg: 'com.picpay',
+      iosUrl: 'picpay://',
+      webUrl: 'https://www.picpay.com/'
+    }
+  ];
+
   const finState = {
     contas: [],
     kpis: {},
     hoje: '',
     aiHabilitada: false,
+    autoSalvar: localStorage.getItem('fin_auto_salvar') === 'true',
+    bancoPadraoKey: localStorage.getItem('fin_banco_padrao') || '',
+    bancoModalContaId: null,
     alertas: { atrasados: 0, vence_hoje: 0, proximos_7_dias: 0, total_urgentes: 0 },
     filtroSituacao: 'pendentes', // 'pendentes' | 'atrasado' | 'hoje' | 'proximo' | 'pago' | 'todos'
     termoBusca: '',
@@ -59,13 +185,31 @@
 
   function atualizarBadgeStatusIA() {
     const el = document.getElementById('finBadgeStatusIA');
-    if (!el) return;
-    if (finState.aiHabilitada) {
-      el.className = 'fin-ai-pill is-on';
-      el.textContent = '✨ Leitura IA (PDF/Foto): Ativa';
-    } else {
-      el.className = 'fin-ai-pill is-off';
-      el.textContent = '✨ IA PDF/Foto: Aguardando GEMINI_API_KEY';
+    if (el) {
+      if (finState.aiHabilitada) {
+        el.className = 'fin-ai-pill is-on';
+        el.textContent = '✨ Leitura IA (PDF/Foto): Ativa';
+      } else {
+        el.className = 'fin-ai-pill is-off';
+        el.textContent = '✨ IA PDF/Foto: Aguardando GEMINI_API_KEY';
+      }
+    }
+    const chk = document.getElementById('chkFinAutoSalvar');
+    if (chk) chk.checked = Boolean(finState.autoSalvar);
+  }
+
+  function alternarAutoSalvar(ativo) {
+    finState.autoSalvar = Boolean(ativo);
+    try {
+      localStorage.setItem('fin_auto_salvar', finState.autoSalvar ? 'true' : 'false');
+    } catch (_) {}
+    if (typeof window.showToast === 'function') {
+      window.showToast(
+        finState.autoSalvar
+          ? 'Modo automático ligado: boletos válidos serão salvos direto após envio.'
+          : 'Modo revisão ligado: você conferirá os dados antes de salvar.',
+        'info'
+      );
     }
   }
 
@@ -157,29 +301,6 @@
         badgeNav.style.display = 'none';
       }
     }
-
-    const bannerInicio = document.getElementById('bannerAlertaFinanceiroInicio');
-    if (bannerInicio) {
-      if (urgentes > 0) {
-        const partes = [];
-        if (atrasados > 0) partes.push(`<strong>${atrasados}</strong> boleto${atrasados > 1 ? 's' : ''} atrasado${atrasados > 1 ? 's' : ''}`);
-        if (hoje > 0) partes.push(`<strong>${hoje}</strong> vence${hoje > 1 ? 'm' : ''} hoje`);
-        bannerInicio.innerHTML = `
-          <div class="fin-alert-banner is-urgent" onclick="alternarVisao('financeiro')" role="button" tabindex="0">
-            <div style="display: flex; align-items: center; gap: 10px;">
-              <i data-lucide="alert-triangle" style="width: 18px; height: 18px; flex-shrink: 0;"></i>
-              <span><strong>Alerta de Vencimentos:</strong> ${partes.join(' e ')}. Clique para abrir o Financeiro.</span>
-            </div>
-            <span class="fin-alert-cta">Ver Boletos →</span>
-          </div>
-        `;
-        bannerInicio.style.display = 'block';
-        if (window.lucide) window.lucide.createIcons();
-      } else {
-        bannerInicio.style.display = 'none';
-        bannerInicio.innerHTML = '';
-      }
-    }
   }
 
   async function atualizarAlertasSilencioso() {
@@ -268,6 +389,11 @@
     }
   }
 
+  function obterBancoPadraoObj() {
+    if (!finState.bancoPadraoKey) return null;
+    return BANCOS_APP_LINKS.find(b => b.key === finState.bancoPadraoKey) || null;
+  }
+
   function renderizarListaContas() {
     const container = document.getElementById('finListaContasContainer');
     if (!container) return;
@@ -294,15 +420,18 @@
 
     if (!filtradas.length) {
       container.innerHTML = `
-        <div class="empty-state" style="padding: 40px 20px;">
-          <div class="empty-state-title" style="font-size: 15px;">Nenhuma conta encontrada neste filtro</div>
-          <p style="font-size: 12px; color: var(--text-muted); margin-top: 6px;">
-            Use os botões acima para escanear código de barras, enviar PDF/foto ou colar a linha digitável.
+        <div class="empty-state" style="padding: 40px 20px; text-align: center;">
+          <div class="empty-state-title" style="font-size: 15px; font-weight: 700;">Nenhuma conta encontrada neste filtro</div>
+          <p style="font-size: 12.5px; color: var(--text-muted); margin-top: 6px;">
+            Use os botões acima para enviar PDF/foto, escanear código de barras ou colar a linha digitável.
           </p>
         </div>
       `;
       return;
     }
+
+    const bancoFav = obterBancoPadraoObj();
+    const labelBancoBtn = bancoFav ? `Abrir ${bancoFav.nome}` : 'Pagar no App';
 
     container.innerHTML = filtradas.map(c => {
       let badgeHtml = '';
@@ -325,56 +454,70 @@
       }
 
       const codigoCopiavel = c.linha_digitavel || c.codigo_pix || c.codigo_barras || '';
+      const labelCopia = c.linha_digitavel ? 'Copiar' : (c.codigo_pix ? 'Copiar PIX' : 'Copiar');
+
+      const metaChips = [
+        c.banco ? `<span class="fin-meta-chip">${esc(c.banco)}</span>` : '',
+        c.numero_documento ? `<span class="fin-meta-chip">Doc: ${esc(c.numero_documento)}</span>` : '',
+        c.forma_pagamento_sugerida ? `<span class="fin-meta-chip">${esc(c.forma_pagamento_sugerida)}</span>` : ''
+      ].filter(Boolean).join('');
 
       return `
         <div class="${cardClass}">
-          <div class="fin-conta-top">
-            <div style="min-width: 0; flex: 1;">
-              <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                <strong style="font-size: 15px; color: var(--text-primary);">${esc(c.fornecedor)}</strong>
+          <div class="fin-card-head">
+            <div class="fin-card-title-col">
+              <div class="fin-card-title-row">
+                <strong class="fin-card-fornecedor">${esc(c.fornecedor)}</strong>
                 ${badgeHtml}
                 <span class="fin-cat-tag">${esc(c.categoria)}</span>
-                ${c.forma_pagamento_sugerida ? `<span class="fin-cat-tag">${esc(c.forma_pagamento_sugerida)}</span>` : ''}
               </div>
-              <div style="font-size: 12px; color: var(--text-muted); margin-top: 4px; display: flex; flex-wrap: wrap; gap: 8px;">
-                <span>Vencimento: <strong style="color: var(--text-secondary);">${esc(formatarDataBr(c.data_vencimento))}</strong></span>
-                ${c.banco ? `<span>• ${esc(c.banco)}</span>` : ''}
-                ${c.numero_documento ? `<span>• Doc: ${esc(c.numero_documento)}</span>` : ''}
-                ${c.cnpj_fornecedor ? `<span>• ${esc(c.cnpj_fornecedor)}</span>` : ''}
-                ${c.descricao ? `<span>• ${esc(c.descricao)}</span>` : ''}
-              </div>
-              ${c.linha_digitavel ? `<div class="fin-linha-preview">${esc(c.linha_digitavel)}</div>` : ''}
+              ${metaChips ? `<div class="fin-card-meta">${metaChips}</div>` : ''}
+              ${c.descricao ? `<div class="fin-card-desc">${esc(c.descricao)}</div>` : ''}
             </div>
-            <div class="fin-conta-valor">${esc(formatarMoeda(c.valor))}</div>
+            <div class="fin-card-amount-col">
+              <div class="fin-conta-valor">${esc(formatarMoeda(c.valor))}</div>
+              <div class="fin-conta-venc">Venc. <strong>${esc(formatarDataBr(c.data_vencimento))}</strong></div>
+            </div>
           </div>
-          <div class="fin-conta-actions">
-            <button type="button" class="btn btn-secondary btn-sm" onclick="window.FinanceiroModule.abrirDetalhesPagamento(${c.id})">
-              <i data-lucide="file-text"></i>
-              <span>Detalhes / Pagar</span>
-            </button>
-            ${codigoCopiavel ? `
-              <button type="button" class="btn btn-secondary btn-sm" onclick="window.FinanceiroModule.copiarCodigo(${c.id})">
-                <i data-lucide="copy"></i>
-                <span>${c.linha_digitavel ? 'Copiar Linha' : 'Copiar PIX'}</span>
+
+          ${codigoCopiavel ? `
+            <div class="fin-code-bar">
+              <span class="fin-code-text" title="${esc(codigoCopiavel)}">${esc(codigoCopiavel)}</span>
+              <button type="button" class="fin-code-copy-btn" onclick="window.FinanceiroModule.copiarCodigo(${c.id})">
+                <i data-lucide="copy" style="width: 12px; height: 12px;"></i>
+                <span>${esc(labelCopia)}</span>
               </button>
-            ` : ''}
+            </div>
+          ` : ''}
+
+          <div class="fin-card-actions">
+            <button type="button" class="btn btn-secondary btn-sm fin-btn-sec" onclick="window.FinanceiroModule.abrirDetalhesPagamento(${c.id})">
+              <i data-lucide="file-text"></i>
+              <span>Detalhes</span>
+            </button>
             ${c.status === 'pendente' ? `
-              <button type="button" class="btn btn-success btn-sm" onclick="window.FinanceiroModule.alternarPagamento(${c.id}, 'pago')">
+              <button type="button" class="btn btn-secondary btn-sm fin-btn-bank" onclick="window.FinanceiroModule.abrirAppBanco(${c.id})" title="Copia o código e abre o app do seu banco">
+                <i data-lucide="landmark"></i>
+                <span>${esc(labelBancoBtn)}</span>
+              </button>
+              <button type="button" class="btn btn-success btn-sm fin-btn-pay" onclick="window.FinanceiroModule.alternarPagamento(${c.id}, 'pago')">
                 <i data-lucide="check-circle"></i>
                 <span>Marcar Pago</span>
               </button>
             ` : `
-              <button type="button" class="btn btn-secondary btn-sm" onclick="window.FinanceiroModule.alternarPagamento(${c.id}, 'pendente')">
+              <button type="button" class="btn btn-secondary btn-sm fin-btn-pay" onclick="window.FinanceiroModule.alternarPagamento(${c.id}, 'pendente')">
                 <i data-lucide="rotate-ccw"></i>
                 <span>Reabrir</span>
               </button>
             `}
-            <button type="button" class="btn btn-secondary btn-icon btn-sm" onclick="window.FinanceiroModule.abrirModalEditar(${c.id})" title="Editar">
-              <i data-lucide="pencil"></i>
-            </button>
-            <button type="button" class="btn btn-secondary btn-icon btn-sm" onclick="window.FinanceiroModule.excluirConta(${c.id})" title="Excluir">
-              <i data-lucide="trash-2"></i>
-            </button>
+            <div class="fin-card-icon-actions">
+              <button type="button" class="btn btn-secondary btn-icon btn-sm" onclick="window.FinanceiroModule.abrirModalEditar(${c.id})" title="Editar">
+                <i data-lucide="pencil"></i>
+              </button>
+              <button type="button" class="btn btn-secondary btn-icon btn-sm" onclick="window.FinanceiroModule.excluirConta(${c.id})" title="Excluir">
+                <i data-lucide="trash-2"></i>
+              </button>
+            </div>
           </div>
         </div>
       `;
@@ -398,12 +541,14 @@
 
   async function copiarTexto(texto, label = 'Texto') {
     const clean = String(texto || '').trim();
-    if (!clean) return;
+    if (!clean) return false;
     try {
       await navigator.clipboard.writeText(clean);
       if (typeof window.showToast === 'function') window.showToast(`${label} copiado!`, 'success');
+      return true;
     } catch (_) {
       if (typeof window.showToast === 'function') window.showToast('Não foi possível copiar automaticamente.', 'warning');
+      return false;
     }
   }
 
@@ -413,6 +558,95 @@
     const texto = c.linha_digitavel || c.codigo_pix || c.codigo_barras || '';
     const label = c.linha_digitavel ? 'Linha digitável' : (c.codigo_pix ? 'PIX' : 'Código');
     await copiarTexto(texto, label);
+  }
+
+  // ── Lançador para App do Banco / Internet Banking ───────────────────────────
+  function abrirModalSeletorBanco(contaId) {
+    finState.bancoModalContaId = contaId;
+    const modal = document.getElementById('modalAbrirBanco');
+    const grid = document.getElementById('gridBancosApp');
+    const chk = document.getElementById('chkLembrarBancoPadrao');
+    if (!modal || !grid) return;
+
+    if (chk) chk.checked = true;
+    const padrao = finState.bancoPadraoKey;
+
+    grid.innerHTML = BANCOS_APP_LINKS.map(b => `
+      <button type="button" class="fin-bank-tile ${padrao === b.key ? 'is-selected' : ''}" onclick="window.FinanceiroModule.selecionarBancoEExecutar('${b.key}')">
+        <span class="fin-bank-dot" style="background: ${b.cor};"></span>
+        <span>${esc(b.nome)}</span>
+      </button>
+    `).join('');
+
+    modal.style.display = 'flex';
+    if (window.lucide) window.lucide.createIcons();
+  }
+
+  function fecharModalSeletorBanco() {
+    const modal = document.getElementById('modalAbrirBanco');
+    if (modal) modal.style.display = 'none';
+  }
+
+  function selecionarBancoEExecutar(bancoKey) {
+    const lembrar = document.getElementById('chkLembrarBancoPadrao')?.checked;
+    if (lembrar) {
+      finState.bancoPadraoKey = bancoKey;
+      try { localStorage.setItem('fin_banco_padrao', bancoKey); } catch (_) {}
+      renderizarListaContas();
+      if (window.lucide) window.lucide.createIcons();
+    }
+    const contaId = finState.bancoModalContaId;
+    fecharModalSeletorBanco();
+    abrirAppBanco(contaId, bancoKey);
+  }
+
+  function limparBancoPadrao() {
+    finState.bancoPadraoKey = '';
+    try { localStorage.removeItem('fin_banco_padrao'); } catch (_) {}
+    renderizarListaContas();
+    if (window.lucide) window.lucide.createIcons();
+    if (typeof window.showToast === 'function') window.showToast('Banco padrão limpo. Escolha novamente ao abrir.', 'info');
+  }
+
+  async function abrirAppBanco(contaId, bancoKey = null) {
+    const c = (finState.contas || []).find(item => Number(item.id) === Number(contaId));
+    const chosenKey = bancoKey || finState.bancoPadraoKey;
+
+    if (!chosenKey) {
+      abrirModalSeletorBanco(contaId);
+      return;
+    }
+
+    const banco = BANCOS_APP_LINKS.find(b => b.key === chosenKey);
+    if (!banco) {
+      abrirModalSeletorBanco(contaId);
+      return;
+    }
+
+    const codigoCopiavel = c ? (c.linha_digitavel || c.codigo_pix || c.codigo_barras || '') : '';
+    if (codigoCopiavel) {
+      await copiarTexto(codigoCopiavel, c.linha_digitavel ? 'Linha digitável' : 'Código PIX');
+    }
+
+    if (typeof window.showToast === 'function') {
+      window.showToast(`Abrindo ${banco.nome}... Cole o código copiado no app para pagar.`, 'success');
+    }
+
+    const ua = navigator.userAgent || '';
+    const isAndroid = /Android/i.test(ua);
+    const isIOS = /iPhone|iPad|iPod/i.test(ua);
+
+    if (isAndroid && banco.androidPkg) {
+      const intentUrl = `intent://#Intent;package=${banco.androidPkg};S.browser_fallback_url=${encodeURIComponent(banco.webUrl)};end`;
+      window.location.href = intentUrl;
+    } else if (isIOS && banco.iosUrl) {
+      window.location.href = banco.iosUrl;
+      setTimeout(() => {
+        if (!document.hidden) window.open(banco.webUrl, '_blank', 'noopener');
+      }, 1400);
+    } else {
+      window.open(banco.webUrl, '_blank', 'noopener');
+    }
   }
 
   async function alternarPagamento(id, status, formaPagamento = '') {
@@ -497,7 +731,7 @@
         <div class="fin-detail-kv">
           <span class="fin-detail-k">${esc(label)}</span>
           <span class="fin-detail-v">
-            ${esc(val)}
+            <span>${esc(val)}</span>
             ${copyable ? `<button type="button" class="fin-inline-copy" onclick="window.FinanceiroModule.copiarTexto(${JSON.stringify(val)}, ${JSON.stringify(label)})" title="Copiar">Copiar</button>` : ''}
           </span>
         </div>
@@ -506,6 +740,7 @@
 
     const formaDefault = c.forma_pagamento || c.forma_pagamento_sugerida || 'Boleto Bancário';
     const formas = ['PIX', 'Boleto Bancário', 'Guia / Concessionária', 'Transferência / TED', 'Cartão', 'Dinheiro'];
+    const bancoFav = obterBancoPadraoObj();
 
     body.innerHTML = `
       <div class="fin-detail-hero">
@@ -519,6 +754,18 @@
           <div style="font-size: 24px; font-weight: 900; color: var(--brand-gold-light); font-variant-numeric: tabular-nums;">${esc(formatarMoeda(c.valor))}</div>
         </div>
       </div>
+
+      ${c.status === 'pendente' ? `
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px;">
+          <button type="button" class="btn btn-gold" style="flex: 1; min-width: 200px; font-weight: 800;" onclick="window.FinanceiroModule.abrirAppBanco(${c.id})">
+            <i data-lucide="landmark"></i>
+            <span>${bancoFav ? `Copiar &amp; Abrir ${esc(bancoFav.nome)}` : 'Copiar &amp; Abrir App do Banco'}</span>
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="window.FinanceiroModule.abrirModalSeletorBanco(${c.id})" title="Escolher outro banco">
+            Trocar Banco
+          </button>
+        </div>
+      ` : ''}
 
       <div class="fin-detail-money-grid">
         <div class="fin-detail-mini">
@@ -566,7 +813,7 @@
       <div class="fin-detail-footer">
         ${c.status === 'pendente' ? `
           <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; width: 100%;">
-            <select id="selFinFormaPagamentoDetalhe" class="form-select" style="flex: 1; min-width: 170px;">
+            <select id="selFinFormaPagamentoDetalhe" class="form-select" style="flex: 1; min-width: 160px;">
               ${formas.map(f => `<option value="${esc(f)}" ${f === formaDefault ? 'selected' : ''}>${esc(f)}</option>`).join('')}
             </select>
             <button type="button" class="btn btn-success" style="flex: 1.3; font-weight: 800;" onclick="window.FinanceiroModule.confirmarPagamentoDetalhado(${c.id})">
@@ -580,7 +827,7 @@
             <span>Reabrir como Pendente</span>
           </button>
         `}
-        <div style="display: flex; gap: 8px;">
+        <div style="display: flex; gap: 8px; justify-content: flex-end;">
           <button type="button" class="btn btn-secondary btn-sm" onclick="window.FinanceiroModule.fecharDetalhesPagamento(); window.FinanceiroModule.abrirModalEditar(${c.id});">
             <i data-lucide="pencil"></i>
             <span>Editar</span>
@@ -985,7 +1232,7 @@
     const textoOriginal = btnUpload ? btnUpload.innerHTML : '';
     if (btnUpload) {
       btnUpload.disabled = true;
-      btnUpload.innerHTML = '<span>Analisando documento...</span>';
+      btnUpload.innerHTML = '<span>Lendo documento...</span>';
     }
 
     try {
@@ -1008,7 +1255,8 @@
         body: JSON.stringify({
           arquivo_base64: arquivoObj.base64,
           mime_type: arquivoObj.mime,
-          nome_arquivo: file.name
+          nome_arquivo: file.name,
+          auto_salvar: finState.autoSalvar
         })
       });
 
@@ -1025,6 +1273,14 @@
         } else if (typeof window.showToast === 'function') {
           window.showToast(data?.message || 'Não foi possível ler o documento.', 'error');
         }
+        return;
+      }
+
+      if (data.auto_salvo && data.conta) {
+        if (typeof window.showToast === 'function') {
+          window.showToast('✓ Boleto lido pela IA e salvo automaticamente!', 'success');
+        }
+        await carregarContas(false);
         return;
       }
 
@@ -1070,10 +1326,16 @@
     bloquear,
     carregarContas,
     atualizarAlertasSilencioso,
+    alternarAutoSalvar,
     filtrarSituacao,
     buscar,
     copiarTexto,
     copiarCodigo,
+    abrirModalSeletorBanco,
+    fecharModalSeletorBanco,
+    selecionarBancoEExecutar,
+    limparBancoPadrao,
+    abrirAppBanco,
     alternarPagamento,
     excluirConta,
     abrirDetalhesPagamento,

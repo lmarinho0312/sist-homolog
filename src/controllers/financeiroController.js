@@ -391,6 +391,95 @@ async function decodificarCodigoBoleto(req, res) {
 }
 
 /**
+ * Helper compartilhado de validação e inserção em contas_pagar.
+ */
+async function inserirContaNoBanco(db, body = {}) {
+  const fornecedor = String(body.fornecedor || '').trim();
+  const valor = Number(String(body.valor ?? '').replace(',', '.'));
+  const dataVencimento = String(body.data_vencimento || '').trim();
+
+  if (!fornecedor) {
+    return { ok: false, status: 400, message: 'Informe o fornecedor / beneficiário.' };
+  }
+  if (!Number.isFinite(valor) || valor <= 0) {
+    return { ok: false, status: 400, message: 'Informe um valor válido maior que zero.' };
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dataVencimento)) {
+    return { ok: false, status: 400, message: 'Informe uma data de vencimento válida (AAAA-MM-DD).' };
+  }
+
+  let codigoBarras = String(body.codigo_barras || '').replace(/\D/g, '');
+  let linhaDigitavel = String(body.linha_digitavel || '').trim();
+  let banco = String(body.banco || '').trim();
+
+  const candidato = codigoBarras || linhaDigitavel;
+  if (candidato) {
+    const parsed = parseBoletoCode(candidato);
+    if (parsed.valido) {
+      codigoBarras = parsed.codigo_barras;
+      linhaDigitavel = parsed.linha_digitavel_formatada || parsed.linha_digitavel;
+      if (!banco && parsed.banco_nome) banco = parsed.banco_nome;
+    }
+  }
+
+  if (!body.ignorar_duplicado) {
+    const duplicado = await buscarBoletoDuplicado(db, codigoBarras, linhaDigitavel);
+    if (duplicado) {
+      return {
+        ok: false,
+        status: 409,
+        duplicado: true,
+        conta_existente: duplicado,
+        message: `Já existe um boleto cadastrado para este código (${duplicado.fornecedor} - Venc. ${duplicado.data_vencimento}).`
+      };
+    }
+  }
+
+  const cnpjFornecedor = String(body.cnpj_fornecedor || '').trim();
+  const pagador = String(body.pagador || '').trim();
+  const descricao = String(body.descricao || '').trim();
+  const categoria = String(body.categoria || 'Fornecedores / Insumos').trim() || 'Fornecedores / Insumos';
+  const numeroDocumento = String(body.numero_documento || '').trim();
+  const nossoNumero = String(body.nosso_numero || '').trim();
+  const dataEmissao = String(body.data_emissao || '').trim();
+  const desconto = normalizarNumeroOpcional(body.desconto, 0) || 0;
+  const jurosMulta = normalizarNumeroOpcional(body.juros_multa, 0) || 0;
+  const valorFinal = Number(valor.toFixed(2));
+  const valorNominal = normalizarNumeroOpcional(
+    body.valor_nominal,
+    desconto === 0 && jurosMulta === 0 ? valorFinal : null
+  );
+  const codigoPix = String(body.codigo_pix || '').trim();
+  const agenciaBeneficiario = String(body.agencia_codigo_beneficiario || '').trim();
+  const instrucoesPagamento = String(body.instrucoes_pagamento || '').trim();
+  const formaPagamentoSugerida = String(body.forma_pagamento_sugerida || '').trim();
+  const origemLeitura = ['camera', 'linha', 'ia_upload', 'manual'].includes(body.origem_leitura)
+    ? body.origem_leitura
+    : 'manual';
+  const observacao = String(body.observacao || '').trim();
+
+  const result = await db.execute(
+    `INSERT INTO contas_pagar
+     (fornecedor, cnpj_fornecedor, pagador, descricao, categoria,
+      numero_documento, nosso_numero, data_emissao, valor_nominal, desconto, juros_multa,
+      valor, data_vencimento, codigo_barras, linha_digitavel, codigo_pix, banco,
+      agencia_codigo_beneficiario, instrucoes_pagamento, forma_pagamento_sugerida,
+      status, origem_leitura, observacao)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pendente', ?, ?)`,
+    [
+      fornecedor, cnpjFornecedor, pagador, descricao, categoria,
+      numeroDocumento, nossoNumero, dataEmissao, valorNominal, desconto, jurosMulta,
+      valorFinal, dataVencimento, codigoBarras, linhaDigitavel, codigoPix, banco,
+      agenciaBeneficiario, instrucoesPagamento, formaPagamentoSugerida,
+      origemLeitura, observacao
+    ]
+  );
+
+  const conta = await db.queryOne('SELECT * FROM contas_pagar WHERE id = ?', [Number(result.lastInsertRowid)]);
+  return { ok: true, conta };
+}
+
+/**
  * POST /api/admin/financeiro/ler-boleto
  */
 async function lerBoletoUpload(req, res) {
@@ -400,7 +489,7 @@ async function lerBoletoUpload(req, res) {
     const db = getDb();
     await ensureFinanceiroTables(db);
 
-    const { arquivo_base64, mime_type, nome_arquivo } = req.body || {};
+    const { arquivo_base64, mime_type, nome_arquivo, auto_salvar } = req.body || {};
     const resultado = await extrairDadosBoleto({ arquivo_base64, mime_type, nome_arquivo });
     if (!resultado.success) {
       const status = resultado.ai_not_configured ? 503 : 400;
@@ -413,8 +502,36 @@ async function lerBoletoUpload(req, res) {
       resultado.dados.linha_digitavel
     );
 
+    if (auto_salvar === true && !duplicado) {
+      const dados = { ...resultado.dados };
+      const temCamposMinimos = Boolean(
+        String(dados.fornecedor || '').trim() &&
+        Number(dados.valor) > 0 &&
+        /^\d{4}-\d{2}-\d{2}$/.test(String(dados.data_vencimento || '').trim())
+      );
+
+      if (temCamposMinimos) {
+        if (!resultado.validacao_matematica) {
+          dados.observacao = dados.observacao
+            ? `${dados.observacao} [Conferir leitura IA]`
+            : '[Conferir leitura IA]';
+        }
+        const salvo = await inserirContaNoBanco(db, dados);
+        if (salvo.ok) {
+          return res.json(201, {
+            ...resultado,
+            auto_salvo: true,
+            duplicado: false,
+            conta: salvo.conta,
+            message: 'Boleto lido e registrado automaticamente!'
+          });
+        }
+      }
+    }
+
     return res.json(200, {
       ...resultado,
+      auto_salvo: false,
       duplicado: Boolean(duplicado),
       conta_existente: duplicado || null
     });
@@ -434,92 +551,20 @@ async function criarContaPagar(req, res) {
     const db = getDb();
     await ensureFinanceiroTables(db);
 
-    const body = req.body || {};
-    const fornecedor = String(body.fornecedor || '').trim();
-    const valor = Number(String(body.valor ?? '').replace(',', '.'));
-    const dataVencimento = String(body.data_vencimento || '').trim();
-
-    if (!fornecedor) {
-      return res.json(400, { success: false, message: 'Informe o fornecedor / beneficiário.' });
-    }
-    if (!Number.isFinite(valor) || valor <= 0) {
-      return res.json(400, { success: false, message: 'Informe um valor válido maior que zero.' });
-    }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(dataVencimento)) {
-      return res.json(400, { success: false, message: 'Informe uma data de vencimento válida (AAAA-MM-DD).' });
+    const salvo = await inserirContaNoBanco(db, req.body || {});
+    if (!salvo.ok) {
+      return res.json(salvo.status, {
+        success: false,
+        duplicado: Boolean(salvo.duplicado),
+        conta_existente: salvo.conta_existente || null,
+        message: salvo.message
+      });
     }
 
-    let codigoBarras = String(body.codigo_barras || '').replace(/\D/g, '');
-    let linhaDigitavel = String(body.linha_digitavel || '').trim();
-    let banco = String(body.banco || '').trim();
-
-    const candidato = codigoBarras || linhaDigitavel;
-    if (candidato) {
-      const parsed = parseBoletoCode(candidato);
-      if (parsed.valido) {
-        codigoBarras = parsed.codigo_barras;
-        linhaDigitavel = parsed.linha_digitavel_formatada || parsed.linha_digitavel;
-        if (!banco && parsed.banco_nome) banco = parsed.banco_nome;
-      }
-    }
-
-    if (!body.ignorar_duplicado) {
-      const duplicado = await buscarBoletoDuplicado(db, codigoBarras, linhaDigitavel);
-      if (duplicado) {
-        return res.json(409, {
-          success: false,
-          duplicado: true,
-          conta_existente: duplicado,
-          message: `Já existe um boleto cadastrado para este código (${duplicado.fornecedor} - Venc. ${duplicado.data_vencimento}).`
-        });
-      }
-    }
-
-    const cnpjFornecedor = String(body.cnpj_fornecedor || '').trim();
-    const pagador = String(body.pagador || '').trim();
-    const descricao = String(body.descricao || '').trim();
-    const categoria = String(body.categoria || 'Fornecedores / Insumos').trim() || 'Fornecedores / Insumos';
-    const numeroDocumento = String(body.numero_documento || '').trim();
-    const nossoNumero = String(body.nosso_numero || '').trim();
-    const dataEmissao = String(body.data_emissao || '').trim();
-    const desconto = normalizarNumeroOpcional(body.desconto, 0) || 0;
-    const jurosMulta = normalizarNumeroOpcional(body.juros_multa, 0) || 0;
-    const valorFinal = Number(valor.toFixed(2));
-    const valorNominal = normalizarNumeroOpcional(
-      body.valor_nominal,
-      desconto === 0 && jurosMulta === 0 ? valorFinal : null
-    );
-    const codigoPix = String(body.codigo_pix || '').trim();
-    const agenciaBeneficiario = String(body.agencia_codigo_beneficiario || '').trim();
-    const instrucoesPagamento = String(body.instrucoes_pagamento || '').trim();
-    const formaPagamentoSugerida = String(body.forma_pagamento_sugerida || '').trim();
-    const origemLeitura = ['camera', 'linha', 'ia_upload', 'manual'].includes(body.origem_leitura)
-      ? body.origem_leitura
-      : 'manual';
-    const observacao = String(body.observacao || '').trim();
-
-    const result = await db.execute(
-      `INSERT INTO contas_pagar
-       (fornecedor, cnpj_fornecedor, pagador, descricao, categoria,
-        numero_documento, nosso_numero, data_emissao, valor_nominal, desconto, juros_multa,
-        valor, data_vencimento, codigo_barras, linha_digitavel, codigo_pix, banco,
-        agencia_codigo_beneficiario, instrucoes_pagamento, forma_pagamento_sugerida,
-        status, origem_leitura, observacao)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pendente', ?, ?)`,
-      [
-        fornecedor, cnpjFornecedor, pagador, descricao, categoria,
-        numeroDocumento, nossoNumero, dataEmissao, valorNominal, desconto, jurosMulta,
-        valorFinal, dataVencimento, codigoBarras, linhaDigitavel, codigoPix, banco,
-        agenciaBeneficiario, instrucoesPagamento, formaPagamentoSugerida,
-        origemLeitura, observacao
-      ]
-    );
-
-    const conta = await db.queryOne('SELECT * FROM contas_pagar WHERE id = ?', [Number(result.lastInsertRowid)]);
     return res.json(201, {
       success: true,
       message: 'Conta a pagar registrada com sucesso!',
-      conta
+      conta: salvo.conta
     });
   } catch (error) {
     console.error('❌ Erro ao criar conta a pagar:', error);

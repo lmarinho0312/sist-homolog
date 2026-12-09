@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>Ao Ponto — Gestão Administrativa (Compras &amp; Financeiro)</title>
+  <title>Ao Ponto — Gestão Administrativa</title>
   <meta name="theme-color" content="#0a0b0d">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -29,56 +29,37 @@
       background: var(--bg-app, #0a0b0d);
       color: var(--text-primary, #f4f4f5);
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-      padding-bottom: calc(env(safe-area-inset-bottom, 16px) + 28px);
+      padding-bottom: calc(env(safe-area-inset-bottom, 16px) + 32px);
     }
 
-    /* HEADER TOPO */
+    /* ── HEADER ─────────────────────────────────────────────────────────────── */
     .gestao-header {
       position: sticky;
       top: 0;
       z-index: 90;
-      background: rgba(15, 16, 20, 0.94);
+      background: rgba(13, 14, 18, 0.94);
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
       border-bottom: 1px solid var(--border-subtle);
       padding: max(env(safe-area-inset-top, 10px), 10px) 18px 10px;
     }
-
     .gestao-header-inner {
-      max-width: 1120px;
+      max-width: 1180px;
       margin: 0 auto;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-
-    .gestao-brand {
-      display: flex;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
       align-items: center;
       gap: 12px;
     }
-    .gestao-logo {
-      height: 34px;
-      width: auto;
-      object-fit: contain;
-    }
-    .gestao-title {
-      font-size: 15px;
-      font-weight: 800;
-      color: var(--text-primary);
-      line-height: 1.2;
-    }
-    .gestao-sub {
-      font-size: 11.5px;
-      color: var(--text-muted);
-    }
+    .gestao-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .gestao-logo { height: 34px; width: auto; object-fit: contain; flex-shrink: 0; }
+    .gestao-title { font-size: 15px; font-weight: 800; color: var(--text-primary); line-height: 1.2; white-space: nowrap; }
+    .gestao-sub { font-size: 11.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
     .gestao-tabs {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 4px;
       background: var(--bg-surface-card);
       border: 1px solid var(--border-subtle);
       padding: 4px;
@@ -87,8 +68,9 @@
     .gestao-tab-btn {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
-      padding: 8px 14px;
+      justify-content: center;
+      gap: 7px;
+      padding: 8px 16px;
       border: none;
       border-radius: 9px;
       background: transparent;
@@ -96,6 +78,7 @@
       font-size: 13px;
       font-weight: 700;
       cursor: pointer;
+      white-space: nowrap;
       transition: all var(--transition-fast);
     }
     .gestao-tab-btn:hover { color: var(--text-primary); }
@@ -104,6 +87,7 @@
       color: #0f0f0f;
       box-shadow: 0 4px 14px rgba(245, 158, 11, 0.3);
     }
+    .gestao-logout-wrap { display: flex; justify-content: flex-end; }
 
     .adm-nav-badge, .fin-nav-badge {
       display: none;
@@ -134,14 +118,27 @@
       color: #fbbf24;
     }
 
-    .gestao-container {
-      max-width: 1120px;
-      margin: 0 auto;
-      padding: 18px 16px;
-    }
-
+    /* ── CONTAINER & CABEÇALHO DA PÁGINA ─────────────────────────────────────── */
+    .gestao-container { max-width: 1180px; margin: 0 auto; padding: 20px 18px; }
     .view-section { display: none; }
     .view-section.active { display: block; }
+
+    .adm-page-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .adm-page-title-wrap { min-width: 240px; flex: 1; }
+    .adm-status-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-top: 8px;
+    }
 
     /* AUTH OVERLAY */
     .admin-auth-overlay {
@@ -166,14 +163,71 @@
       text-align: center;
       box-shadow: 0 20px 50px rgba(0,0,0,0.65);
     }
-    .admin-auth-logo {
-      max-width: 130px;
-      height: auto;
-      margin: 0 auto 14px;
-      display: block;
+    .admin-auth-logo { max-width: 130px; height: auto; margin: 0 auto 14px; display: block; }
+
+    /* ── BADGES & TOGGLE AUTO-SALVAR ───────────────────────────────────────── */
+    .fin-ai-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .fin-ai-pill.is-on {
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      color: #6ee7b7;
+    }
+    .fin-ai-pill.is-off {
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      color: #fde68a;
     }
 
-    /* CARDS & KPIS COMPARTILHADOS */
+    .fin-autosave-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      background: var(--bg-surface-card);
+      border: 1px solid var(--border-subtle);
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .fin-autosave-toggle input { accent-color: var(--brand-gold); cursor: pointer; margin: 0; }
+
+    .fin-actions-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+    .fin-actions-bar .btn { height: 38px; white-space: nowrap; }
+
+    .fin-alert-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 11px 15px;
+      border-radius: var(--radius-md);
+      font-size: 13px;
+    }
+    .fin-alert-banner.is-urgent {
+      background: linear-gradient(90deg, rgba(239, 68, 68, 0.18), rgba(245, 158, 11, 0.12));
+      border: 1px solid rgba(239, 68, 68, 0.5);
+      color: #fecaca;
+    }
+
+    /* ── KPIs ────────────────────────────────────────────────────────────────── */
     .cd-kpis {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -187,7 +241,13 @@
       border-radius: var(--radius-md);
       background: var(--bg-surface);
       border: 1px solid var(--border-subtle);
+      border-top-width: 2px;
     }
+    .cd-kpi-gold { border-top-color: rgba(245, 158, 11, 0.65); }
+    .cd-kpi-green { border-top-color: rgba(16, 185, 129, 0.65); }
+    .cd-kpi-blue { border-top-color: rgba(59, 130, 246, 0.65); }
+    .cd-kpi-amber { border-top-color: rgba(239, 68, 68, 0.65); }
+
     .cd-kpi-icon {
       width: 38px;
       height: 38px;
@@ -201,13 +261,39 @@
     .cd-kpi-gold .cd-kpi-icon { color: #fbbf24; background: rgba(245, 158, 11, 0.14); }
     .cd-kpi-green .cd-kpi-icon { color: #34d399; background: rgba(16, 185, 129, 0.14); }
     .cd-kpi-blue .cd-kpi-icon { color: #60a5fa; background: rgba(59, 130, 246, 0.14); }
-    .cd-kpi-amber .cd-kpi-icon { color: #fb923c; background: rgba(249, 115, 22, 0.14); }
-    .cd-kpi-body { display: flex; flex-direction: column; min-width: 0; }
-    .cd-kpi-label { font-size: 11px; color: var(--text-muted); font-weight: 600; }
-    .cd-kpi-value { font-size: 20px; font-weight: 800; color: var(--text-primary); font-variant-numeric: tabular-nums; }
-    .cd-kpi-sub { font-size: 11.5px; color: var(--text-secondary); font-weight: 600; }
+    .cd-kpi-amber .cd-kpi-icon { color: #fca5a5; background: rgba(239, 68, 68, 0.14); }
 
-    .cd-type-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+    .cd-kpi-body { display: flex; flex-direction: column; min-width: 0; }
+    .cd-kpi-label { font-size: 11px; color: var(--text-muted); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cd-kpi-value { font-size: 20px; font-weight: 800; color: var(--text-primary); font-variant-numeric: tabular-nums; line-height: 1.15; }
+    .cd-kpi-sub { font-size: 11.5px; color: var(--text-secondary); font-weight: 600; }
+    .fin-kpi-card.is-alerting {
+      border-color: rgba(239, 68, 68, 0.65) !important;
+      box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.25), 0 8px 24px rgba(239, 68, 68, 0.14);
+    }
+
+    /* ── TOOLBAR FILTROS + BUSCA (UNIFORME SEM QUEBRA FEIA) ───────────────── */
+    .adm-list-panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg, 14px);
+      overflow: hidden;
+    }
+    .adm-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border-subtle);
+      background: rgba(255, 255, 255, 0.015);
+    }
+    .cd-type-pills {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
     .cd-type-pill {
       padding: 6px 12px;
       border-radius: 999px;
@@ -217,54 +303,216 @@
       font-size: 12px;
       font-weight: 700;
       cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: all var(--transition-fast);
     }
+    .cd-type-pill:hover { color: var(--text-primary); }
     .cd-type-pill.active {
       background: rgba(245, 158, 11, 0.18);
       border-color: var(--brand-gold);
       color: var(--brand-gold-light);
     }
-
-    /* ALERTAS & BADGE IA */
-    .fin-ai-pill {
-      display: inline-flex;
+    .adm-toolbar-right {
+      display: flex;
       align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .adm-search-box {
+      position: relative;
+      width: 245px;
+    }
+    .adm-search-box .search-icon {
+      position: absolute;
+      left: 11px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      display: flex;
+      pointer-events: none;
+    }
+    .adm-search-box .form-input {
+      width: 100%;
+      height: 36px;
+      padding: 6px 12px 6px 34px;
+      font-size: 12.5px;
+    }
+
+    /* ── CARDS DE BOLETO / FINANCEIRO ───────────────────────────────────────── */
+    .fin-contas-list { display: flex; flex-direction: column; gap: 10px; padding: 14px; }
+    .fin-conta-card {
+      padding: 15px 16px;
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .fin-conta-card.is-atrasado { border-left: 4px solid #ef4444; background: rgba(239, 68, 68, 0.05); }
+    .fin-conta-card.is-hoje { border-left: 4px solid #f59e0b; background: rgba(245, 158, 11, 0.05); }
+    .fin-conta-card.is-pago { opacity: 0.72; border-left: 4px solid #10b981; }
+
+    .fin-card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 14px;
+    }
+    .fin-card-title-col { min-width: 0; flex: 1; }
+    .fin-card-title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .fin-card-fornecedor { font-size: 15.5px; font-weight: 800; color: var(--text-primary); word-break: break-word; }
+
+    .fin-card-amount-col {
+      text-align: right;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 2px;
+    }
+    .fin-conta-valor {
+      font-size: 19px;
+      font-weight: 900;
+      color: var(--brand-gold-light);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .fin-conta-venc {
+      font-size: 12px;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+    .fin-conta-venc strong { color: var(--text-secondary); }
+
+    .fin-card-meta {
+      display: flex;
+      flex-wrap: wrap;
       gap: 6px;
-      font-size: 11px;
-      font-weight: 700;
-      padding: 4px 10px;
-      border-radius: 999px;
       margin-top: 6px;
     }
-    .fin-ai-pill.is-on {
-      background: rgba(16, 185, 129, 0.16);
-      border: 1px solid rgba(16, 185, 129, 0.45);
-      color: #6ee7b7;
+    .fin-meta-chip {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      background: rgba(255, 255, 255, 0.045);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      padding: 2px 8px;
+      border-radius: 6px;
     }
-    .fin-ai-pill.is-off {
-      background: rgba(245, 158, 11, 0.14);
-      border: 1px solid rgba(245, 158, 11, 0.4);
-      color: #fde68a;
+    .fin-card-desc {
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.4;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
     }
 
-    .fin-alert-banner {
+    .fin-status-pill { font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+    .fin-status-pill.pill-atrasado { background: rgba(239, 68, 68, 0.22); color: #fca5a5; }
+    .fin-status-pill.pill-hoje { background: rgba(245, 158, 11, 0.25); color: #fde68a; }
+    .fin-status-pill.pill-proximo { background: rgba(234, 179, 8, 0.16); color: #fef08a; }
+    .fin-status-pill.pill-futuro { background: rgba(148, 163, 184, 0.15); color: #cbd5e1; }
+    .fin-status-pill.pill-pago { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; }
+    .fin-cat-tag {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(255,255,255,0.05);
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    /* Barra integrada de código de barras / PIX */
+    .fin-code-bar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      padding: 12px 16px;
-      border-radius: var(--radius-md);
-      font-size: 13px;
+      gap: 10px;
+      background: rgba(0,0,0,0.32);
+      border: 1px solid rgba(255,255,255,0.07);
+      padding: 6px 8px 6px 12px;
+      border-radius: 8px;
     }
-    .fin-alert-banner.is-urgent {
-      background: linear-gradient(90deg, rgba(239, 68, 68, 0.2), rgba(245, 158, 11, 0.14));
-      border: 1px solid rgba(239, 68, 68, 0.55);
-      color: #fecaca;
+    .fin-code-text {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      color: var(--text-secondary);
+      min-width: 0;
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .fin-code-copy-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 10px;
+      border-radius: 6px;
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      background: rgba(245, 158, 11, 0.14);
+      color: var(--brand-gold-light);
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+    .fin-code-copy-btn:hover { background: rgba(245, 158, 11, 0.24); }
+
+    .fin-card-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding-top: 4px;
+    }
+    .fin-card-actions .btn { height: 36px; }
+    .fin-card-icon-actions { display: flex; gap: 6px; }
+
+    /* ── SELETOR DE BANCO ────────────────────────────────────────────────────── */
+    .fin-bank-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin: 12px 0;
+    }
+    .fin-bank-tile {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface-elevated);
+      color: var(--text-primary);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: left;
+      transition: all var(--transition-fast);
+    }
+    .fin-bank-tile:hover, .fin-bank-tile.is-selected {
+      border-color: var(--brand-gold);
+      background: rgba(245, 158, 11, 0.12);
+    }
+    .fin-bank-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
     }
 
-    /* COMPRAS */
+    /* ── COMPRAS ────────────────────────────────────────────────────────────── */
     .compras-quickadd-grid {
       display: grid;
-      grid-template-columns: minmax(190px, 2fr) 82px 88px 170px auto auto;
+      grid-template-columns: minmax(190px, 2.2fr) 78px 86px 175px auto auto;
       gap: 8px;
       align-items: center;
     }
@@ -317,13 +565,12 @@
       border-color: rgba(239, 68, 68, 0.6);
       color: #fca5a5;
     }
-
     .compras-chips-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     .compras-quick-chip {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 5px 10px;
+      padding: 6px 11px;
       border-radius: 999px;
       background: var(--bg-surface-elevated);
       border: 1px solid var(--border-subtle);
@@ -335,13 +582,13 @@
     .compras-quick-chip:hover { border-color: var(--brand-gold); color: var(--brand-gold-light); }
     .compras-quick-chip small { color: var(--text-muted); font-size: 10.5px; }
 
-    .compras-checklist { display: flex; flex-direction: column; gap: 8px; padding: 12px; }
+    .compras-checklist { display: flex; flex-direction: column; gap: 8px; padding: 14px; }
     .compras-item-card {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      padding: 12px 14px;
+      padding: 13px 14px;
       background: var(--bg-surface-elevated);
       border: 1px solid var(--border-subtle);
       border-radius: var(--radius-md);
@@ -352,8 +599,8 @@
     .compras-item-card.is-comprado .compras-item-name { text-decoration: line-through; color: var(--text-muted); }
     .compras-item-main { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1; }
     .compras-checkbox-toggle {
-      width: 28px;
-      height: 28px;
+      width: 30px;
+      height: 30px;
       border-radius: 8px;
       border: 2px solid var(--border-gold);
       background: transparent;
@@ -382,6 +629,7 @@
     .compras-status-pill.pill-urgente { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
     .compras-item-meta { font-size: 11.5px; color: var(--text-muted); margin-top: 4px; display: flex; gap: 6px; flex-wrap: wrap; }
     .compras-item-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex-shrink: 0; }
+    .compras-item-actions .btn { min-height: 36px; }
     .compras-cat-row {
       display: flex;
       align-items: center;
@@ -391,57 +639,18 @@
       border-bottom: 1px solid var(--border-subtle);
     }
 
-    /* FINANCEIRO & DETALHES DE PAGAMENTO */
-    .fin-actions-bar { display: flex; flex-wrap: wrap; gap: 8px; }
-    .fin-kpi-card.is-alerting {
-      border-color: rgba(239, 68, 68, 0.65) !important;
-      box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.25), 0 8px 24px rgba(239, 68, 68, 0.15);
+    /* ── GRIDS RESPONSIVOS PARA MODAIS ──────────────────────────────────────── */
+    .adm-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .adm-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .cat-form-grid {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr 80px 1fr 95px auto;
+      gap: 6px;
+      margin-bottom: 12px;
+      align-items: center;
     }
-    .fin-contas-list { display: flex; flex-direction: column; gap: 10px; padding: 12px; }
-    .fin-conta-card {
-      padding: 14px 16px;
-      background: var(--bg-surface-elevated);
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-md);
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .fin-conta-card.is-atrasado { border-left: 4px solid #ef4444; background: rgba(239, 68, 68, 0.06); }
-    .fin-conta-card.is-hoje { border-left: 4px solid #f59e0b; background: rgba(245, 158, 11, 0.06); }
-    .fin-conta-card.is-pago { opacity: 0.72; border-left: 4px solid #10b981; }
-    .fin-conta-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
-    .fin-conta-valor {
-      font-size: 18px;
-      font-weight: 800;
-      color: var(--brand-gold-light);
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-    }
-    .fin-status-pill { font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px; }
-    .fin-status-pill.pill-atrasado { background: rgba(239, 68, 68, 0.22); color: #fca5a5; }
-    .fin-status-pill.pill-hoje { background: rgba(245, 158, 11, 0.25); color: #fde68a; }
-    .fin-status-pill.pill-proximo { background: rgba(234, 179, 8, 0.16); color: #fef08a; }
-    .fin-status-pill.pill-futuro { background: rgba(148, 163, 184, 0.15); color: #cbd5e1; }
-    .fin-status-pill.pill-pago { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; }
-    .fin-cat-tag {
-      font-size: 11px;
-      padding: 2px 7px;
-      border-radius: 6px;
-      background: rgba(255,255,255,0.05);
-      color: var(--text-muted);
-    }
-    .fin-linha-preview {
-      margin-top: 6px;
-      font-family: monospace;
-      font-size: 11.5px;
-      color: var(--text-secondary);
-      background: rgba(0,0,0,0.28);
-      padding: 6px 8px;
-      border-radius: 6px;
-      word-break: break-all;
-    }
-    .fin-conta-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+
+    /* ── DETALHES COMPLETOS DE PAGAMENTO ────────────────────────────────────── */
     .fin-decode-feedback {
       padding: 9px 12px;
       border-radius: var(--radius-sm);
@@ -453,7 +662,6 @@
     .fin-decode-feedback.is-warn { background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.45); color: #fde68a; }
     .fin-decode-feedback.is-err { background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.45); color: #fca5a5; }
 
-    /* Modal Detalhes Completos de Pagamento */
     .fin-detail-hero {
       display: flex;
       justify-content: space-between;
@@ -537,15 +745,107 @@
       gap: 10px;
     }
 
-    @media (max-width: 900px) {
-      .cd-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    /* ── BREAKPOINTS MOBILE (<= 768px / <= 640px) ───────────────────────────── */
+    @media (max-width: 768px) {
+      .gestao-header { padding: max(env(safe-area-inset-top, 10px), 10px) 12px 10px; }
+      .gestao-header-inner {
+        grid-template-columns: 1fr auto;
+        gap: 10px;
+      }
+      .gestao-tabs {
+        grid-column: 1 / -1;
+        order: 3;
+        width: 100%;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+      }
+      .gestao-tab-btn { width: 100%; min-height: 40px; padding: 8px 10px; }
+
+      .gestao-container { padding: 14px 12px; }
+
+      .adm-page-head { flex-direction: column; align-items: stretch; gap: 12px; }
+      .fin-actions-bar {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        width: 100%;
+      }
+      .fin-actions-bar #btnFinUploadBoleto {
+        grid-column: 1 / -1;
+        min-height: 44px;
+        font-size: 13.5px;
+      }
+      .fin-actions-bar .btn { width: 100%; justify-content: center; height: 40px; }
+      .fin-actions-util-row {
+        grid-column: 1 / -1;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+
+      .cd-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .cd-kpi { padding: 11px; gap: 10px; }
+      .cd-kpi-icon { width: 34px; height: 34px; }
+      .cd-kpi-value { font-size: 18px; }
+
+      .adm-toolbar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+        padding: 12px;
+      }
+      .adm-toolbar-right { width: 100%; flex-direction: column; align-items: stretch; }
+      .adm-search-box { width: 100%; }
+      .cd-type-pills {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        padding-bottom: 2px;
+      }
+      .cd-type-pills::-webkit-scrollbar { display: none; }
+
+      .fin-contas-list, .compras-checklist { padding: 10px; }
+      .fin-card-head { flex-direction: column; gap: 8px; }
+      .fin-card-amount-col {
+        width: 100%;
+        flex-direction: row;
+        align-items: baseline;
+        justify-content: space-between;
+        padding-top: 6px;
+        border-top: 1px dashed rgba(255, 255, 255, 0.08);
+      }
+
+      .fin-card-actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .fin-btn-pay { grid-column: 1 / -1; height: 42px !important; font-size: 13.5px !important; }
+      .fin-card-icon-actions {
+        grid-column: 1 / -1;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .fin-card-icon-actions .btn { width: 100%; }
+
       .compras-quickadd-grid { grid-template-columns: 1fr 1fr; }
       .compras-autocomplete-wrap { grid-column: 1 / -1; }
+      #selCompraCategoria { grid-column: 1 / -1; }
       .compras-item-card { flex-direction: column; align-items: stretch; }
-      .compras-item-actions { justify-content: flex-end; }
-      .fin-conta-top { flex-direction: column; }
+      .compras-item-actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .compras-item-actions .compras-btn-check { grid-column: 1 / -1; min-height: 42px; }
+
+      .fin-bank-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .fin-detail-hero { flex-direction: column; }
       .fin-detail-money-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .fin-detail-kv-grid { grid-template-columns: 1fr; }
+      .adm-grid-2, .adm-grid-3, .cat-form-grid { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -576,7 +876,7 @@
     <div class="gestao-header-inner">
       <div class="gestao-brand">
         <img src="/assets/logo-dark-theme.png" alt="Ao Ponto" class="gestao-logo" onerror="this.src='/assets/logo.png'">
-        <div>
+        <div style="min-width: 0;">
           <div class="gestao-title">Gestão ADM • Ao Ponto</div>
           <div class="gestao-sub" id="lblAdminLogado">Portal dos Sócios</div>
         </div>
@@ -595,10 +895,12 @@
         </button>
       </div>
 
-      <button type="button" class="btn btn-logout btn-sm" onclick="realizarLogoutGestao()" title="Sair">
-        <i data-lucide="log-out"></i>
-        <span>Sair</span>
-      </button>
+      <div class="gestao-logout-wrap">
+        <button type="button" class="btn btn-logout btn-sm" onclick="realizarLogoutGestao()" title="Sair">
+          <i data-lucide="log-out"></i>
+          <span>Sair</span>
+        </button>
+      </div>
     </div>
   </header>
 
@@ -624,11 +926,17 @@
       </div>
 
       <div id="financeiroContentScreen" style="display: none; flex-direction: column; gap: 14px; width: 100%;">
-        <div style="display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
-          <div>
+        <div class="adm-page-head">
+          <div class="adm-page-title-wrap">
             <h2 class="text-title" style="margin: 0;">Contas a Pagar &amp; Boletos</h2>
-            <p class="text-subtitle" style="margin: 2px 0 0;">Envie PDF/foto (IA), escaneie pela câmera ou cole a linha digitável com todos os detalhes de pagamento.</p>
-            <span id="finBadgeStatusIA" class="fin-ai-pill is-off">✨ Verificando IA...</span>
+            <p class="text-subtitle" style="margin: 3px 0 0;">Envie PDF/foto (IA), escaneie pela câmera ou cole a linha digitável.</p>
+            <div class="adm-status-row">
+              <span id="finBadgeStatusIA" class="fin-ai-pill is-off">✨ Verificando IA...</span>
+              <label class="fin-autosave-toggle" title="Quando ligado, boletos válidos com código de barras são salvos direto sem precisar esperar para confirmar.">
+                <input type="checkbox" id="chkFinAutoSalvar" onchange="window.FinanceiroModule.alternarAutoSalvar(this.checked)">
+                <span>⚡ Salvar automático (sem confirmação)</span>
+              </label>
+            </div>
           </div>
           <div class="fin-actions-bar">
             <button type="button" id="btnFinUploadBoleto" class="btn btn-gold btn-sm" onclick="window.FinanceiroModule.dispararUploadBoleto()">
@@ -637,18 +945,20 @@
             </button>
             <button type="button" class="btn btn-secondary btn-sm" onclick="window.FinanceiroModule.abrirScannerCamera()">
               <i data-lucide="camera"></i>
-              <span>Escanear Câmera</span>
+              <span>Câmera</span>
             </button>
             <button type="button" class="btn btn-secondary btn-sm" onclick="window.FinanceiroModule.abrirModalCadastro()">
               <i data-lucide="keyboard"></i>
               <span>Linha / Manual</span>
             </button>
-            <button type="button" class="btn btn-secondary btn-sm" onclick="window.FinanceiroModule.carregarContas(true)" title="Atualizar">
-              <i data-lucide="refresh-cw"></i>
-            </button>
-            <button type="button" class="btn btn-secondary btn-sm" onclick="window.FinanceiroModule.bloquear()" title="Bloquear Financeiro">
-              <i data-lucide="lock"></i>
-            </button>
+            <div class="fin-actions-util-row" style="display: flex; gap: 8px;">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="window.FinanceiroModule.carregarContas(true)" title="Atualizar lista">
+                <i data-lucide="refresh-cw"></i>
+              </button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="window.FinanceiroModule.bloquear()" title="Bloquear Financeiro">
+                <i data-lucide="lock"></i>
+              </button>
+            </div>
             <input type="file" id="inpArquivoBoleto" accept="image/*,application/pdf" style="display: none;" onchange="window.FinanceiroModule.processarArquivoSelecionado(event)">
           </div>
         </div>
@@ -657,7 +967,7 @@
 
         <div class="cd-kpis">
           <div class="cd-kpi cd-kpi-amber fin-kpi-card" id="finCardAtrasados">
-            <div class="cd-kpi-icon" style="color: #fca5a5;"><i data-lucide="alert-octagon"></i></div>
+            <div class="cd-kpi-icon"><i data-lucide="alert-octagon"></i></div>
             <div class="cd-kpi-body">
               <span class="cd-kpi-label">Atrasados</span>
               <strong class="cd-kpi-value" id="finKpiAtrasadosQtd">0</strong>
@@ -690,19 +1000,21 @@
           </div>
         </div>
 
-        <div class="panel-card">
-          <div class="panel-header" style="flex-wrap: wrap; gap: 10px;">
+        <div class="adm-list-panel">
+          <div class="adm-toolbar">
             <div class="cd-type-pills">
               <button type="button" class="cd-type-pill active" data-fin-situacao="pendentes" onclick="window.FinanceiroModule.filtrarSituacao('pendentes')">Pendentes</button>
               <button type="button" class="cd-type-pill" data-fin-situacao="atrasado" onclick="window.FinanceiroModule.filtrarSituacao('atrasado')">🔴 Atrasados</button>
               <button type="button" class="cd-type-pill" data-fin-situacao="hoje" onclick="window.FinanceiroModule.filtrarSituacao('hoje')">🟠 Hoje</button>
-              <button type="button" class="cd-type-pill" data-fin-situacao="proximo" onclick="window.FinanceiroModule.filtrarSituacao('proximo')">🟡 Próx. 7 dias</button>
+              <button type="button" class="cd-type-pill" data-fin-situacao="proximo" onclick="window.FinanceiroModule.filtrarSituacao('proximo')">🟡 Próx. 7d</button>
               <button type="button" class="cd-type-pill" data-fin-situacao="pago" onclick="window.FinanceiroModule.filtrarSituacao('pago')">🟢 Pagos</button>
               <button type="button" class="cd-type-pill" data-fin-situacao="todos" onclick="window.FinanceiroModule.filtrarSituacao('todos')">Todos</button>
             </div>
-            <div class="search-box" style="width: 240px;">
-              <span class="search-icon"><i data-lucide="search" style="width: 14px; height: 14px;"></i></span>
-              <input type="text" class="form-input" style="padding: 6px 10px 6px 32px; font-size: 12px; height: 34px;" placeholder="Buscar fornecedor, CNPJ, NF..." oninput="window.FinanceiroModule.buscar(this.value)">
+            <div class="adm-toolbar-right">
+              <div class="adm-search-box">
+                <span class="search-icon"><i data-lucide="search" style="width: 14px; height: 14px;"></i></span>
+                <input type="text" class="form-input" placeholder="Buscar fornecedor, NF, banco..." oninput="window.FinanceiroModule.buscar(this.value)">
+              </div>
             </div>
           </div>
           <div id="finListaContasContainer" class="fin-contas-list"></div>
@@ -712,12 +1024,12 @@
 
     <!-- VISÃO: COMPRAS -->
     <section class="view-section" id="view-compras">
-      <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 14px;">
-        <div>
+      <div class="adm-page-head">
+        <div class="adm-page-title-wrap">
           <h2 class="text-title" style="margin: 0;">Lista de Compras</h2>
-          <p class="text-subtitle" style="margin: 2px 0 0;">Checklist em tempo real para quem está comprando e catálogo automático de insumos.</p>
+          <p class="text-subtitle" style="margin: 3px 0 0;">Checklist em tempo real para quem está comprando e catálogo automático de insumos.</p>
         </div>
-        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <div class="fin-actions-bar">
           <button type="button" class="btn btn-secondary btn-sm" onclick="window.ComprasModule.abrirModalCatalogo()">
             <i data-lucide="book-open"></i>
             <span>Catálogo Salvo</span>
@@ -726,9 +1038,8 @@
             <i data-lucide="check-check"></i>
             <span>Limpar Comprados</span>
           </button>
-          <button type="button" class="btn btn-secondary btn-sm" onclick="window.ComprasModule.carregarLista(true)">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="window.ComprasModule.carregarLista(true)" title="Atualizar">
             <i data-lucide="refresh-cw"></i>
-            <span>Atualizar</span>
           </button>
         </div>
       </div>
@@ -758,7 +1069,7 @@
         <div class="cd-kpi cd-kpi-blue">
           <div class="cd-kpi-icon"><i data-lucide="database"></i></div>
           <div class="cd-kpi-body">
-            <span class="cd-kpi-label">Insumos no catálogo</span>
+            <span class="cd-kpi-label">Insumos salvos</span>
             <strong class="cd-kpi-value" id="comprasKpiCatalogo">0</strong>
           </div>
         </div>
@@ -799,25 +1110,25 @@
         </div>
       </div>
 
-      <div class="panel-card">
-        <div class="panel-header" style="flex-wrap: wrap; gap: 10px;">
+      <div class="adm-list-panel">
+        <div class="adm-toolbar">
           <div class="cd-type-pills">
             <button type="button" class="cd-type-pill active" data-compra-status="todos" onclick="window.ComprasModule.filtrarStatus('todos')">Todos Ativos</button>
             <button type="button" class="cd-type-pill" data-compra-status="pendente" onclick="window.ComprasModule.filtrarStatus('pendente')">Pendentes</button>
             <button type="button" class="cd-type-pill" data-compra-status="em_falta" onclick="window.ComprasModule.filtrarStatus('em_falta')">Em falta</button>
             <button type="button" class="cd-type-pill" data-compra-status="comprado" onclick="window.ComprasModule.filtrarStatus('comprado')">Comprados</button>
           </div>
-          <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
-            <select class="form-select" style="height: 34px; font-size: 12px;" onchange="window.ComprasModule.filtrarCategoria(this.value)">
+          <div class="adm-toolbar-right">
+            <select class="form-select" style="height: 36px; font-size: 12px;" onchange="window.ComprasModule.filtrarCategoria(this.value)">
               <option value="todas">Todas categorias</option>
               <option value="Açougue / Carnes">Açougue / Carnes</option><option value="Hortifruti">Hortifruti</option>
               <option value="Laticínios / Frios">Laticínios / Frios</option><option value="Mercearia">Mercearia</option>
               <option value="Bebidas">Bebidas</option><option value="Embalagens">Embalagens</option>
               <option value="Limpeza">Limpeza</option><option value="Geral">Geral</option>
             </select>
-            <div class="search-box" style="width: 200px;">
+            <div class="adm-search-box">
               <span class="search-icon"><i data-lucide="search" style="width: 14px; height: 14px;"></i></span>
-              <input type="text" class="form-input" style="padding: 6px 10px 6px 32px; font-size: 12px; height: 34px;" placeholder="Filtrar insumo..." oninput="window.ComprasModule.buscar(this.value)">
+              <input type="text" class="form-input" placeholder="Filtrar insumo..." oninput="window.ComprasModule.buscar(this.value)">
             </div>
           </div>
         </div>
@@ -830,7 +1141,7 @@
   <div class="modal-confirm-overlay" id="modalCompraPreco" style="display: none; align-items: center; justify-content: center; z-index: 99996;">
     <div class="modal-confirm-box" style="max-width: 380px; width: 92%; text-align: left; padding: 20px;">
       <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
-        <h3 style="font-size: 16px; font-weight: 800;">Registrar Preço Pago</h3>
+        <h3 style="font-size: 16px; font-weight: 800; margin: 0;">Registrar Preço Pago</h3>
         <button class="btn btn-secondary btn-icon" onclick="window.ComprasModule.fecharModalPreco()">✕</button>
       </div>
       <p id="lblCompraPrecoItem" style="font-size: 13px; color: var(--text-muted); margin-bottom: 12px;"></p>
@@ -849,7 +1160,7 @@
   <div class="modal-confirm-overlay" id="modalCompraEditar" style="display: none; align-items: center; justify-content: center; z-index: 99996;">
     <div class="modal-confirm-box" style="max-width: 440px; width: 94%; text-align: left; padding: 20px;">
       <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px;">
-        <h3 style="font-size: 16px; font-weight: 800;">Editar Item da Lista</h3>
+        <h3 style="font-size: 16px; font-weight: 800; margin: 0;">Editar Item da Lista</h3>
         <button class="btn btn-secondary btn-icon" onclick="window.ComprasModule.fecharModalEditar()">✕</button>
       </div>
       <form onsubmit="window.ComprasModule.salvarModalEditar(event)" style="display: flex; flex-direction: column; gap: 10px;">
@@ -858,7 +1169,7 @@
           <label style="font-size: 12px; color: var(--text-muted);">Insumo *</label>
           <input type="text" id="inpCompraEditNome" class="form-input" required>
         </div>
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+        <div class="adm-grid-2">
           <div>
             <label style="font-size: 12px; color: var(--text-muted);">Quantidade</label>
             <input type="text" id="inpCompraEditQtd" class="form-input">
@@ -871,7 +1182,7 @@
             </select>
           </div>
         </div>
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+        <div class="adm-grid-2">
           <div>
             <label style="font-size: 12px; color: var(--text-muted);">Categoria</label>
             <select id="selCompraEditCategoria" class="form-select">
@@ -904,10 +1215,10 @@
   <div class="modal-confirm-overlay" id="modalCatalogoInsumos" style="display: none; align-items: center; justify-content: center; z-index: 99996;">
     <div class="modal-confirm-box" style="max-width: 720px; width: 95%; text-align: left; padding: 20px; max-height: 88vh; display: flex; flex-direction: column;">
       <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
-        <h3 style="font-size: 17px; font-weight: 800;">Catálogo de Insumos Salvos</h3>
+        <h3 style="font-size: 17px; font-weight: 800; margin: 0;">Catálogo de Insumos Salvos</h3>
         <button class="btn btn-secondary btn-icon" onclick="window.ComprasModule.fecharModalCatalogo()">✕</button>
       </div>
-      <form onsubmit="window.ComprasModule.salvarCatalogo(event)" style="display: grid; grid-template-columns: 1.5fr 1fr 80px 1fr 95px auto; gap: 6px; margin-bottom: 12px; align-items: center;">
+      <form onsubmit="window.ComprasModule.salvarCatalogo(event)" class="cat-form-grid">
         <input type="hidden" id="inpCatalogoId">
         <input type="text" id="inpCatalogoNome" class="form-input" placeholder="Nome do insumo *" required>
         <select id="selCatalogoCategoria" class="form-select">
@@ -930,10 +1241,29 @@
   </div>
 
   <!-- MODAIS FINANCEIRO -->
+  <div class="modal-confirm-overlay" id="modalAbrirBanco" style="display: none; align-items: center; justify-content: center; z-index: 99998;" onclick="if(event.target===this) window.FinanceiroModule.fecharModalSeletorBanco()">
+    <div class="modal-confirm-box" style="max-width: 500px; width: 95%; text-align: left; padding: 20px; max-height: 90vh; overflow-y: auto;">
+      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
+        <h3 style="font-size: 16px; font-weight: 800; margin: 0;">Escolha o App do Seu Banco</h3>
+        <button class="btn btn-secondary btn-icon" onclick="window.FinanceiroModule.fecharModalSeletorBanco()">✕</button>
+      </div>
+      <p style="font-size: 12.5px; color: var(--text-muted); margin: 0 0 10px;">O código de pagamento já será copiado antes de abrir o app. Escolha o banco em que deseja pagar:</p>
+      <div id="gridBancosApp" class="fin-bank-grid"></div>
+      <label style="display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-secondary); margin-top: 8px; cursor: pointer;">
+        <input type="checkbox" id="chkLembrarBancoPadrao" checked style="accent-color: var(--brand-gold);">
+        <span>Lembrar este banco como meu padrão</span>
+      </label>
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 12px; gap: 8px;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="window.FinanceiroModule.limparBancoPadrao()">Limpar Padrão</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="window.FinanceiroModule.fecharModalSeletorBanco()">Fechar</button>
+      </div>
+    </div>
+  </div>
+
   <div class="modal-confirm-overlay" id="modalScannerBoleto" style="display: none; align-items: center; justify-content: center; z-index: 99997;">
     <div class="modal-confirm-box" style="max-width: 460px; width: 95%; text-align: center; padding: 20px;">
       <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
-        <h3 style="font-size: 16px; font-weight: 800;">Escanear Código de Barras</h3>
+        <h3 style="font-size: 16px; font-weight: 800; margin: 0;">Escanear Código de Barras</h3>
         <button class="btn btn-secondary btn-icon" onclick="window.FinanceiroModule.fecharScannerCamera()">✕</button>
       </div>
       <p id="scannerStatusMsg" style="font-size: 12px; color: var(--text-muted); margin-bottom: 10px;"></p>
@@ -977,7 +1307,7 @@
           </div>
         </div>
 
-        <div style="display: grid; grid-template-columns: 1.3fr 1fr; gap: 8px;">
+        <div class="adm-grid-2">
           <div>
             <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Fornecedor / Beneficiário *</label>
             <input type="text" id="inpFinFornecedor" class="form-input" required placeholder="Ex: Frigorífico Serra">
@@ -988,7 +1318,7 @@
           </div>
         </div>
 
-        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px;">
+        <div class="adm-grid-3">
           <div>
             <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Valor Final (R$) *</label>
             <input type="number" step="0.01" min="0.01" id="inpFinValor" class="form-input" required placeholder="0.00">
@@ -1003,7 +1333,7 @@
           </div>
         </div>
 
-        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px;">
+        <div class="adm-grid-3">
           <div>
             <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Valor Original (R$)</label>
             <input type="number" step="0.01" min="0" id="inpFinValorNominal" class="form-input" placeholder="Opcional">
@@ -1018,7 +1348,7 @@
           </div>
         </div>
 
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+        <div class="adm-grid-2">
           <div>
             <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Categoria</label>
             <select id="selFinCategoria" class="form-select">
@@ -1041,7 +1371,7 @@
           </div>
         </div>
 
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+        <div class="adm-grid-2">
           <div>
             <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Banco / Órgão</label>
             <input type="text" id="inpFinBanco" class="form-input" placeholder="Ex: Itaú">
@@ -1052,7 +1382,7 @@
           </div>
         </div>
 
-        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px;">
+        <div class="adm-grid-3">
           <div>
             <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Nº Documento / NF</label>
             <input type="text" id="inpFinNumeroDocumento" class="form-input" placeholder="Ex: NF 4821">
@@ -1371,7 +1701,7 @@
       verificarSessaoGestao();
     });
   </script>
-  <script src="/js/compras.js?v=2"></script>
-  <script src="/js/financeiro.js?v=2"></script>
+  <script src="/js/compras.js?v=3"></script>
+  <script src="/js/financeiro.js?v=3"></script>
 </body>
 </html>
