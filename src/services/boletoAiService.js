@@ -77,23 +77,27 @@ function normalizarFormaSugerida(val, linha, pix) {
 }
 
 function montarListaModelos() {
-  const principalRaw = String(config.GEMINI_MODEL || 'gemini-2.5-flash').trim();
-  const fallbacksRaw = String(config.GEMINI_FALLBACK_MODELS || 'gemini-2.5-flash,gemini-2.5-flash-lite,gemini-2.0-flash')
+  const principalRaw = String(config.GEMINI_MODEL || 'gemini-3.5-flash-lite').trim();
+  const fallbacksRaw = String(config.GEMINI_FALLBACK_MODELS || 'gemini-3.5-flash-lite,gemini-3.5-flash,gemini-3.6-flash,gemini-3.8-flash')
     .split(',')
     .map(s => s.trim())
     .filter(Boolean);
 
-  const isModeloLegadoInvalido = (m) => /^gemini-3\.[68]-flash$/i.test(String(m || '').trim());
-  const candidatos = [principalRaw, ...fallbacksRaw, 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+  const isDeprecatedOrLegacyFirst = (m) => /^(gemini-2\.[05]|gemini-3\.[68]-flash)/i.test(String(m || '').trim());
+  const basePrioritaria = ['gemini-3.5-flash-lite', 'gemini-3.5-flash'];
+  const candidatos = isDeprecatedOrLegacyFirst(principalRaw)
+    ? [...basePrioritaria, ...fallbacksRaw, principalRaw, 'gemini-3.6-flash', 'gemini-3.8-flash']
+    : [principalRaw, ...basePrioritaria, ...fallbacksRaw, 'gemini-3.6-flash', 'gemini-3.8-flash'];
+
   const vistos = new Set();
   const lista = [];
   for (const m of candidatos) {
-    if (m && !isModeloLegadoInvalido(m) && !vistos.has(m)) {
+    if (m && !/^gemini-2\.[05]/i.test(m) && !vistos.has(m)) {
       vistos.add(m);
       lista.push(m);
     }
   }
-  return lista.length ? lista : ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+  return lista.length ? lista : ['gemini-3.5-flash-lite', 'gemini-3.5-flash'];
 }
 
 /**

@@ -44,44 +44,76 @@ function obterIntervaloPeriodo(periodo = '30d') {
   return { periodo: '30d', label: 'Últimos 30 dias', data_inicio: somarDiasIso(hoje, -29), data_fim: hoje };
 }
 
-const MODELOS_LEGADOS_INVALIDOS = /^gemini-3\.[68]-flash$/i;
-
 const ultimoDiagnosticoIa = {
   ultimo_sucesso_em: null,
   ultimo_modelo_ok: '',
-  ultimo_erro: ''
+  ultimo_erro: '',
+  modelos_descobertos: [],
+  descoberta_em: 0
 };
 
 function montarListaModelos() {
-  const principalRaw = String(config.GEMINI_MODEL || 'gemini-2.5-flash').trim();
-  const fallbacksRaw = String(config.GEMINI_FALLBACK_MODELS || 'gemini-2.5-flash,gemini-2.5-flash-lite,gemini-2.0-flash')
+  const principalRaw = String(config.GEMINI_MODEL || 'gemini-3.5-flash-lite').trim();
+  const fallbacksRaw = String(config.GEMINI_FALLBACK_MODELS || 'gemini-3.5-flash-lite,gemini-3.5-flash,gemini-3.6-flash,gemini-3.8-flash')
     .split(',')
     .map(s => s.trim())
     .filter(Boolean);
 
-  const candidatos = [
-    principalRaw,
-    ...fallbacksRaw,
-    'gemini-2.5-flash',
-    'gemini-2.5-flash-lite',
-    'gemini-2.0-flash'
-  ];
+  const isDeprecatedOrLegacyFirst = (m) => /^(gemini-2\.[05]|gemini-3\.[68]-flash)/i.test(String(m || '').trim());
+  const basePrioritaria = ['gemini-3.5-flash-lite', 'gemini-3.5-flash'];
+  const candidatos = isDeprecatedOrLegacyFirst(principalRaw)
+    ? [...basePrioritaria, ...fallbacksRaw, principalRaw, 'gemini-3.6-flash', 'gemini-3.8-flash']
+    : [principalRaw, ...basePrioritaria, ...fallbacksRaw, 'gemini-3.6-flash', 'gemini-3.8-flash'];
 
   const vistos = new Set();
   const lista = [];
   for (const m of candidatos) {
-    if (m && !MODELOS_LEGADOS_INVALIDOS.test(m) && !vistos.has(m)) {
+    if (m && !/^gemini-2\.[05]/i.test(m) && !vistos.has(m)) {
       vistos.add(m);
       lista.push(m);
     }
   }
-  return lista.length ? lista : ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+  return lista.length ? lista : ['gemini-3.5-flash-lite', 'gemini-3.5-flash'];
+}
+
+async function descobrirModelosDisponiveis(apiKey) {
+  const now = Date.now();
+  if (ultimoDiagnosticoIa.modelos_descobertos.length > 0 && (now - ultimoDiagnosticoIa.descoberta_em) < 6 * 60 * 60 * 1000) {
+    return ultimoDiagnosticoIa.modelos_descobertos;
+  }
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 6000);
+  try {
+    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models', {
+      headers: { 'x-goog-api-key': apiKey },
+      signal: ctrl.signal
+    });
+    const j = await res.json().catch(() => ({}));
+    clearTimeout(timer);
+    if (res.ok && Array.isArray(j.models)) {
+      const flash = j.models
+        .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+        .map(m => String(m.name || '').replace(/^models\//, '').trim())
+        .filter(n => /^gemini-.*flash/i.test(n) && !/image|tts|audio|live|thinking/i.test(n))
+        .sort((a, b) => {
+          const score = (x) => (/lite/i.test(x) ? 2 : 1) + (x.includes('3.') ? 10 : 0);
+          return score(b) - score(a);
+        });
+      ultimoDiagnosticoIa.modelos_descobertos = flash.slice(0, 10);
+      ultimoDiagnosticoIa.descoberta_em = now;
+      return ultimoDiagnosticoIa.modelos_descobertos;
+    }
+  } catch (_) {
+    clearTimeout(timer);
+  }
+  return [];
 }
 
 function obterDiagnosticoIa() {
   return {
     chave_configurada: Boolean(String(config.GEMINI_API_KEY || '').trim()),
     modelos_ativos: montarListaModelos(),
+    modelos_descobertos: ultimoDiagnosticoIa.modelos_descobertos || [],
     ultimo_modelo_ok: ultimoDiagnosticoIa.ultimo_modelo_ok || '',
     ultimo_sucesso_em: ultimoDiagnosticoIa.ultimo_sucesso_em || null,
     ultimo_erro: ultimoDiagnosticoIa.ultimo_erro || ''
@@ -628,11 +660,17 @@ async function chamarGeminiJson({ prompt, temperature = 0.35, timeoutMs = 16000,
     return { success: false, ai_not_configured: true, erro_detalhe: 'GEMINI_API_KEY não configurada no servidor', tentativas: [] };
   }
 
-  const modelos = montarListaModelos();
+  const modelos = [...montarListaModelos()];
+  const tentados = new Set();
   const tentativas = [];
+  let authBlocked = false;
+  let descobriu = false;
 
   for (let i = 0; i < modelos.length; i++) {
     const model = modelos[i];
+    if (!model || tentados.has(model)) continue;
+    tentados.add(model);
+
     const generationConfig = {
       temperature,
       responseMimeType: 'application/json'
@@ -676,26 +714,37 @@ async function chamarGeminiJson({ prompt, temperature = 0.35, timeoutMs = 16000,
             const msgParse = `JSON inválido (${parseErr.message})`;
             tentativas.push({ model, status: res.status, erro: msgParse });
             console.warn(`[InsightsAI] ${model} retornou JSON inválido:`, msgParse);
-            continue;
           }
+        } else {
+          tentativas.push({ model, status: res.status, erro: 'Resposta vazia' });
+          console.warn(`[InsightsAI] ${model} retornou resposta vazia`);
         }
-        tentativas.push({ model, status: res.status, erro: 'Resposta vazia' });
-        console.warn(`[InsightsAI] ${model} retornou resposta vazia`);
-        continue;
-      }
-
-      const apiMsg = String(bodyJson?.error?.message || `HTTP ${res.status}`).slice(0, 180);
-      tentativas.push({ model, status: res.status, erro: apiMsg });
-      console.warn(`[InsightsAI] ${model} falhou (HTTP ${res.status}): ${apiMsg}`);
-
-      if (res.status === 401 || res.status === 403) {
-        break;
+      } else {
+        const apiMsg = String(bodyJson?.error?.message || `HTTP ${res.status}`).slice(0, 180);
+        tentativas.push({ model, status: res.status, erro: apiMsg });
+        console.warn(`[InsightsAI] ${model} falhou (HTTP ${res.status}): ${apiMsg}`);
+        if (res.status === 401 || res.status === 403) {
+          authBlocked = true;
+          break;
+        }
       }
     } catch (err) {
       clearTimeout(timer);
       const errTxt = err && err.name === 'AbortError' ? `Timeout (${timeoutMs}ms)` : String((err && err.message) || 'Erro de rede').slice(0, 150);
       tentativas.push({ model, status: 0, erro: errTxt });
       console.warn(`[InsightsAI] ${model} exceção:`, errTxt);
+    }
+
+    if (i === modelos.length - 1 && !authBlocked && !descobriu) {
+      descobriu = true;
+      const novos = await descobrirModelosDisponiveis(apiKey);
+      let extrasAdded = 0;
+      for (const nm of novos) {
+        if (!tentados.has(nm) && !modelos.includes(nm) && extrasAdded < 3) {
+          modelos.push(nm);
+          extrasAdded += 1;
+        }
+      }
     }
   }
 
@@ -714,11 +763,17 @@ async function chamarGeminiPesquisaWeb({ prompt, temperature = 0.25, timeoutMs =
     return { success: false, ai_not_configured: true, fontes: [], consultas: [], pesquisa_web_ativa: false, tentativas: [] };
   }
 
-  const modelos = montarListaModelos();
+  const modelos = [...montarListaModelos()];
+  const tentados = new Set();
   const tentativas = [];
+  let authBlocked = false;
+  let descobriu = false;
 
   for (let i = 0; i < modelos.length; i++) {
     const model = modelos[i];
+    if (!model || tentados.has(model)) continue;
+    tentados.add(model);
+
     const generationConfig = { temperature };
     if (/^gemini-2\.5-/i.test(model)) {
       generationConfig.thinkingConfig = { thinkingBudget: 0 };
@@ -786,22 +841,33 @@ async function chamarGeminiPesquisaWeb({ prompt, temperature = 0.25, timeoutMs =
           }
         }
         tentativas.push({ model, status: res.status, erro: 'JSON ausente/inválido na pesquisa' });
-        continue;
-      }
+      } else {
+        const apiMsg = String(bodyJson?.error?.message || `HTTP ${res.status}`).slice(0, 160);
+        tentativas.push({ model, status: res.status, erro: apiMsg });
+        console.warn(`[InsightsSearch] ${model} falhou (HTTP ${res.status}): ${apiMsg}`);
 
-      const apiMsg = String(bodyJson?.error?.message || `HTTP ${res.status}`).slice(0, 160);
-      tentativas.push({ model, status: res.status, erro: apiMsg });
-      console.warn(`[InsightsSearch] ${model} falhou (HTTP ${res.status}): ${apiMsg}`);
-
-      if (res.status === 401 || res.status === 403) {
-        break;
+        if (res.status === 401 || res.status === 403) {
+          authBlocked = true;
+          break;
+        }
       }
-      // Para 400/404 em modelo específico com google_search, continua tentando o próximo modelo da cadeia
     } catch (err) {
       clearTimeout(timer);
       const errTxt = err && err.name === 'AbortError' ? `Timeout (${timeoutMs}ms)` : String((err && err.message) || 'Erro de rede').slice(0, 140);
       tentativas.push({ model, status: 0, erro: errTxt });
       console.warn(`[InsightsSearch] ${model} exceção:`, errTxt);
+    }
+
+    if (i === modelos.length - 1 && !authBlocked && !descobriu) {
+      descobriu = true;
+      const novos = await descobrirModelosDisponiveis(apiKey);
+      let extrasAdded = 0;
+      for (const nm of novos) {
+        if (!tentados.has(nm) && !modelos.includes(nm) && extrasAdded < 3) {
+          modelos.push(nm);
+          extrasAdded += 1;
+        }
+      }
     }
   }
 
