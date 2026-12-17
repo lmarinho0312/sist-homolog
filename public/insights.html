@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>Ao Ponto — Insights Estratégicos</title>
+  <title>Ao Ponto — Escritório Virtual & Insights</title>
   <meta name="theme-color" content="#0a0b0d">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -31,21 +31,21 @@
         var(--bg-app, #0f0f0f);
       color: var(--text-primary, #f4f4f5);
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-      padding-bottom: calc(env(safe-area-inset-bottom, 16px) + 40px);
+      padding-bottom: calc(env(safe-area-inset-bottom, 16px) + 36px);
     }
 
     .ins-header {
       position: sticky;
       top: 0;
       z-index: 90;
-      background: rgba(15, 15, 17, 0.88);
+      background: rgba(15, 15, 17, 0.9);
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
       border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-      padding: max(env(safe-area-inset-top, 10px), 10px) 18px 10px;
+      padding: max(env(safe-area-inset-top, 10px), 10px) 16px 10px;
     }
     .ins-header-inner {
-      max-width: 1200px;
+      max-width: 1220px;
       margin: 0 auto;
       display: flex;
       align-items: center;
@@ -57,20 +57,11 @@
     .ins-logo { height: 34px; width: auto; object-fit: contain; }
     .ins-title { font-size: 15px; font-weight: 800; color: #f4f4f5; line-height: 1.2; }
     .ins-sub { font-size: 11.5px; color: #9ca3af; }
+    .ins-header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
-    .ins-header-actions {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
+    .ins-container { max-width: 1220px; margin: 0 auto; padding: 16px 14px; }
 
-    .ins-container {
-      max-width: 1200px;
-      margin: 0 auto;
-      padding: 20px 18px;
-    }
-
+    /* AUTH OVERLAY & LOCK CARD */
     .admin-auth-overlay {
       position: fixed;
       inset: 0;
@@ -93,7 +84,6 @@
       box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
     }
     .admin-auth-logo { max-width: 120px; height: auto; margin: 0 auto 14px; display: block; }
-
     .ins-lock-card {
       max-width: 420px;
       margin: 48px auto;
@@ -117,22 +107,18 @@
       color: #fbbf24;
     }
 
-    /* TOP BAR & PERIOD PILLS */
+    /* TOP CONTROLS & LIVE METRICS STRIP */
     .ins-top-bar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
       flex-wrap: wrap;
-      margin-bottom: 16px;
+      margin-bottom: 12px;
     }
-    .ins-period-pills {
-      display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
+    .ins-period-pills { display: flex; gap: 6px; flex-wrap: wrap; }
     .ins-pill {
-      padding: 7px 14px;
+      padding: 6px 13px;
       border-radius: 999px;
       border: 1px solid #272a33;
       background: #14161b;
@@ -141,226 +127,292 @@
       font-size: 12px;
       font-weight: 700;
       cursor: pointer;
-      transition: all 0.15s ease;
     }
     .ins-pill:hover { color: #f4f4f5; border-color: rgba(255, 255, 255, 0.2); }
-    .ins-pill.active {
-      background: #f59e0b;
-      color: #0f0f0f;
-      border-color: #f59e0b;
-    }
+    .ins-pill.active { background: #f59e0b; color: #0f0f0f; border-color: #f59e0b; }
 
-    /* KPI GRID */
-    .ins-kpis {
+    .ins-kpis-compact {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      gap: 12px;
-      margin-bottom: 18px;
+      gap: 10px;
+      margin-bottom: 14px;
     }
     .ins-kpi {
       background: #15171d;
       border: 1px solid #272a33;
       border-top-width: 2px;
-      border-radius: 14px;
-      padding: 14px 16px;
+      border-radius: 12px;
+      padding: 11px 14px;
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 2px;
     }
     .ins-kpi.gold { border-top-color: #f59e0b; }
     .ins-kpi.green { border-top-color: #10b981; }
-    .ins-kpi.blue { border-top-color: #3b82f6; }
     .ins-kpi.red { border-top-color: #ef4444; }
-    .ins-kpi-lbl { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #9ca3af; }
-    .ins-kpi-val { font-size: 22px; font-weight: 800; color: #f4f4f5; line-height: 1.2; }
-    .ins-kpi-sub { font-size: 11.5px; color: #a1a1aa; }
+    .ins-kpi.blue { border-top-color: #3b82f6; }
+    .ins-kpi-lbl { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #9ca3af; }
+    .ins-kpi-val { font-size: 19px; font-weight: 800; color: #f4f4f5; line-height: 1.2; }
+    .ins-kpi-sub { font-size: 11px; color: #a1a1aa; }
 
-    /* TABS ESTRATÉGICAS */
-    .ins-tabs {
-      display: flex;
-      gap: 6px;
-      overflow-x: auto;
-      padding: 4px;
-      background: #14161b;
-      border: 1px solid #272a33;
-      border-radius: 12px;
+    /* ESCRITÓRIO VIRTUAL PIXELADO */
+    .ins-office-card {
+      background: #101218;
+      border: 1px solid #2c303c;
+      border-radius: 16px;
+      overflow: hidden;
       margin-bottom: 16px;
-      scrollbar-width: none;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55);
     }
-    .ins-tabs::-webkit-scrollbar { display: none; }
-    .ins-tab-btn {
-      flex: 1;
-      min-width: 140px;
-      display: inline-flex;
+    .ins-office-stage {
+      position: relative;
+      width: 100%;
+      background: #0d0f14;
+    }
+    #insOfficeCanvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 320 / 176;
+      max-height: 430px;
+      object-fit: contain;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      margin: 0 auto;
+    }
+    .ins-speech-overlay {
+      position: absolute;
+      top: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      max-width: min(92%, 440px);
+      background: rgba(15, 17, 23, 0.94);
+      border: 1px solid rgba(245, 158, 11, 0.55);
+      border-radius: 12px;
+      padding: 7px 12px;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.65);
+      pointer-events: none;
+      display: flex;
       align-items: center;
-      justify-content: center;
-      gap: 7px;
-      padding: 9px 14px;
-      border: none;
-      border-radius: 9px;
-      background: transparent;
-      color: #9ca3af;
-      font-family: inherit;
-      font-size: 12.5px;
-      font-weight: 700;
-      cursor: pointer;
+      gap: 8px;
+      z-index: 5;
+    }
+    .ins-speech-who {
+      font-size: 11px;
+      font-weight: 800;
+      color: #fbbf24;
       white-space: nowrap;
+    }
+    .ins-speech-txt {
+      font-size: 12px;
+      color: #f4f4f5;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .ins-desk-switcher {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      padding: 10px 12px;
+      background: #14161d;
+      border-top: 1px solid #262934;
+    }
+    .ins-desk-pill {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 11px;
+      border: 1px solid #272b36;
+      background: #191c24;
+      color: #d4d4d8;
+      text-align: left;
+      cursor: pointer;
+      font-family: inherit;
       transition: all 0.15s ease;
     }
-    .ins-tab-btn svg { width: 15px; height: 15px; }
-    .ins-tab-btn.active {
-      background: linear-gradient(135deg, #fbbf24, #f59e0b);
-      color: #0f0f0f;
+    .ins-desk-pill:hover { border-color: rgba(245, 158, 11, 0.45); background: #20242f; }
+    .ins-desk-pill.active {
+      border-color: #f59e0b;
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.16), #1c1f29);
+      box-shadow: 0 4px 16px rgba(245, 158, 11, 0.18);
     }
+    .ins-avatar-px {
+      width: 30px;
+      height: 30px;
+      border-radius: 7px;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      flex-shrink: 0;
+    }
+    .ins-desk-name { font-size: 13px; font-weight: 800; color: #f4f4f5; line-height: 1.2; }
+    .ins-desk-role { font-size: 11px; color: #9ca3af; }
+    .ins-status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-left: auto;
+      flex-shrink: 0;
+      background: #10b981;
+    }
+    .ins-status-dot.warn { background: #f59e0b; box-shadow: 0 0 8px rgba(245, 158, 11, 0.65); }
+    .ins-status-dot.alert { background: #ef4444; box-shadow: 0 0 8px rgba(239, 68, 68, 0.7); }
 
-    /* CARDS & GRIDS */
-    .ins-grid-2 {
+    /* WORKSPACE DA MESA SELECIONADA (CHAT + PASTA DA MESA) */
+    .ins-workspace {
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: 1.18fr 0.82fr;
       gap: 14px;
-      margin-bottom: 16px;
-    }
-    .ins-grid-3 {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 14px;
-      margin-bottom: 16px;
+      align-items: start;
     }
     .ins-card {
       background: #14161b;
       border: 1px solid #272a33;
       border-radius: 14px;
-      padding: 16px;
+      padding: 15px;
     }
-    .ins-card-title {
-      font-size: 14px;
-      font-weight: 800;
-      color: #f4f4f5;
+    .ins-desk-head {
       display: flex;
       align-items: center;
-      gap: 8px;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #242731;
       margin-bottom: 12px;
     }
-    .ins-card-title svg { width: 16px; height: 16px; color: #f59e0b; }
-
-    /* BARRAS DE PROGRESSO (VISUALIZAÇÃO LEVE) */
-    .ins-bar-row { margin-bottom: 10px; }
-    .ins-bar-row:last-child { margin-bottom: 0; }
-    .ins-bar-head {
-      display: flex;
-      justify-content: space-between;
-      font-size: 12px;
-      font-weight: 600;
-      margin-bottom: 4px;
-      color: #d4d4d8;
-    }
-    .ins-bar-track {
-      height: 7px;
-      border-radius: 999px;
-      background: #23262f;
-      overflow: hidden;
-    }
-    .ins-bar-fill {
-      height: 100%;
-      border-radius: 999px;
-      background: linear-gradient(90deg, #f59e0b, #fbbf24);
-    }
-
-    /* BANNER EXECUTIVO & PRIORIDADES */
-    .ins-banner-alerta {
-      background: rgba(245, 158, 11, 0.1);
-      border: 1px solid rgba(245, 158, 11, 0.35);
-      border-radius: 12px;
-      padding: 12px 15px;
-      font-size: 13px;
-      color: #fde68a;
-      display: flex;
-      align-items: flex-start;
-      gap: 10px;
-      margin-bottom: 16px;
-    }
-    .ins-prio-card {
-      background: #1a1c22;
-      border: 1px solid #2b2f3a;
-      border-left: 3px solid #f59e0b;
-      border-radius: 12px;
-      padding: 14px;
+    .ins-chat-log {
       display: flex;
       flex-direction: column;
+      gap: 10px;
+      max-height: 410px;
+      overflow-y: auto;
+      padding-right: 4px;
+      margin-bottom: 12px;
+    }
+    .ins-msg {
+      border-radius: 12px;
+      padding: 11px 13px;
+      font-size: 13px;
+      line-height: 1.5;
+      max-width: 94%;
+    }
+    .ins-msg.user {
+      align-self: flex-end;
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.22), rgba(245, 158, 11, 0.12));
+      border: 1px solid rgba(245, 158, 11, 0.42);
+      color: #fef3c7;
+    }
+    .ins-msg.assistant {
+      align-self: flex-start;
+      background: #1b1e26;
+      border: 1px solid #2b2f3b;
+      color: #e4e4e7;
+    }
+    .ins-msg-meta {
+      display: flex;
+      flex-wrap: wrap;
       gap: 6px;
+      margin-top: 8px;
     }
-    .ins-tag {
-      display: inline-flex;
-      align-items: center;
-      padding: 2px 8px;
+    .ins-num-chip {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
       border-radius: 999px;
-      font-size: 10.5px;
-      font-weight: 800;
-      background: rgba(245, 158, 11, 0.16);
+      background: rgba(245, 158, 11, 0.12);
       color: #fbbf24;
-      border: 1px solid rgba(245, 158, 11, 0.35);
+      border: 1px solid rgba(245, 158, 11, 0.28);
     }
-    .ins-tag.alta { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border-color: rgba(239, 68, 68, 0.35); }
-    .ins-tag.green { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.35); }
-
-    .ins-campanha-copy {
-      background: #0f1014;
-      border: 1px solid #272a33;
+    .ins-ready-copy {
+      margin-top: 10px;
+      background: #101218;
+      border: 1px solid #2e3340;
       border-radius: 10px;
       padding: 10px 12px;
       font-size: 12.5px;
-      color: #d4d4d8;
-      line-height: 1.45;
-      margin-top: 8px;
+      color: #f4f4f5;
     }
 
-    .ins-list-clean {
-      margin: 0;
-      padding-left: 18px;
-      display: flex;
-      flex-direction: column;
-      gap: 7px;
-      font-size: 13px;
-      color: #d4d4d8;
-    }
-
-    /* CONSULTOR / Q&A */
     .ins-qa-chips {
       display: flex;
-      gap: 8px;
+      gap: 6px;
       flex-wrap: wrap;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
     }
     .ins-qa-chip {
-      padding: 6px 12px;
+      padding: 6px 11px;
       border-radius: 999px;
       border: 1px solid #2d313d;
-      background: #1a1c22;
+      background: #191c24;
       color: #d4d4d8;
       font-family: inherit;
-      font-size: 12px;
+      font-size: 11.5px;
       font-weight: 600;
       cursor: pointer;
     }
     .ins-qa-chip:hover { border-color: #f59e0b; color: #fbbf24; }
-    .ins-qa-form {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
+    .ins-qa-form { display: flex; gap: 8px; }
     .ins-qa-input {
       flex: 1;
-      min-width: 220px;
+      min-width: 0;
       background: #0f1014;
       border: 1px solid #2e323d;
       border-radius: 10px;
       color: #f4f4f5;
-      padding: 10px 14px;
+      padding: 10px 12px;
       font-family: inherit;
       font-size: 13px;
       outline: none;
     }
     .ins-qa-input:focus { border-color: #f59e0b; }
+
+    /* PASTA DA MESA (DADOS DO ESPECIALISTA) */
+    .ins-folder-section { margin-bottom: 14px; }
+    .ins-folder-section:last-child { margin-bottom: 0; }
+    .ins-folder-title {
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #fbbf24;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    .ins-folder-title svg { width: 14px; height: 14px; }
+    .ins-bar-row { margin-bottom: 8px; }
+    .ins-bar-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 600;
+      color: #d4d4d8;
+      margin-bottom: 3px;
+    }
+    .ins-bar-track { height: 6px; border-radius: 999px; background: #23262f; overflow: hidden; }
+    .ins-bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+    .ins-list-clean {
+      margin: 0;
+      padding-left: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12.5px;
+      color: #d4d4d8;
+    }
+    .ins-prio-mini {
+      background: #1a1c24;
+      border: 1px solid #2b2f3b;
+      border-left: 3px solid #f59e0b;
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+    }
 
     .ins-toast {
       position: fixed;
@@ -380,12 +432,16 @@
     }
     .ins-toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
 
-    @media (max-width: 900px) {
-      .ins-kpis { grid-template-columns: repeat(2, 1fr); }
-      .ins-grid-2, .ins-grid-3 { grid-template-columns: 1fr; }
+    @media (max-width: 960px) {
+      .ins-workspace { grid-template-columns: 1fr; }
+      .ins-kpis-compact { grid-template-columns: repeat(2, 1fr); }
+      .ins-desk-switcher { grid-template-columns: repeat(2, 1fr); }
     }
     @media (max-width: 560px) {
-      .ins-kpis { grid-template-columns: 1fr; }
+      .ins-speech-overlay { padding: 5px 10px; }
+      .ins-speech-txt { font-size: 11px; }
+      .ins-desk-pill { padding: 7px 8px; gap: 8px; }
+      .ins-desk-name { font-size: 12px; }
     }
   </style>
 </head>
@@ -395,13 +451,13 @@
   <div id="insAdminAuthOverlay" class="admin-auth-overlay" style="display:none;">
     <div class="admin-auth-card">
       <img src="/assets/logo-dark-theme.png" alt="Ao Ponto" class="admin-auth-logo" onerror="this.src='/assets/logo.png'">
-      <h2 style="font-size:18px; font-weight:800; margin:0 0 6px;">Insights Estratégicos</h2>
+      <h2 style="font-size:18px; font-weight:800; margin:0 0 6px;">Escritório Virtual Ao Ponto</h2>
       <p style="font-size:12.5px; color:#9ca3af; margin:0 0 18px;">Acesso exclusivo para os sócios. Entre com seu usuário administrativo.</p>
       <form onsubmit="window.InsightsModule.realizarLoginAdmin(event)" style="display:flex; flex-direction:column; gap:10px; text-align:left;">
         <input type="text" id="inpInsAdminUser" class="form-input" placeholder="Usuário" autocomplete="username" required>
         <input type="password" id="inpInsAdminPass" class="form-input" placeholder="Senha" autocomplete="current-password" required>
         <div id="msgInsAdminErr" style="display:none; color:#f87171; font-size:12px; font-weight:700;"></div>
-        <button type="submit" id="btnInsAdminLogin" class="btn btn-gold" style="width:100%; justify-content:center; margin-top:4px;">ENTRAR NO PORTAL</button>
+        <button type="submit" id="btnInsAdminLogin" class="btn btn-gold" style="width:100%; justify-content:center; margin-top:4px;">ENTRAR NO ESCRITÓRIO</button>
       </form>
     </div>
   </div>
@@ -412,14 +468,14 @@
       <div class="ins-brand">
         <img src="/assets/logo-dark-theme.png" alt="Ao Ponto" class="ins-logo" onerror="this.src='/assets/logo.png'">
         <div>
-          <div class="ins-title">Insights • Ao Ponto</div>
-          <div class="ins-sub" id="lblInsSub">Portal Executivo Restrito</div>
+          <div class="ins-title">Escritório Ao Ponto • Insights</div>
+          <div class="ins-sub" id="lblInsSub">Sala Executiva Virtual</div>
         </div>
       </div>
       <div class="ins-header-actions">
         <button class="btn btn-gold btn-sm" id="btnGerarAnaliseTop" onclick="window.InsightsModule.gerarAnalise()" style="display:none;">
           <i data-lucide="sparkles"></i>
-          <span>Gerar Nova Análise</span>
+          <span>Reunião Completa</span>
         </button>
         <button class="btn btn-logout btn-sm" onclick="window.InsightsModule.logout()">
           <i data-lucide="log-out"></i>
@@ -430,17 +486,17 @@
   </header>
 
   <main class="ins-container">
-    <!-- TELA DE BLOQUEIO SECUNDÁRIA (IGUAL AO FINANCEIRO) -->
+    <!-- TELA DE BLOQUEIO SECUNDÁRIA -->
     <div id="insLockScreen" class="ins-lock-card" style="display:none;">
       <div class="ins-lock-badge">
         <i data-lucide="shield-check" style="width:26px; height:26px;"></i>
       </div>
-      <h2 style="font-size:18px; font-weight:800; margin:0 0 6px;">Inteligência Financeira & Estratégica</h2>
-      <p style="font-size:12.5px; color:#9ca3af; margin:0 0 18px;">Informe a senha gerencial para desbloquear os indicadores reais e relatórios.</p>
+      <h2 style="font-size:18px; font-weight:800; margin:0 0 6px;">Escritório Virtual Restrito</h2>
+      <p style="font-size:12.5px; color:#9ca3af; margin:0 0 18px;">Informe a senha gerencial para entrar na sala e conversar com os especialistas.</p>
       <form onsubmit="window.InsightsModule.autenticarSenha(event)" style="display:flex; flex-direction:column; gap:10px;">
         <input type="password" id="inpInsPassLock" class="form-input" placeholder="Senha gerencial" required>
         <div id="msgInsPassErr" style="display:none; color:#f87171; font-size:12px; font-weight:700;"></div>
-        <button type="submit" id="btnInsUnlock" class="btn btn-gold" style="width:100%; justify-content:center;">Desbloquear Insights</button>
+        <button type="submit" id="btnInsUnlock" class="btn btn-gold" style="width:100%; justify-content:center;">Entrar no Escritório</button>
       </form>
     </div>
 
@@ -453,56 +509,63 @@
           <button class="ins-pill" data-periodo="mes" onclick="window.InsightsModule.selecionarPeriodo('mes')">Este Mês</button>
           <button class="ins-pill" data-periodo="90d" onclick="window.InsightsModule.selecionarPeriodo('90d')">90 dias</button>
         </div>
-        <div style="font-size:12px; color:#9ca3af;" id="lblInsUltimaAtualizacao">Carregando indicadores...</div>
+        <div style="font-size:12px; color:#9ca3af;" id="lblInsUltimaAtualizacao">Atualizando números...</div>
       </div>
 
-      <!-- 4 KPIS REAIS -->
-      <div class="ins-kpis" id="insKpisContainer"></div>
+      <!-- KPIS COMPACTOS -->
+      <div class="ins-kpis-compact" id="insKpisContainer"></div>
 
-      <!-- NAVEGAÇÃO DE PILARES -->
-      <div class="ins-tabs">
-        <button class="ins-tab-btn active" data-tab="geral" onclick="window.InsightsModule.selecionarTab('geral')">
-          <i data-lucide="layout-dashboard"></i><span>Visão Geral & Lucro</span>
-        </button>
-        <button class="ins-tab-btn" data-tab="financeiro" onclick="window.InsightsModule.selecionarTab('financeiro')">
-          <i data-lucide="wallet"></i><span>Financeiro</span>
-        </button>
-        <button class="ins-tab-btn" data-tab="marketing" onclick="window.InsightsModule.selecionarTab('marketing')">
-          <i data-lucide="megaphone"></i><span>Marketing & Vendas</span>
-        </button>
-        <button class="ins-tab-btn" data-tab="operacao" onclick="window.InsightsModule.selecionarTab('operacao')">
-          <i data-lucide="users"></i><span>Operação & Equipe</span>
-        </button>
+      <!-- ESCRITÓRIO VIRTUAL PIXELADO INTERATIVO -->
+      <div class="ins-office-card">
+        <div class="ins-office-stage">
+          <div class="ins-speech-overlay" id="insSpeechOverlay">
+            <span class="ins-speech-who" id="insSpeechWho">Diretoria:</span>
+            <span class="ins-speech-txt" id="insSpeechTxt">Clique em qualquer especialista no escritório para conversar.</span>
+          </div>
+          <canvas id="insOfficeCanvas" title="Clique em Helena (Financeiro), Mesa Central (Diretoria), Rafael (Marketing) ou Bruno (Operação & Escala)"></canvas>
+        </div>
+        <div class="ins-desk-switcher" id="insDeskSwitcher"></div>
       </div>
 
-      <!-- CONTEÚDO DA ABA SELECIONADA -->
-      <div id="insTabBody"></div>
+      <!-- WORKSPACE DO ESPECIALISTA ATIVO (CHAT + PASTA DA MESA) -->
+      <div class="ins-workspace">
+        <!-- COLUNA ESQUERDA: CONVERSA DIRETA -->
+        <div class="ins-card">
+          <div class="ins-desk-head">
+            <div style="display:flex; align-items:center; gap:10px;">
+              <canvas id="insActiveAvatar" class="ins-avatar-px" style="width:36px; height:36px;"></canvas>
+              <div>
+                <div style="font-size:15px; font-weight:800; color:#f4f4f5;" id="insActiveName">Diretoria Integrada</div>
+                <div style="font-size:11.5px; color:#9ca3af;" id="insActiveRole">Mesa Executiva Ao Ponto</div>
+              </div>
+            </div>
+            <div style="display:flex; align-items:center; gap:6px; font-size:11.5px; color:#9ca3af;">
+              <span class="ins-status-dot" id="insActiveDot" style="margin-left:0;"></span>
+              <span id="insActiveStatusTxt">Pronto</span>
+            </div>
+          </div>
 
-      <!-- CONSULTOR ESTRATÉGICO (PERGUNTAS LIVRES COM DADOS REAIS) -->
-      <div class="ins-card" style="margin-top:18px; border-color: rgba(245, 158, 11, 0.35);">
-        <div class="ins-card-title">
-          <i data-lucide="message-square-text"></i>
-          <span>Consultor Estratégico (Baseado nos Dados Reais do Período)</span>
+          <div class="ins-chat-log" id="insChatLog"></div>
+
+          <div class="ins-qa-chips" id="insQuickChips"></div>
+
+          <form class="ins-qa-form" onsubmit="window.InsightsModule.enviarPergunta(event)">
+            <input type="text" id="inpInsPergunta" class="ins-qa-input" placeholder="Converse com o especialista ou peça uma ação prática...">
+            <button type="submit" id="btnInsPerguntar" class="btn btn-gold">
+              <i data-lucide="send"></i>
+              <span>Enviar</span>
+            </button>
+          </form>
         </div>
-        <div class="ins-qa-chips">
-          <button type="button" class="ins-qa-chip" onclick="window.InsightsModule.perguntarRapido('Como aumentar o lucro nos dias mais fracos da semana?')">Como lucrar nos dias fracos?</button>
-          <button type="button" class="ins-qa-chip" onclick="window.InsightsModule.perguntarRapido('Quanto estamos perdendo em comissão de apps e como migrar clientes?')">Comissão de apps e migração</button>
-          <button type="button" class="ins-qa-chip" onclick="window.InsightsModule.perguntarRapido('Onde posso enxugar custos e otimizar a escala da equipe este mês?')">Otimizar custos e escala</button>
-          <button type="button" class="ins-qa-chip" onclick="window.InsightsModule.perguntarRapido('Quais itens e horários puxam mais vendas e como elevar o ticket médio?')">Elevar ticket médio</button>
-        </div>
-        <form class="ins-qa-form" onsubmit="window.InsightsModule.enviarPergunta(event)">
-          <input type="text" id="inpInsPergunta" class="ins-qa-input" placeholder="Ex: Vale a pena fazer promoção na terça-feira ou reduzir diária?">
-          <button type="submit" id="btnInsPerguntar" class="btn btn-gold">
-            <i data-lucide="send"></i>
-            <span>Consultar</span>
-          </button>
-        </form>
-        <div id="insQaRespostaBox" style="margin-top:14px; display:none;"></div>
+
+        <!-- COLUNA DIREITA: PASTA DA MESA (MÉTRICAS REAIS DO SETOR) -->
+        <div class="ins-card" id="insDeskFolder"></div>
       </div>
     </div>
   </main>
 
   <div id="insToast" class="ins-toast"></div>
-  <script src="/js/insights.js?v=1"></script>
+  <script src="/js/insights-office.js?v=1"></script>
+  <script src="/js/insights.js?v=2"></script>
 </body>
 </html>

@@ -1,13 +1,68 @@
 (function () {
   'use strict';
 
+  const DESKS = {
+    geral: {
+      id: 'geral',
+      nome: 'Diretoria Integrada',
+      curto: 'Diretoria',
+      cargo: 'Mesa Executiva Ao Ponto',
+      chips: [
+        'Qual a decisão número 1 para lucrar mais esta semana?',
+        'Faça um resumo direto de como está o restaurante hoje',
+        'Onde está vazando dinheiro agora entre apps, contas e escala?'
+      ]
+    },
+    financeiro: {
+      id: 'financeiro',
+      nome: 'Helena',
+      curto: 'Helena • Financeiro',
+      cargo: 'Diretora Financeira (CFO)',
+      chips: [
+        'Qual o saldo real de boletos e equipe para pagar agora?',
+        'Onde posso cortar desperdício sem afetar a operação?',
+        'Quanto precisamos faturar nesta semana para sobrar caixa?'
+      ]
+    },
+    marketing: {
+      id: 'marketing',
+      nome: 'Rafael',
+      curto: 'Rafael • Marketing',
+      cargo: 'Estrategista de Marketing & Vendas',
+      chips: [
+        'Crie uma promoção pronta para o dia mais fraco da semana',
+        'Escreva um texto curto para migrar cliente do iFood para o site',
+        'Como subir o ticket médio usando os itens que mais saem?'
+      ]
+    },
+    operacao: {
+      id: 'operacao',
+      nome: 'Bruno',
+      curto: 'Bruno • Operação',
+      cargo: 'Chefe de Operação & Escala',
+      chips: [
+        'Como está o custo e a média da nossa escala nesta semana?',
+        'Tem algum turno com gente sobrando ou faltando?',
+        'O que precisamos comprar ou repor com urgência no estoque?'
+      ]
+    }
+  };
+
   const state = {
     periodo: '30d',
-    tab: 'geral',
+    especialista: 'geral',
     metricas: null,
     relatorio: null,
-    historico: [],
-    gerando: false
+    office: null,
+    pensando: false,
+    gerando: false,
+    bubbles: {},
+    chats: {
+      geral: [],
+      financeiro: [],
+      marketing: [],
+      operacao: []
+    }
   };
 
   function esc(str) {
@@ -36,7 +91,7 @@
     el.textContent = msg;
     el.classList.add('show');
     clearTimeout(el._timer);
-    el._timer = setTimeout(() => el.classList.remove('show'), 2800);
+    el._timer = setTimeout(() => el.classList.remove('show'), 2600);
   }
 
   function refreshIcons() {
@@ -76,7 +131,7 @@
         if (adm && (adm.id || adm.usuario)) {
           if (overlay) overlay.style.display = 'none';
           const lbl = document.getElementById('lblInsSub');
-          if (lbl) lbl.textContent = `Portal Executivo Restrito • ${adm.nome || adm.usuario}`;
+          if (lbl) lbl.textContent = `Sala Executiva Virtual • ${adm.nome || adm.usuario}`;
           verificarDesbloqueio();
           return;
         }
@@ -115,7 +170,7 @@
       errEl.style.display = 'block';
     } finally {
       btn.disabled = false;
-      btn.textContent = 'ENTRAR NO PORTAL';
+      btn.textContent = 'ENTRAR NO ESCRITÓRIO';
     }
   }
 
@@ -127,6 +182,7 @@
       lockEl.style.display = 'none';
       contentEl.style.display = 'block';
       topBtn.style.display = 'inline-flex';
+      iniciarEscritorioSeNecessario();
       carregarDashboard();
     } else {
       lockEl.style.display = 'block';
@@ -146,7 +202,7 @@
 
     errEl.style.display = 'none';
     btn.disabled = true;
-    btn.textContent = 'Verificando...';
+    btn.textContent = 'Entrando...';
 
     try {
       const res = await fetch('/api/admin/insights/verificar-senha', {
@@ -169,40 +225,155 @@
       errEl.style.display = 'block';
     } finally {
       btn.disabled = false;
-      btn.textContent = 'Desbloquear Insights';
+      btn.textContent = 'Entrar no Escritório';
     }
+  }
+
+  function iniciarEscritorioSeNecessario() {
+    if (state.office || !window.InsightsPixelOffice) return;
+    const canvas = document.getElementById('insOfficeCanvas');
+    state.office = window.InsightsPixelOffice.createOffice(canvas, {
+      initialSelected: state.especialista,
+      onSelect: (id) => selecionarEspecialista(id)
+    });
+  }
+
+  function construirSaudacaoInicial(id) {
+    const m = state.metricas;
+    const analise = (state.relatorio && state.relatorio.analise) || null;
+    if (!m) return null;
+
+    const v = m.vendas || {};
+    const f = m.financeiro || {};
+    const luc = m.lucratividade || {};
+    const eq = m.equipe || {};
+    const comp = m.compras || {};
+    const escSem = eq.escala_semana_atual || {};
+
+    if (id === 'financeiro') {
+      const fAi = analise && analise.financeiro;
+      return {
+        role: 'assistant',
+        text: fAi
+          ? fAi.diagnostico
+          : `Olá, estou acompanhando o financeiro (${m.periodo_label}). Temos ${moeda(v.faturamento_bruto)} em faturamento mapeado contra ${moeda(luc.custo_total_mapeado)} em custos mapeados. Em contas a pagar, há ${f.atrasado_qtd || 0} atrasada(s) (${moeda(f.atrasado_total)}) e ${moeda(f.vencendo_7d_total)} vencendo nos próximos 7 dias, além de ${moeda(eq.a_pagar_geral_equipe)} em diárias pendentes da equipe.`,
+        numeros_base: [
+          `Resultado est.: ${moeda(luc.resultado_operacional_estimado)}`,
+          `Escala esta semana: ${moeda(escSem.custo_previsto_semana || 0)}`
+        ],
+        proximos_passos: [],
+        texto_pronto: ''
+      };
+    }
+
+    if (id === 'marketing') {
+      const mAi = analise && analise.marketing;
+      const diasOrd = [...(v.por_dia_semana || [])].sort((a, b) => a.pedidos - b.pedidos);
+      const diaFraco = diasOrd[0] || { dia: 'Terça', pedidos: 0 };
+      return {
+        role: 'assistant',
+        text: mAi
+          ? mAi.diagnostico
+          : `Pronto para planejar as campanhas. Nos ${m.periodo_label.toLowerCase()}, registramos ${v.total_pedidos || 0} pedidos (ticket médio de ${moeda(v.ticket_medio)}). Estimo ${moeda(v.comissao_marketplaces_estimada)} indo para comissões de apps — nosso maior potencial está em puxar pedidos em ${diaFraco.dia} e converter clientes para o CardápioWeb.`,
+        numeros_base: [
+          `Ticket médio: ${moeda(v.ticket_medio)}`,
+          `Comissão est. apps: ${moeda(v.comissao_marketplaces_estimada)}`
+        ],
+        proximos_passos: [],
+        texto_pronto: ''
+      };
+    }
+
+    if (id === 'operacao') {
+      const oAi = analise && analise.operacao_equipe;
+      return {
+        role: 'assistant',
+        text: oAi
+          ? oAi.diagnostico
+          : `Estou de olho na escala e nas compras. Nesta semana (${escSem.data_inicio || ''} a ${escSem.data_fim || ''}), temos ${escSem.total_alocacoes || 0} alocações em 2 turnos (média de ${escSem.media_por_turno || 0} pessoas/turno), com previsão de ${moeda(escSem.custo_previsto_semana || 0)} (${escSem.turnos_pagos || 0} turnos remunerados e ${escSem.pendentes_qtd || 0} presenças para confirmar). No estoque, há ${comp.itens_em_falta_qtd || 0} item(ns) marcado(s) em falta.`,
+        numeros_base: [
+          `Escala semana: ${escSem.total_alocacoes || 0} turnos (${moeda(escSem.custo_previsto_semana || 0)})`,
+          `Insumos em falta: ${comp.itens_em_falta_qtd || 0}`
+        ],
+        proximos_passos: [],
+        texto_pronto: ''
+      };
+    }
+
+    const saude = analise && analise.saude_geral;
+    return {
+      role: 'assistant',
+      text: saude
+        ? `${saude.resumo_executivo} Foco principal: ${saude.alerta_principal}`
+        : `Bem-vindo à sala executiva do Ao Ponto. Os números reais de ${m.periodo_label.toLowerCase()} e a escala desta semana já estão na mesa (${moeda(escSem.custo_previsto_semana || 0)} previstos em diárias). Clique em qualquer especialista abaixo ou me pergunte o que deseja decidir agora.`,
+      numeros_base: [
+        `Faturamento: ${moeda(v.faturamento_bruto)}`,
+        `Escala semana: ${moeda(escSem.custo_previsto_semana || 0)}`
+      ],
+      proximos_passos: [],
+      texto_pronto: ''
+    };
+  }
+
+  function atualizarAlertasEscritorio() {
+    if (!state.metricas) return { financeiro: false, marketing: false, operacao: false, geral: false };
+    const m = state.metricas;
+    const eq = m.equipe || {};
+    const esc = eq.escala_semana_atual || {};
+    return {
+      financeiro: (m.financeiro && (m.financeiro.atrasado_qtd > 0 || m.financeiro.vencendo_7d_qtd > 0)) || false,
+      marketing: (m.vendas && m.vendas.comissao_marketplaces_estimada > 0) || false,
+      operacao: (m.compras && m.compras.itens_em_falta_qtd > 0) || (esc.pendentes_qtd > 0) || false,
+      geral: false
+    };
   }
 
   async function carregarDashboard() {
     const lbl = document.getElementById('lblInsUltimaAtualizacao');
-    if (lbl) lbl.textContent = 'Atualizando métricas reais...';
+    if (lbl) lbl.textContent = 'Sincronizando dados reais...';
 
     const { res, data } = await apiInsights(`/api/admin/insights/dashboard?periodo=${encodeURIComponent(state.periodo)}&_t=${Date.now()}`);
     if (!res.ok || !data.success) return;
 
     state.metricas = data.metricas;
     state.relatorio = data.ultimo_relatorio || null;
-    state.historico = data.historico_relatorios || [];
+
+    const saude = state.relatorio && state.relatorio.analise && state.relatorio.analise.saude_geral;
+    if (state.office) {
+      state.office.setMetricas(state.metricas, saude ? saude.nota_0_100 : null);
+      state.office.setAlerts(atualizarAlertasEscritorio());
+    }
 
     if (lbl) {
       lbl.textContent = state.relatorio
-        ? `Última análise salva: ${dataHoraBr(state.relatorio.criado_em)}`
-        : 'Métricas reais carregadas — clique em Gerar Nova Análise';
+        ? `Reunião completa salva em ${dataHoraBr(state.relatorio.criado_em)}`
+        : 'Números reais atualizados — escolha um especialista para conversar';
     }
 
+    // Recriar saudação inicial se chat do especialista ainda estiver vazio
+    Object.keys(DESKS).forEach(k => {
+      if (!state.chats[k].length) {
+        const g = construirSaudacaoInicial(k);
+        if (g) state.chats[k].push(g);
+      }
+    });
+
     renderKpis();
-    renderTabBody();
+    renderDeskSwitcher();
+    renderActiveDesk();
   }
 
   async function gerarAnalise() {
     if (state.gerando) return;
     state.gerando = true;
+    if (state.office) state.office.setThinking('all');
     const btn = document.getElementById('btnGerarAnaliseTop');
     const origHtml = btn ? btn.innerHTML : '';
     if (btn) {
       btn.disabled = true;
-      btn.innerHTML = '<span>Analisando dados...</span>';
+      btn.innerHTML = '<span>Analisando...</span>';
     }
+    atualizarBalao('Diretoria', 'Analisando todos os dados do negócio com os 3 especialistas...');
 
     try {
       const { res, data } = await apiInsights('/api/admin/insights/gerar', {
@@ -213,24 +384,71 @@
       if (res.ok && data.success) {
         state.metricas = data.metricas;
         state.relatorio = data.relatorio;
-        const lbl = document.getElementById('lblInsUltimaAtualizacao');
-        if (lbl && state.relatorio) lbl.textContent = `Análise gerada em ${dataHoraBr(state.relatorio.criado_em)}`;
-        toast('Análise estratégica atualizada!');
+        // Atualiza a mensagem de abertura de cada especialista com o novo diagnóstico
+        Object.keys(DESKS).forEach(k => {
+          const g = construirSaudacaoInicial(k);
+          if (g) state.chats[k].push(g);
+        });
+        toast('Reunião concluída e relatórios atualizados!');
         renderKpis();
-        renderTabBody();
+        renderDeskSwitcher();
+        renderActiveDesk();
       } else {
-        toast(data.message || 'Não foi possível gerar análise agora.');
+        toast(data.message || 'Erro ao gerar análise.');
       }
     } catch (_) {
       toast('Falha de comunicação ao gerar análise.');
     } finally {
       state.gerando = false;
+      if (state.office) {
+        state.office.setThinking(null);
+        const saude = state.relatorio && state.relatorio.analise && state.relatorio.analise.saude_geral;
+        state.office.setMetricas(state.metricas, saude ? saude.nota_0_100 : null);
+      }
       if (btn) {
         btn.disabled = false;
         btn.innerHTML = origHtml;
       }
+      atualizarBalaoParaEspecialistaAtual();
       refreshIcons();
     }
+  }
+
+  function atualizarBalao(who, txt) {
+    const w = document.getElementById('insSpeechWho');
+    const t = document.getElementById('insSpeechTxt');
+    if (w) w.textContent = who + ':';
+    if (t) t.textContent = txt;
+  }
+
+  function atualizarBalaoParaEspecialistaAtual() {
+    const desk = DESKS[state.especialista] || DESKS.geral;
+    const saved = state.bubbles[desk.id];
+    if (saved) {
+      atualizarBalao(desk.nome, saved);
+      return;
+    }
+    const msgs = state.chats[desk.id] || [];
+    const lastAst = [...msgs].reverse().find(m => m.role === 'assistant');
+    if (lastAst) {
+      const resumo = String(lastAst.text || '').split('.')[0].trim();
+      atualizarBalao(desk.nome, resumo.length > 85 ? resumo.slice(0, 82) + '...' : resumo);
+    } else {
+      atualizarBalao(desk.nome, 'Clique ou digite abaixo para conversar.');
+    }
+  }
+
+  function selecionarEspecialista(id) {
+    if (!DESKS[id]) return;
+    state.especialista = id;
+    if (state.office) state.office.setSelected(id);
+    if (!state.chats[id].length) {
+      const g = construirSaudacaoInicial(id);
+      if (g) state.chats[id].push(g);
+    }
+    renderDeskSwitcher();
+    renderActiveDesk();
+    atualizarBalaoParaEspecialistaAtual();
   }
 
   function selecionarPeriodo(p) {
@@ -241,14 +459,6 @@
     carregarDashboard();
   }
 
-  function selecionarTab(t) {
-    state.tab = t;
-    document.querySelectorAll('.ins-tab-btn').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.tab === t);
-    });
-    renderTabBody();
-  }
-
   function renderKpis() {
     const m = state.metricas;
     const el = document.getElementById('insKpisContainer');
@@ -257,348 +467,357 @@
     const v = m.vendas || {};
     const f = m.financeiro || {};
     const luc = m.lucratividade || {};
-    const saude = state.relatorio && state.relatorio.analise && state.relatorio.analise.saude_geral;
+    const esc = (m.equipe && m.equipe.escala_semana_atual) || {};
 
     el.innerHTML = `
       <div class="ins-kpi gold">
-        <div class="ins-kpi-lbl">Faturamento Mapeado</div>
+        <div class="ins-kpi-lbl">Faturamento (${esc(m.periodo_label)})</div>
         <div class="ins-kpi-val">${esc(moeda(v.faturamento_bruto))}</div>
         <div class="ins-kpi-sub">${v.total_pedidos || 0} pedido(s) • Ticket ${esc(moeda(v.ticket_medio))}</div>
       </div>
       <div class="ins-kpi red">
         <div class="ins-kpi-lbl">Custos Mapeados</div>
         <div class="ins-kpi-val">${esc(moeda(luc.custo_total_mapeado))}</div>
-        <div class="ins-kpi-sub">Boletos + Entregas + Equipe</div>
+        <div class="ins-kpi-sub">Boletos + Motoboys + Diárias</div>
       </div>
       <div class="ins-kpi green">
         <div class="ins-kpi-lbl">Resultado Operacional Est.</div>
         <div class="ins-kpi-val" style="color:${Number(luc.resultado_operacional_estimado || 0) >= 0 ? '#34d399' : '#f87171'};">
           ${esc(moeda(luc.resultado_operacional_estimado))}
         </div>
-        <div class="ins-kpi-sub">Margem est.: ${luc.margem_estimada_pct !== null ? luc.margem_estimada_pct + '%' : 'N/D'} • Atrasados: ${f.atrasado_qtd || 0}</div>
+        <div class="ins-kpi-sub">Atrasados: ${f.atrasado_qtd || 0} • Vence 7d: ${esc(moeda(f.vencendo_7d_total))}</div>
       </div>
       <div class="ins-kpi blue">
-        <div class="ins-kpi-lbl">Índice de Saúde</div>
-        <div class="ins-kpi-val">${saude ? `${saude.nota_0_100}/100` : '--'}</div>
-        <div class="ins-kpi-sub">${esc(saude ? saude.classificacao : 'Gere a análise para pontuar')}</div>
+        <div class="ins-kpi-lbl">Escala Semana Atual</div>
+        <div class="ins-kpi-val">${esc(moeda(esc.custo_previsto_semana || 0))}</div>
+        <div class="ins-kpi-sub">${esc.turnos_pagos || 0} turnos pagos • Média ${esc.media_por_turno || 0}/turno</div>
       </div>
     `;
   }
 
-  function renderLista(arr, emptyText) {
-    if (!Array.isArray(arr) || !arr.length) {
-      return `<p style="font-size:12.5px; color:#71717a; margin:0;">${esc(emptyText || 'Sem registros.')}</p>`;
+  function renderDeskSwitcher() {
+    const wrap = document.getElementById('insDeskSwitcher');
+    if (!wrap) return;
+    const alertas = atualizarAlertasEscritorio();
+    const order = ['financeiro', 'geral', 'marketing', 'operacao'];
+
+    wrap.innerHTML = order.map(id => {
+      const d = DESKS[id];
+      const active = state.especialista === id ? 'active' : '';
+      const dotCls = alertas[id] ? (id === 'financeiro' && state.metricas?.financeiro?.atrasado_qtd > 0 ? 'alert' : 'warn') : '';
+      return `
+        <button type="button" class="ins-desk-pill ${active}" onclick="window.InsightsModule.selecionarEspecialista('${id}')">
+          <canvas class="ins-avatar-px" data-avatar="${id}"></canvas>
+          <div style="min-width:0;">
+            <div class="ins-desk-name">${esc(d.curto)}</div>
+            <div class="ins-desk-role">${esc(d.cargo.split('(')[0].trim())}</div>
+          </div>
+          <span class="ins-status-dot ${dotCls}" title="${alertas[id] ? 'Há pontos de atenção' : 'Tudo sob controle'}"></span>
+        </button>
+      `;
+    }).join('');
+
+    if (window.InsightsPixelOffice) {
+      wrap.querySelectorAll('canvas[data-avatar]').forEach(c => {
+        window.InsightsPixelOffice.renderAvatar(c, c.dataset.avatar);
+      });
     }
-    return `<ul class="ins-list-clean">${arr.map(it => `<li>${esc(it)}</li>`).join('')}</ul>`;
   }
 
-  function renderTabBody() {
-    const el = document.getElementById('insTabBody');
+  function renderActiveDesk() {
+    const id = state.especialista;
+    const desk = DESKS[id] || DESKS.geral;
+
+    document.getElementById('insActiveName').textContent = desk.nome;
+    document.getElementById('insActiveRole').textContent = desk.cargo;
+    document.getElementById('insActiveStatusTxt').textContent = state.pensando ? 'Analisando...' : 'Na sala';
+    const dotEl = document.getElementById('insActiveDot');
+    if (dotEl) {
+      dotEl.className = 'ins-status-dot ' + (state.pensando ? 'warn' : '');
+      dotEl.style.marginLeft = '0';
+    }
+
+    const avatarCanvas = document.getElementById('insActiveAvatar');
+    if (avatarCanvas && window.InsightsPixelOffice) {
+      window.InsightsPixelOffice.renderAvatar(avatarCanvas, id);
+    }
+
+    // Quick chips específicos
+    const chipsBox = document.getElementById('insQuickChips');
+    chipsBox.innerHTML = desk.chips.map((txt, idx) =>
+      `<button type="button" class="ins-qa-chip" onclick="window.InsightsModule.enviarChip(${idx})">${esc(txt)}</button>`
+    ).join('');
+
+    renderChatLog();
+    renderDeskFolder();
+    atualizarBalaoParaEspecialistaAtual();
+    refreshIcons();
+  }
+
+  function renderChatLog() {
+    const logEl = document.getElementById('insChatLog');
+    if (!logEl) return;
+    const msgs = state.chats[state.especialista] || [];
+
+    logEl.innerHTML = msgs.map((m, idx) => {
+      if (m.role === 'user') {
+        return `<div class="ins-msg user">${esc(m.text)}</div>`;
+      }
+      const nums = (m.numeros_base && m.numeros_base.length)
+        ? `<div class="ins-msg-meta">${m.numeros_base.map(n => `<span class="ins-num-chip">${esc(n)}</span>`).join('')}</div>`
+        : '';
+      const steps = (m.proximos_passos && m.proximos_passos.length)
+        ? `<div style="margin-top:8px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);">
+             <div style="font-size:11px; font-weight:800; color:#34d399; margin-bottom:4px;">PRÓXIMOS PASSOS:</div>
+             <ul class="ins-list-clean">${m.proximos_passos.map(p => `<li>${esc(p)}</li>`).join('')}</ul>
+           </div>`
+        : '';
+      const ready = m.texto_pronto
+        ? `<div class="ins-ready-copy">
+             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:5px;">
+               <span style="font-size:11px; font-weight:800; color:#fbbf24;">TEXTO PRONTO PARA ENVIAR</span>
+               <button type="button" class="btn btn-secondary btn-sm" style="padding:3px 8px; font-size:11px;" onclick="window.InsightsModule.copiarTextoPronto(${idx})">Copiar</button>
+             </div>
+             <div id="insReadyTxt_${idx}" style="white-space:pre-line;">${esc(m.texto_pronto)}</div>
+           </div>`
+        : '';
+
+      return `
+        <div class="ins-msg assistant">
+          <div style="white-space:pre-line;">${esc(m.text)}</div>
+          ${nums}
+          ${steps}
+          ${ready}
+        </div>
+      `;
+    }).join('');
+
+    if (state.pensando) {
+      logEl.innerHTML += `<div class="ins-msg assistant" style="color:#fbbf24;">Consultando os números reais e formulando resposta...</div>`;
+    }
+
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  function renderDeskFolder() {
+    const folder = document.getElementById('insDeskFolder');
     const m = state.metricas;
-    if (!el || !m) return;
+    if (!folder || !m) return;
 
     const analise = (state.relatorio && state.relatorio.analise) || null;
-    const promptCta = !analise
-      ? `<div class="ins-banner-alerta">
-           <i data-lucide="sparkles" style="width:18px; height:18px; flex-shrink:0;"></i>
-           <div>
-             <strong>Pronto para diagnóstico inteligente:</strong> Os números reais abaixo já foram coletados. Clique em <strong>Gerar Nova Análise</strong> no topo para produzir planos detalhados para Financeiro, Marketing e Equipe.
-           </div>
-         </div>`
-      : '';
+    const v = m.vendas || {};
+    const f = m.financeiro || {};
+    const luc = m.lucratividade || {};
+    const eq = m.equipe || {};
+    const escSem = eq.escala_semana_atual || {};
+    const comp = m.compras || {};
+    const esp = state.especialista;
 
-    if (state.tab === 'geral') {
+    if (esp === 'financeiro') {
+      const finAi = analise && analise.financeiro;
+      const cats = f.por_categoria || [];
+      const maxCat = Math.max(1, ...cats.map(c => c.total));
+      folder.innerHTML = `
+        <div class="ins-folder-section">
+          <div class="ins-folder-title"><i data-lucide="wallet"></i><span>Pasta Financeira</span></div>
+          <div class="ins-bar-row"><div class="ins-bar-head"><span>Boletos no período</span><span>${esc(moeda(luc.custo_boletos_fornecedores))}</span></div></div>
+          <div class="ins-bar-row"><div class="ins-bar-head"><span>Entregadores (taxas)</span><span>${esc(moeda(luc.custo_entregas_motoboys))}</span></div></div>
+          <div class="ins-bar-row"><div class="ins-bar-head"><span>Equipe (diárias lançadas)</span><span>${esc(moeda(luc.custo_equipe_diarias))}</span></div></div>
+          <div class="ins-bar-row"><div class="ins-bar-head"><span>A pagar pendente (equipe)</span><span style="color:#fbbf24;">${esc(moeda(eq.a_pagar_geral_equipe))}</span></div></div>
+        </div>
+        <div class="ins-folder-section">
+          <div class="ins-folder-title"><i data-lucide="receipt"></i><span>Contas por Categoria</span></div>
+          ${cats.length ? cats.map(c => `
+            <div class="ins-bar-row">
+              <div class="ins-bar-head"><span>${esc(c.categoria)}</span><span>${esc(moeda(c.total))}</span></div>
+              <div class="ins-bar-track"><div class="ins-bar-fill" style="width:${Math.round((c.total / maxCat) * 100)}%;"></div></div>
+            </div>
+          `).join('') : '<p style="font-size:12px; color:#71717a; margin:0;">Sem boletos registrados no período.</p>'}
+        </div>
+        ${finAi && finAi.acoes_lucratividade && finAi.acoes_lucratividade.length ? `
+          <div class="ins-folder-section">
+            <div class="ins-folder-title"><i data-lucide="trending-up"></i><span>Ações de Lucro</span></div>
+            ${finAi.acoes_lucratividade.map(a => `
+              <div class="ins-prio-mini">
+                <div style="font-size:12.5px; font-weight:800;">${esc(a.titulo)}</div>
+                <div style="font-size:11.5px; color:#34d399; font-weight:700;">${esc(a.economia_ou_ganho)}</div>
+                <div style="font-size:12px; color:#d4d4d8;">${esc(a.descricao)}</div>
+              </div>
+            `).join('')}
+          </div>
+        ` : ''}
+      `;
+    } else if (esp === 'marketing') {
+      const mAi = analise && analise.marketing;
+      const canais = v.por_canal || [];
+      const maxC = Math.max(1, ...canais.map(c => c.pedidos));
+      const itens = v.top_itens || [];
+      folder.innerHTML = `
+        <div class="ins-folder-section">
+          <div class="ins-folder-title"><i data-lucide="megaphone"></i><span>Canais & Comissões Est.</span></div>
+          ${canais.map(c => `
+            <div class="ins-bar-row">
+              <div class="ins-bar-head"><span>${esc(c.canal)} (${c.pedidos})</span><span>${esc(moeda(c.faturamento))}</span></div>
+              <div class="ins-bar-track"><div class="ins-bar-fill" style="width:${Math.round((c.pedidos / maxC) * 100)}%;"></div></div>
+            </div>
+          `).join('')}
+          <div style="font-size:12px; color:#fbbf24; font-weight:700; margin-top:6px;">
+            Comissão estimada apps: ${esc(moeda(v.comissao_marketplaces_estimada))}
+          </div>
+        </div>
+        <div class="ins-folder-section">
+          <div class="ins-folder-title"><i data-lucide="utensils"></i><span>Top Itens do Cardápio</span></div>
+          ${itens.length ? `<ul class="ins-list-clean">${itens.slice(0, 6).map(i => `<li><strong>${esc(i.nome)}</strong> (${i.qtd} un.)</li>`).join('')}</ul>` : '<p style="font-size:12px; color:#71717a; margin:0;">Sem detalhamento no período.</p>'}
+        </div>
+        ${mAi && mAi.campanhas_prontas && mAi.campanhas_prontas.length ? `
+          <div class="ins-folder-section">
+            <div class="ins-folder-title"><i data-lucide="sparkles"></i><span>Campanhas Sugeridas</span></div>
+            ${mAi.campanhas_prontas.map(c => `
+              <div class="ins-prio-mini">
+                <div style="font-size:12.5px; font-weight:800;">${esc(c.titulo)}</div>
+                <div style="font-size:11.5px; color:#fbbf24;">${esc(c.quando_rodar)}</div>
+                <div style="font-size:12px; color:#d4d4d8; margin-top:3px;">${esc(c.oferta)}</div>
+              </div>
+            `).join('')}
+          </div>
+        ` : ''}
+      `;
+    } else if (esp === 'operacao') {
+      const equipeNomes = eq.equipe_nomes || [];
+      folder.innerHTML = `
+        <div class="ins-folder-section">
+          <div class="ins-folder-title"><i data-lucide="calendar-days"></i><span>Escala da Semana (${esc(String(escSem.data_inicio || '').slice(5).split('-').reverse().join('/'))})</span></div>
+          <div class="ins-bar-row"><div class="ins-bar-head"><span>Custo previsto</span><span style="color:#fbbf24;">${esc(moeda(escSem.custo_previsto_semana || 0))}</span></div></div>
+          <div class="ins-bar-row"><div class="ins-bar-head"><span>Alocações / Média</span><span>${escSem.total_alocacoes || 0} turnos (${escSem.media_por_turno || 0}/turno)</span></div></div>
+          <div class="ins-bar-row"><div class="ins-bar-head"><span>Confirmados / Pendentes</span><span>${escSem.confirmados_qtd || 0} conf. • ${escSem.pendentes_qtd || 0} pend.</span></div></div>
+          <div class="ins-bar-row"><div class="ins-bar-head"><span>Tempo médio de entrega</span><span>${v.tempo_medio_entrega_min !== null ? v.tempo_medio_entrega_min + ' min' : 'N/D'}</span></div></div>
+        </div>
+        <div class="ins-folder-section">
+          <div class="ins-folder-title"><i data-lucide="shopping-cart"></i><span>Compras & Estoque</span></div>
+          <ul class="ins-list-clean">
+            <li>Itens pendentes na lista: <strong>${comp.itens_pendentes || 0}</strong></li>
+            <li>Em falta: <strong style="color:${comp.itens_em_falta_qtd ? '#f87171' : '#34d399'};">${comp.itens_em_falta_qtd || 0}</strong></li>
+            ${comp.itens_em_falta && comp.itens_em_falta.length ? `<li>${esc(comp.itens_em_falta.join(', '))}</li>` : ''}
+          </ul>
+        </div>
+        <div class="ins-folder-section">
+          <div class="ins-folder-title"><i data-lucide="users"></i><span>Equipe Ativa (${equipeNomes.length})</span></div>
+          <ul class="ins-list-clean">
+            ${equipeNomes.map(f => `<li><strong>${esc(f.nome)}</strong> — ${f.valor_diaria > 0 ? esc(moeda(f.valor_diaria)) + '/turno' : 'Sócio (R$ 0)'}</li>`).join('')}
+          </ul>
+        </div>
+      `;
+    } else {
       const saude = analise && analise.saude_geral;
       const prios = (analise && analise.prioridades_semana) || [];
-      const canais = (m.vendas && m.vendas.por_canal) || [];
-      const maxPedidosCanal = Math.max(1, ...canais.map(c => c.pedidos));
-      const diasSem = (m.vendas && m.vendas.por_dia_semana) || [];
-      const maxDia = Math.max(1, ...diasSem.map(d => d.pedidos));
-
-      el.innerHTML = `
-        ${promptCta}
-        ${saude ? `
-          <div class="ins-banner-alerta">
-            <i data-lucide="alert-circle" style="width:18px; height:18px; flex-shrink:0; color:#f59e0b;"></i>
-            <div>
-              <div style="font-weight:800; color:#fbbf24; margin-bottom:4px;">${esc(saude.classificacao)} (Nota ${saude.nota_0_100}/100)</div>
-              <div style="color:#f4f4f5; margin-bottom:6px;">${esc(saude.resumo_executivo)}</div>
-              <div style="font-size:12px; color:#fcd34d;"><strong>Foco imediato:</strong> ${esc(saude.alerta_principal)}</div>
-            </div>
-          </div>
-        ` : ''}
-
+      const dias = v.por_dia_semana || [];
+      const maxD = Math.max(1, ...dias.map(d => d.pedidos));
+      folder.innerHTML = `
+        <div class="ins-folder-section">
+          <div class="ins-folder-title"><i data-lucide="layout-dashboard"></i><span>Resumo Executivo</span></div>
+          <div class="ins-bar-row"><div class="ins-bar-head"><span>Saúde do Negócio</span><span style="color:#fbbf24;">${saude ? saude.nota_0_100 + '/100' : 'Clique Reunião Completa'}</span></div></div>
+          <div class="ins-bar-row"><div class="ins-bar-head"><span>Escala semanal prevista</span><span>${esc(moeda(escSem.custo_previsto_semana || 0))}</span></div></div>
+          <div class="ins-bar-row"><div class="ins-bar-head"><span>Atrasados / Vence 7d</span><span>${esc(moeda(f.atrasado_total))} / ${esc(moeda(f.vencendo_7d_total))}</span></div></div>
+        </div>
         ${prios.length ? `
-          <div class="ins-card" style="margin-bottom:16px;">
-            <div class="ins-card-title"><i data-lucide="target"></i><span>Prioridades da Semana para Lucratividade</span></div>
-            <div class="ins-grid-3">
-              ${prios.map(p => `
-                <div class="ins-prio-card">
-                  <div style="display:flex; justify-content:space-between; gap:6px; flex-wrap:wrap;">
-                    <span class="ins-tag">${esc(p.pilar)}</span>
-                    <span class="ins-tag ${String(p.urgencia).toLowerCase() === 'alta' ? 'alta' : ''}">${esc(p.urgencia)}</span>
-                  </div>
-                  <div style="font-size:14px; font-weight:800; color:#f4f4f5; margin-top:4px;">${esc(p.titulo)}</div>
-                  <div style="font-size:12px; color:#34d399; font-weight:700;">Impacto: ${esc(p.impacto_estimado)}</div>
-                  <div style="font-size:12.5px; color:#d4d4d8; line-height:1.45;">${esc(p.como_executar)}</div>
-                </div>
-              `).join('')}
-            </div>
-          </div>
-        ` : ''}
-
-        <div class="ins-grid-2">
-          <div class="ins-card">
-            <div class="ins-card-title"><i data-lucide="pie-chart"></i><span>Mix de Canais & Comissão Estimada Apps</span></div>
-            ${canais.map(c => `
-              <div class="ins-bar-row">
-                <div class="ins-bar-head">
-                  <span>${esc(c.canal)} (${c.pedidos} ped. • ${c.pct_pedidos}%)</span>
-                  <span>${esc(moeda(c.faturamento))}</span>
-                </div>
-                <div class="ins-bar-track"><div class="ins-bar-fill" style="width:${Math.round((c.pedidos / maxPedidosCanal) * 100)}%;"></div></div>
-              </div>
-            `).join('')}
-            <div style="margin-top:12px; font-size:12px; color:#9ca3af;">
-              Comissão estimada em marketplaces no período: <strong style="color:#fbbf24;">${esc(moeda(m.vendas.comissao_marketplaces_estimada))}</strong>
-            </div>
-          </div>
-
-          <div class="ins-card">
-            <div class="ins-card-title"><i data-lucide="bar-chart-3"></i><span>Volume de Pedidos por Dia da Semana</span></div>
-            ${diasSem.map(d => `
-              <div class="ins-bar-row">
-                <div class="ins-bar-head">
-                  <span>${esc(d.dia)}</span>
-                  <span>${d.pedidos} pedido(s) • ${esc(moeda(d.faturamento))}</span>
-                </div>
-                <div class="ins-bar-track"><div class="ins-bar-fill" style="width:${Math.round((d.pedidos / maxDia) * 100)}%;"></div></div>
+          <div class="ins-folder-section">
+            <div class="ins-folder-title"><i data-lucide="target"></i><span>Prioridades da Semana</span></div>
+            ${prios.map(p => `
+              <div class="ins-prio-mini">
+                <div style="font-size:12.5px; font-weight:800;">${esc(p.titulo)}</div>
+                <div style="font-size:11.5px; color:#34d399; font-weight:700;">${esc(p.impacto_estimado)}</div>
+                <div style="font-size:12px; color:#d4d4d8;">${esc(p.como_executar)}</div>
               </div>
             `).join('')}
           </div>
-        </div>
-      `;
-    } else if (state.tab === 'financeiro') {
-      const finAi = (analise && analise.financeiro) || null;
-      const fin = m.financeiro || {};
-      const luc = m.lucratividade || {};
-      const cats = fin.por_categoria || [];
-      const maxCat = Math.max(1, ...cats.map(c => c.total));
-
-      el.innerHTML = `
-        ${promptCta}
-        ${finAi ? `
-          <div class="ins-card" style="margin-bottom:16px;">
-            <div class="ins-card-title"><i data-lucide="wallet"></i><span>Diagnóstico Financeiro Executivo</span></div>
-            <p style="font-size:13.5px; color:#f4f4f5; line-height:1.5; margin:0 0 12px;">${esc(finAi.diagnostico)}</p>
-            <div class="ins-grid-2" style="margin-bottom:0;">
-              <div>
-                <div style="font-size:12px; font-weight:800; color:#fbbf24; margin-bottom:6px;">INDICADORES-CHAVE</div>
-                ${renderLista(finAi.indicadores_chave)}
-              </div>
-              <div>
-                <div style="font-size:12px; font-weight:800; color:#fca5a5; margin-bottom:6px;">ALERTAS DE CAIXA</div>
-                ${renderLista(finAi.alertas)}
-              </div>
-            </div>
-          </div>
-
-          <div class="ins-card" style="margin-bottom:16px;">
-            <div class="ins-card-title"><i data-lucide="trending-up"></i><span>Plano de Lucratividade & Economia</span></div>
-            <div class="ins-grid-2" style="margin-bottom:0;">
-              ${(finAi.acoes_lucratividade || []).map(a => `
-                <div class="ins-prio-card">
-                  <div style="font-size:14px; font-weight:800;">${esc(a.titulo)}</div>
-                  <div style="font-size:12px; color:#34d399; font-weight:700;">Ganho est.: ${esc(a.economia_ou_ganho)}</div>
-                  <div style="font-size:12.5px; color:#d4d4d8;">${esc(a.descricao)}</div>
-                </div>
-              `).join('')}
-            </div>
-          </div>
         ` : ''}
-
-        <div class="ins-grid-2">
-          <div class="ins-card">
-            <div class="ins-card-title"><i data-lucide="layers"></i><span>Composição de Custos Mapeados</span></div>
+        <div class="ins-folder-section">
+          <div class="ins-folder-title"><i data-lucide="bar-chart-3"></i><span>Volume por Dia da Semana</span></div>
+          ${dias.map(d => `
             <div class="ins-bar-row">
-              <div class="ins-bar-head"><span>Boletos / Fornecedores no período</span><span>${esc(moeda(luc.custo_boletos_fornecedores))}</span></div>
+              <div class="ins-bar-head"><span>${esc(d.dia)}</span><span>${d.pedidos} ped. • ${esc(moeda(d.faturamento))}</span></div>
+              <div class="ins-bar-track"><div class="ins-bar-fill" style="width:${Math.round((d.pedidos / maxD) * 100)}%;"></div></div>
             </div>
-            <div class="ins-bar-row">
-              <div class="ins-bar-head"><span>Entregadores (taxas repasse)</span><span>${esc(moeda(luc.custo_entregas_motoboys))}</span></div>
-            </div>
-            <div class="ins-bar-row">
-              <div class="ins-bar-head"><span>Equipe (diárias lançadas)</span><span>${esc(moeda(luc.custo_equipe_diarias))}</span></div>
-            </div>
-            <div style="border-top:1px solid #272a33; margin-top:10px; padding-top:10px; display:flex; justify-content:space-between; font-weight:800; color:#fbbf24;">
-              <span>Atrasado: ${esc(moeda(fin.atrasado_total))}</span>
-              <span>Vence 7d: ${esc(moeda(fin.vencendo_7d_total))}</span>
-            </div>
-          </div>
-
-          <div class="ins-card">
-            <div class="ins-card-title"><i data-lucide="receipt"></i><span>Contas a Pagar por Categoria</span></div>
-            ${cats.length ? cats.map(c => `
-              <div class="ins-bar-row">
-                <div class="ins-bar-head"><span>${esc(c.categoria)} (${c.qtd})</span><span>${esc(moeda(c.total))}</span></div>
-                <div class="ins-bar-track"><div class="ins-bar-fill" style="width:${Math.round((c.total / maxCat) * 100)}%;"></div></div>
-              </div>
-            `).join('') : '<p style="font-size:12.5px; color:#71717a; margin:0;">Sem contas registradas neste período.</p>'}
-          </div>
-        </div>
-      `;
-    } else if (state.tab === 'marketing') {
-      const mktAi = (analise && analise.marketing) || null;
-      const itens = (m.vendas && m.vendas.top_itens) || [];
-      const bairros = (m.vendas && m.vendas.top_bairros) || [];
-
-      el.innerHTML = `
-        ${promptCta}
-        ${mktAi ? `
-          <div class="ins-card" style="margin-bottom:16px;">
-            <div class="ins-card-title"><i data-lucide="megaphone"></i><span>Diagnóstico de Marketing & Aquisição</span></div>
-            <p style="font-size:13.5px; color:#f4f4f5; line-height:1.5; margin:0 0 12px;">${esc(mktAi.diagnostico)}</p>
-            <div class="ins-grid-2" style="margin-bottom:0;">
-              <div>
-                <div style="font-size:12px; font-weight:800; color:#fbbf24; margin-bottom:6px;">MIGRAÇÃO PARA CANAL PRÓPRIO</div>
-                ${renderLista(mktAi.canais_e_migracao)}
-              </div>
-              <div>
-                <div style="font-size:12px; font-weight:800; color:#60a5fa; margin-bottom:6px;">OPORTUNIDADES EM DIAS/HORÁRIOS FRACOS</div>
-                ${renderLista(mktAi.horarios_e_dias_fracos)}
-              </div>
-            </div>
-          </div>
-
-          <div class="ins-card" style="margin-bottom:16px;">
-            <div class="ins-card-title"><i data-lucide="sparkles"></i><span>Campanhas Prontas para Rodar</span></div>
-            <div class="ins-grid-2" style="margin-bottom:0;">
-              ${(mktAi.campanhas_prontas || []).map((c, idx) => `
-                <div class="ins-prio-card">
-                  <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                    <span class="ins-tag green">${esc(c.quando_rodar)}</span>
-                    <button type="button" class="btn btn-secondary btn-sm" onclick="window.InsightsModule.copiarCampanha(${idx})">
-                      <i data-lucide="copy"></i><span>Copiar Texto</span>
-                    </button>
-                  </div>
-                  <div style="font-size:14px; font-weight:800; margin-top:4px;">${esc(c.titulo)}</div>
-                  <div style="font-size:12px; color:#a1a1aa;"><strong>Oferta:</strong> ${esc(c.oferta)}</div>
-                  <div class="ins-campanha-copy" id="insCampanhaTxt_${idx}">${esc(c.texto_pronto_whatsapp_insta)}</div>
-                </div>
-              `).join('')}
-            </div>
-          </div>
-        ` : ''}
-
-        <div class="ins-grid-2">
-          <div class="ins-card">
-            <div class="ins-card-title"><i data-lucide="utensils"></i><span>Itens Mais Pedidos no Período</span></div>
-            ${itens.length ? `<ul class="ins-list-clean">${itens.map(i => `<li><strong>${esc(i.nome)}</strong> — ${i.qtd} un. (${esc(moeda(i.receita))})</li>`).join('')}</ul>` : '<p style="font-size:12.5px; color:#71717a; margin:0;">Sem detalhamento de itens no período.</p>'}
-          </div>
-          <div class="ins-card">
-            <div class="ins-card-title"><i data-lucide="map-pin"></i><span>Top Bairros por Volume</span></div>
-            ${bairros.length ? `<ul class="ins-list-clean">${bairros.map(b => `<li><strong>${esc(b.bairro)}</strong> — ${b.pedidos} entrega(s) • taxa média ${esc(moeda(b.taxa_media))}</li>`).join('')}</ul>` : '<p style="font-size:12.5px; color:#71717a; margin:0;">Sem bairros mapeados no período.</p>'}
-          </div>
-        </div>
-      `;
-    } else if (state.tab === 'operacao') {
-      const opAi = (analise && analise.operacao_equipe) || null;
-      const eq = m.equipe || {};
-      const comp = m.compras || {};
-
-      el.innerHTML = `
-        ${promptCta}
-        ${opAi ? `
-          <div class="ins-card" style="margin-bottom:16px;">
-            <div class="ins-card-title"><i data-lucide="users"></i><span>Diagnóstico Operacional & Equipe</span></div>
-            <p style="font-size:13.5px; color:#f4f4f5; line-height:1.5; margin:0 0 12px;">${esc(opAi.diagnostico)}</p>
-            <div class="ins-grid-3" style="margin-bottom:0;">
-              <div class="ins-prio-card">
-                <div style="font-size:12px; font-weight:800; color:#fbbf24;">ESCALA & EQUIPE</div>
-                ${renderLista(opAi.escala_e_produtividade)}
-              </div>
-              <div class="ins-prio-card">
-                <div style="font-size:12px; font-weight:800; color:#60a5fa;">ENTREGAS & LOGÍSTICA</div>
-                ${renderLista(opAi.entregas_e_logistica)}
-              </div>
-              <div class="ins-prio-card">
-                <div style="font-size:12px; font-weight:800; color:#34d399;">ESTOQUE & COMPRAS</div>
-                ${renderLista(opAi.estoque_e_compras)}
-              </div>
-            </div>
-          </div>
-        ` : ''}
-
-        <div class="ins-grid-2">
-          <div class="ins-card">
-            <div class="ins-card-title"><i data-lucide="calendar-days"></i><span>Resumo de Equipe & Diárias</span></div>
-            <ul class="ins-list-clean">
-              <li>Colaboradores ativos cadastrados: <strong>${eq.funcionarios_ativos || 0}</strong></li>
-              <li>Diárias lançadas no período: <strong>${eq.diarias_periodo_qtd || 0}</strong> (${esc(moeda(eq.custo_diarias_periodo))})</li>
-              <li>Saldo total em aberto com equipe: <strong style="color:#fbbf24;">${esc(moeda(eq.a_pagar_geral_equipe))}</strong></li>
-              <li>Alocações programadas próximos 7 dias: <strong>${eq.escala_proximos_7d_alocacoes || 0}</strong></li>
-            </ul>
-          </div>
-          <div class="ins-card">
-            <div class="ins-card-title"><i data-lucide="shopping-cart"></i><span>Compras & Insumos em Alerta</span></div>
-            <ul class="ins-list-clean">
-              <li>Itens pendentes na lista de compras: <strong>${comp.itens_pendentes || 0}</strong></li>
-              <li>Itens marcados em falta: <strong style="color:${comp.itens_em_falta_qtd ? '#f87171' : '#34d399'};">${comp.itens_em_falta_qtd || 0}</strong></li>
-              ${comp.itens_em_falta && comp.itens_em_falta.length ? `<li>Em falta: <strong>${esc(comp.itens_em_falta.join(', '))}</strong></li>` : ''}
-            </ul>
-          </div>
+          `).join('')}
         </div>
       `;
     }
     refreshIcons();
   }
 
-  function copiarCampanha(idx) {
-    const el = document.getElementById(`insCampanhaTxt_${idx}`);
-    if (!el) return;
-    navigator.clipboard.writeText(el.textContent || '').then(() => toast('Texto copiado!')).catch(() => {});
-  }
-
-  function perguntarRapido(texto) {
-    const inp = document.getElementById('inpInsPergunta');
-    if (inp) inp.value = texto;
-    enviarPergunta();
+  async function enviarChip(idx) {
+    const desk = DESKS[state.especialista] || DESKS.geral;
+    const texto = desk.chips[idx];
+    if (!texto) return;
+    document.getElementById('inpInsPergunta').value = texto;
+    await enviarPergunta();
   }
 
   async function enviarPergunta(e) {
     if (e) e.preventDefault();
+    if (state.pensando) return;
     const inp = document.getElementById('inpInsPergunta');
-    const box = document.getElementById('insQaRespostaBox');
-    const btn = document.getElementById('btnInsPerguntar');
     const pergunta = (inp ? inp.value : '').trim();
-    if (!pergunta) return;
+    if (pergunta.length < 3) return;
 
-    btn.disabled = true;
-    box.style.display = 'block';
-    box.innerHTML = '<p style="font-size:13px; color:#9ca3af;">Analisando números do negócio...</p>';
+    const esp = state.especialista;
+    const desk = DESKS[esp] || DESKS.geral;
+    const historicoAnterior = state.chats[esp].slice(-6).map(m => ({ role: m.role, text: m.text }));
+
+    state.chats[esp].push({ role: 'user', text: pergunta });
+    inp.value = '';
+    state.pensando = true;
+    if (state.office) state.office.setThinking(esp);
+    atualizarBalao(desk.nome, 'Analisando os números reais para te responder...');
+    renderActiveDesk();
+
+    const btn = document.getElementById('btnInsPerguntar');
+    if (btn) btn.disabled = true;
 
     try {
       const { res, data } = await apiInsights('/api/admin/insights/perguntar', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pergunta, periodo: state.periodo })
+        body: JSON.stringify({
+          pergunta,
+          periodo: state.periodo,
+          especialista: esp,
+          historico: historicoAnterior
+        })
       });
       if (res.ok && data.success && data.resposta) {
         const r = data.resposta;
-        box.innerHTML = `
-          <div class="ins-prio-card" style="border-left-color:#10b981;">
-            <div style="font-size:13.5px; color:#f4f4f5; line-height:1.55; white-space:pre-line;">${esc(r.resposta_direta)}</div>
-            ${r.numeros_base && r.numeros_base.length ? `<div style="margin-top:8px;"><strong style="font-size:11.5px; color:#fbbf24;">DADOS-BASE:</strong>${renderLista(r.numeros_base)}</div>` : ''}
-            ${r.proximos_passos && r.proximos_passos.length ? `<div style="margin-top:8px;"><strong style="font-size:11.5px; color:#34d399;">PRÓXIMOS PASSOS:</strong>${renderLista(r.proximos_passos)}</div>` : ''}
-          </div>
-        `;
+        if (r.fala_curta_balao) state.bubbles[esp] = r.fala_curta_balao;
+        state.chats[esp].push({
+          role: 'assistant',
+          text: r.resposta_direta || 'Análise concluída.',
+          numeros_base: r.numeros_base || [],
+          proximos_passos: r.proximos_passos || [],
+          texto_pronto: r.texto_pronto || ''
+        });
       } else {
-        box.innerHTML = `<p style="font-size:13px; color:#f87171;">${esc(data.message || 'Erro ao consultar.')}</p>`;
+        state.chats[esp].push({
+          role: 'assistant',
+          text: data.message || 'Não consegui consultar agora. Tente novamente.'
+        });
       }
     } catch (_) {
-      box.innerHTML = '<p style="font-size:13px; color:#f87171;">Erro de conexão ao consultar.</p>';
+      state.chats[esp].push({
+        role: 'assistant',
+        text: 'Erro de conexão com o escritório.'
+      });
     } finally {
-      btn.disabled = false;
+      state.pensando = false;
+      if (state.office) state.office.setThinking(null);
+      if (btn) btn.disabled = false;
+      renderActiveDesk();
     }
+  }
+
+  function copiarTextoPronto(idx) {
+    const el = document.getElementById(`insReadyTxt_${idx}`);
+    if (!el) return;
+    navigator.clipboard.writeText(el.textContent || '').then(() => toast('Texto copiado!')).catch(() => {});
   }
 
   function logout() {
@@ -613,11 +832,11 @@
     realizarLoginAdmin,
     autenticarSenha,
     selecionarPeriodo,
-    selecionarTab,
+    selecionarEspecialista,
     gerarAnalise,
-    copiarCampanha,
-    perguntarRapido,
+    enviarChip,
     enviarPergunta,
+    copiarTextoPronto,
     logout
   };
 

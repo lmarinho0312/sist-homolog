@@ -289,7 +289,7 @@ async function perguntarInsights(req, res) {
   try {
     if (!(await exigirSenhaInsights(req, res))) return;
     const ip = getClientIpSafe(req);
-    const rl = checkBucket(`ins_ask_${ip}`, 20, 10 * 60 * 1000);
+    const rl = checkBucket(`ins_ask_${ip}`, 45, 10 * 60 * 1000);
     if (!rl.allowed) {
       return res.json(429, {
         success: false,
@@ -297,25 +297,36 @@ async function perguntarInsights(req, res) {
       });
     }
 
-    const { pergunta, periodo = '30d' } = req.body || {};
+    const { pergunta, periodo = '30d', especialista = 'geral', historico = [] } = req.body || {};
     const cleanPergunta = String(pergunta || '').trim();
     if (!cleanPergunta || cleanPergunta.length < 3) {
       return res.json(400, { success: false, message: 'Digite uma pergunta estratégica para análise.' });
     }
 
+    const validEspecialistas = new Set(['geral', 'financeiro', 'marketing', 'operacao']);
+    const cleanEspecialista = validEspecialistas.has(String(especialista || '').toLowerCase())
+      ? String(especialista).toLowerCase()
+      : 'geral';
+
     const db = getDb();
     await ensureInsightsTables(db);
 
     const metricas = await coletarMetricasNegocio(db, { periodo });
-    const resposta = await responderPerguntaEstrategica(metricas, cleanPergunta);
+    const resposta = await responderPerguntaEstrategica(metricas, cleanPergunta, {
+      especialista: cleanEspecialista,
+      historico
+    });
 
     return res.json(200, {
       success: true,
       periodo: metricas.periodo,
+      especialista: cleanEspecialista,
       resposta: {
+        fala_curta_balao: resposta.fala_curta_balao || '',
         resposta_direta: resposta.resposta_direta || '',
         numeros_base: Array.isArray(resposta.numeros_base) ? resposta.numeros_base : [],
-        proximos_passos: Array.isArray(resposta.proximos_passos) ? resposta.proximos_passos : []
+        proximos_passos: Array.isArray(resposta.proximos_passos) ? resposta.proximos_passos : [],
+        texto_pronto: resposta.texto_pronto || ''
       }
     });
   } catch (error) {

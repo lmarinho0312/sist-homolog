@@ -21,6 +21,14 @@ function somarDiasIso(isoDate, dias) {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
 }
 
+function obterInicioSemanaSegunda(isoDate) {
+  const m = String(isoDate || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return isoDate;
+  const dt = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0));
+  const dow = dt.getUTCDay();
+  return somarDiasIso(isoDate, dow === 0 ? -6 : (1 - dow));
+}
+
 function obterIntervaloPeriodo(periodo = '30d') {
   const hoje = hojeBrasilia();
   const clean = String(periodo || '30d').toLowerCase();
@@ -104,6 +112,9 @@ async function coletarMetricasNegocio(db, { periodo = '30d' } = {}) {
   const { data_inicio: dtIni, data_fim: dtFim } = range;
   const dataLimite7d = somarDiasIso(dtFim, 7);
   const dataInicioTs = `${dtIni} 00:00:00`;
+  const hojeBrt = hojeBrasilia();
+  const inicioSemanaAtual = obterInicioSemanaSegunda(hojeBrt);
+  const fimSemanaAtual = somarDiasIso(inicioSemanaAtual, 6);
 
   const [
     pedidosRows,
@@ -114,7 +125,8 @@ async function coletarMetricasNegocio(db, { periodo = '30d' } = {}) {
     funcionariosRows,
     diariasPeriodoRows,
     diariasPendentesGeral,
-    escalaProximaRows
+    escalaProximaRows,
+    escalaSemanaAtualRows
   ] = await Promise.all([
     safeQuery(db, `
       SELECT id, numero_pedido, status, origem, grupo, bairro, taxa_entrega, texto_bruto, data_inicio, data_fim, criado_em
@@ -159,7 +171,13 @@ async function coletarMetricasNegocio(db, { periodo = '30d' } = {}) {
       SELECT data, status, turno
       FROM funcionarios_escala
       WHERE data BETWEEN ? AND ?
-    `, [dtFim, somarDiasIso(dtFim, 6)])
+    `, [dtFim, somarDiasIso(dtFim, 6)]),
+    safeQuery(db, `
+      SELECT e.data, e.turno, e.status, f.nome as funcionario_nome, f.valor_diaria
+      FROM funcionarios_escala e
+      JOIN funcionarios f ON e.funcionario_id = f.id
+      WHERE f.ativo = 1 AND e.data BETWEEN ? AND ?
+    `, [inicioSemanaAtual, fimSemanaAtual])
   ]);
 
   // ── 1. ANÁLISE DE PEDIDOS & VENDAS ──────────────────────────────────────────
@@ -415,6 +433,23 @@ async function coletarMetricasNegocio(db, { periodo = '30d' } = {}) {
     else equipePendentePeriodo += val;
   }
 
+  let semTotalAloc = 0;
+  let semTurnosPagos = 0;
+  let semCustoPrevisto = 0;
+  let semConfirmados = 0;
+  let semPendentes = 0;
+  for (const row of escalaSemanaAtualRows) {
+    if (row.turno === 'folga' || row.status === 'folga' || row.status === 'falta') continue;
+    semTotalAloc += 1;
+    const vd = Number(row.valor_diaria || 0);
+    if (vd > 0) {
+      semTurnosPagos += 1;
+      semCustoPrevisto += vd;
+    }
+    if (row.status === 'confirmado') semConfirmados += 1;
+    else semPendentes += 1;
+  }
+
   // ── 5. RESUMO DE LUCRATIVIDADE ESTIMADA ─────────────────────────────────────
   const custoTotalMapeado = finBoletosNoPeriodo + totalTaxasEntrega + equipeCustoPeriodo;
   const resultadoOperacional = faturamentoBruto - custoTotalMapeado;
@@ -468,12 +503,27 @@ async function coletarMetricasNegocio(db, { periodo = '30d' } = {}) {
     },
     equipe: {
       funcionarios_ativos: (funcionariosRows || []).length,
+      equipe_nomes: (funcionariosRows || []).map(f => ({
+        nome: f.nome,
+        funcao: f.funcao || 'Equipe',
+        valor_diaria: round2(f.valor_diaria)
+      })),
       diarias_periodo_qtd: (diariasPeriodoRows || []).length,
       custo_diarias_periodo: round2(equipeCustoPeriodo),
       diarias_pagas_periodo: round2(equipePagoPeriodo),
       diarias_pendentes_periodo: round2(equipePendentePeriodo),
       a_pagar_geral_equipe: round2((diariasPendentesGeral && diariasPendentesGeral.total) || 0),
-      escala_proximos_7d_alocacoes: (escalaProximaRows || []).filter(e => e.turno !== 'folga' && e.status !== 'falta').length
+      escala_proximos_7d_alocacoes: (escalaProximaRows || []).filter(e => e.turno !== 'folga' && e.status !== 'falta').length,
+      escala_semana_atual: {
+        data_inicio: inicioSemanaAtual,
+        data_fim: fimSemanaAtual,
+        total_alocacoes: semTotalAloc,
+        turnos_pagos: semTurnosPagos,
+        custo_previsto_semana: round2(semCustoPrevisto),
+        confirmados_qtd: semConfirmados,
+        pendentes_qtd: semPendentes,
+        media_por_turno: round2(semTotalAloc / 14)
+      }
     },
     lucratividade: {
       receita_bruta: round2(faturamentoBruto),
@@ -763,53 +813,168 @@ ${JSON.stringify(metricas)}`;
   };
 }
 
-/**
- * Responde pergunta livre dos sócios baseada nos números reais do período.
- */
-async function responderPerguntaEstrategica(metricas, pergunta) {
-  const cleanPergunta = String(pergunta || '').trim();
-  const prompt = `Você é o Consultor Estratégico e Financeiro do restaurante Ao Ponto Carnes.
-Responda à pergunta do sócio abaixo com base EXCLUSIVA nos dados reais fornecidos.
-Seja direto, prático, focado em lucro e sem usar emojis.
+const ESPECIALISTAS_CONFIG = {
+  financeiro: {
+    id: 'financeiro',
+    nome: 'Helena',
+    cargo: 'Diretora Financeira (CFO)',
+    foco: 'fluxo de caixa, margem real, boletos atrasados ou vencendo em 7 dias, custos de entregadores, folha de diárias da equipe e cortes práticos de desperdício'
+  },
+  marketing: {
+    id: 'marketing',
+    nome: 'Rafael',
+    cargo: 'Estrategista de Marketing & Vendas (CMO)',
+    foco: 'mix de canais (reduzir comissão de iFood/99Food migrando para CardápioWeb), dias e horários fracos, aumento de ticket médio, top itens/bairros e criação de textos prontos para WhatsApp e Instagram'
+  },
+  operacao: {
+    id: 'operacao',
+    nome: 'Bruno',
+    cargo: 'Chefe de Operação & Escala (COO)',
+    foco: 'escala semanal em 2 turnos (Manhã e Noite), média de pessoas por turno, custo previsto de diárias (R$ 70/turno e sócios a R$ 0), tempo médio de entrega e reposição de estoque em falta'
+  },
+  geral: {
+    id: 'geral',
+    nome: 'Diretoria Integrada',
+    cargo: 'Mesa Executiva Ao Ponto',
+    foco: 'visão consolidada de lucro, financeiro, marketing e operação para decidir a melhor jogada prática da semana'
+  }
+};
 
-Retorne APENAS JSON válido neste formato:
-{
-  "resposta_direta": "Resposta clara e objetiva em 1 a 3 parágrafos curtos, citando números reais.",
-  "numeros_base": ["dado real 1 usado na resposta", "dado real 2"],
-  "proximos_passos": ["ação prática 1", "ação prática 2", "ação prática 3"]
+function limparHistoricoChat(historico) {
+  if (!Array.isArray(historico)) return [];
+  return historico
+    .slice(-6)
+    .map(m => ({
+      role: m && m.role === 'user' ? 'Sócio' : 'Especialista',
+      text: String((m && m.text) || '').trim().slice(0, 600)
+    }))
+    .filter(m => m.text.length > 0);
 }
 
-PERGUNTA DO SÓCIO:
+/**
+ * Responde pergunta livre ou conversa em múltiplos turnos com o especialista do Escritório Virtual.
+ */
+async function responderPerguntaEstrategica(metricas, pergunta, { especialista = 'geral', historico = [] } = {}) {
+  const cleanPergunta = String(pergunta || '').trim();
+  const cleanEsp = ESPECIALISTAS_CONFIG[especialista] ? especialista : 'geral';
+  const persona = ESPECIALISTAS_CONFIG[cleanEsp];
+  const hist = limparHistoricoChat(historico);
+
+  const histBloco = hist.length
+    ? `\nHISTÓRICO RECENTE DA CONVERSA NO ESCRITÓRIO:\n${hist.map(h => `- ${h.role}: ${h.text}`).join('\n')}\n`
+    : '';
+
+  const prompt = `Você é ${persona.nome}, ${persona.cargo} da churrascaria e steakhouse Ao Ponto Carnes (Teresópolis/RJ).
+Estamos em uma reunião prática no escritório com os donos. Responda diretamente como ${persona.nome}, focando especialmente em: ${persona.foco}.
+Baseie-se EXCLUSIVAMENTE nos dados reais fornecidos abaixo. Seja direto, prático, humano, natural, focado em resultado e NÃO use emojis.
+
+Retorne APENAS JSON válido neste formato exato:
+{
+  "fala_curta_balao": "Frase bem curta (máx 75 caracteres) resumindo sua conclusão para aparecer no balão do personagem.",
+  "resposta_direta": "Resposta clara, direta e conversacional como um especialista na frente do sócio, citando valores reais em R$ e % (1 a 3 parágrafos curtos).",
+  "numeros_base": ["dado real 1 citado", "dado real 2 citado"],
+  "proximos_passos": ["ação prática 1", "ação prática 2"],
+  "texto_pronto": "Opcional: mensagem pronta para o dono copiar e enviar no WhatsApp/Instagram ou aviso de equipe se fizer sentido para a pergunta, senão string vazia"
+}
+${histBloco}
+PERGUNTA ATUAL DO SÓCIO:
 "${cleanPergunta}"
 
 DADOS REAIS DO NEGÓCIO (${metricas.periodo_label}):
 ${JSON.stringify(metricas)}`;
 
-  const aiRes = await chamarGeminiJson({ prompt, temperature: 0.3, timeoutMs: 22000 });
+  const aiRes = await chamarGeminiJson({ prompt, temperature: 0.35, timeoutMs: 22000 });
   if (aiRes.success && aiRes.data && aiRes.data.resposta_direta) {
     return {
-      ...aiRes.data,
+      fala_curta_balao: String(aiRes.data.fala_curta_balao || '').trim().slice(0, 90),
+      resposta_direta: String(aiRes.data.resposta_direta || '').trim(),
+      numeros_base: Array.isArray(aiRes.data.numeros_base) ? aiRes.data.numeros_base : [],
+      proximos_passos: Array.isArray(aiRes.data.proximos_passos) ? aiRes.data.proximos_passos : [],
+      texto_pronto: String(aiRes.data.texto_pronto || '').trim(),
       modelo_utilizado: aiRes.modelo_utilizado || ''
     };
   }
 
-  // Fallback estruturado com dados reais
+  // Fallback estruturado por especialista com dados reais
   const v = metricas.vendas || {};
   const f = metricas.financeiro || {};
   const luc = metricas.lucratividade || {};
+  const eq = metricas.equipe || {};
+  const comp = metricas.compras || {};
+  const escSem = eq.escala_semana_atual || {};
+
+  if (cleanEsp === 'financeiro') {
+    return {
+      fala_curta_balao: f.atrasado_qtd > 0
+        ? `${f.atrasado_qtd} conta(s) atrasada(s): ${formatBrl(f.atrasado_total)}`
+        : `Resultado est.: ${formatBrl(luc.resultado_operacional_estimado)}`,
+      resposta_direta: `Olhando o caixa de ${metricas.periodo_label}: o faturamento mapeado está em ${formatBrl(v.faturamento_bruto)} contra ${formatBrl(luc.custo_total_mapeado)} em custos mapeados (boletos ${formatBrl(luc.custo_boletos_fornecedores)}, motoboys ${formatBrl(luc.custo_entregas_motoboys)} e diárias ${formatBrl(luc.custo_equipe_diarias)}). Temos ${formatBrl(f.atrasado_total)} em contas vencidas e ${formatBrl(f.vencendo_7d_total)} vencendo nos próximos 7 dias.`,
+      numeros_base: [
+        `Resultado operacional est.: ${formatBrl(luc.resultado_operacional_estimado)}`,
+        `Boletos em atraso: ${formatBrl(f.atrasado_total)} (${f.atrasado_qtd || 0})`,
+        `Vencendo em 7 dias: ${formatBrl(f.vencendo_7d_total)}`,
+        `A pagar à equipe (diárias pendentes): ${formatBrl(eq.a_pagar_geral_equipe)}`
+      ],
+      proximos_passos: [
+        'Quitar ou renegociar títulos vencidos primeiro para estancar multa e juros.',
+        'Garantir reserva de caixa para a folha da semana atual (' + formatBrl(escSem.custo_previsto_semana || 0) + ').'
+      ],
+      texto_pronto: ''
+    };
+  }
+
+  if (cleanEsp === 'marketing') {
+    const diasOrd = [...(v.por_dia_semana || [])].sort((a, b) => a.pedidos - b.pedidos);
+    const diaFraco = diasOrd[0] || { dia: 'Terça', pedidos: 0 };
+    return {
+      fala_curta_balao: `Comissão apps: ${formatBrl(v.comissao_marketplaces_estimada)}. Foco: ${diaFraco.dia}!`,
+      resposta_direta: `Em ${metricas.periodo_label}, registramos ${v.total_pedidos} pedidos com ticket médio de ${formatBrl(v.ticket_medio)}. A comissão estimada para iFood/99Food soma cerca de ${formatBrl(v.comissao_marketplaces_estimada)}. Nosso melhor caminho de lucro rápido agora é puxar giro em ${diaFraco.dia} (${diaFraco.pedidos} pedidos) e converter quem compra nos apps para o canal próprio.`,
+      numeros_base: [
+        `Ticket médio: ${formatBrl(v.ticket_medio)}`,
+        `Comissão estimada iFood/99: ${formatBrl(v.comissao_marketplaces_estimada)}`,
+        `Dia com menor movimento: ${diaFraco.dia} (${diaFraco.pedidos} pedidos)`
+      ],
+      proximos_passos: [
+        `Disparar campanha de giro para ${diaFraco.dia} às 17h45 na lista VIP.`,
+        'Enviar cupom/QR Code na sacola incentivando o próximo pedido direto no CardápioWeb.'
+      ],
+      texto_pronto: `Hoje tem Ao Ponto quentinho na sua mesa! Pedindo direto pelo nosso cardápio digital você tem condição especial nos combos de hoje e atendimento prioritário da cozinha. Peça agora e aproveite!`
+    };
+  }
+
+  if (cleanEsp === 'operacao') {
+    return {
+      fala_curta_balao: `Semana: ${escSem.total_alocacoes || 0} turnos | Média ${escSem.media_por_turno || 0}/turno`,
+      resposta_direta: `Na escala desta semana (${escSem.data_inicio || ''} a ${escSem.data_fim || ''}), temos ${escSem.total_alocacoes || 0} alocações distribuídas nos turnos Manhã e Noite (média de ${escSem.media_por_turno || 0} pessoas/turno), com custo semanal previsto de ${formatBrl(escSem.custo_previsto_semana || 0)} entre os ${escSem.turnos_pagos || 0} turnos remunerados e ${escSem.pendentes_qtd || 0} presenças ainda aguardando confirmação. Nas compras, há ${comp.itens_em_falta_qtd || 0} item(ns) marcado(s) em falta.`,
+      numeros_base: [
+        `Escala semana atual: ${formatBrl(escSem.custo_previsto_semana || 0)} (${escSem.turnos_pagos || 0} turnos pagos)`,
+        `Média na semana: ${escSem.media_por_turno || 0} pessoas/turno`,
+        `Insumos em falta: ${comp.itens_em_falta_qtd || 0}`,
+        `Tempo médio de entrega: ${v.tempo_medio_entrega_min !== null ? v.tempo_medio_entrega_min + ' min' : 'N/D'}`
+      ],
+      proximos_passos: [
+        'Confirmar as presenças na aba Escala ao final de cada turno para manter o /funcionario atualizado.',
+        comp.itens_em_falta_qtd > 0 ? `Priorizar reposição de: ${comp.itens_em_falta.slice(0, 4).join(', ')}.` : 'Manter conferência diária da lista de compras antes da abertura.'
+      ],
+      texto_pronto: ''
+    };
+  }
+
   return {
-    resposta_direta: `Considerando os dados de ${metricas.periodo_label} (${v.total_pedidos} pedidos, faturamento mapeado de ${formatBrl(v.faturamento_bruto)}, ticket médio de ${formatBrl(v.ticket_medio)}, custos mapeados de ${formatBrl(luc.custo_total_mapeado)} e contas vencidas em ${formatBrl(f.atrasado_total)}), a maior alavanca imediata de lucro está na redução da dependência de marketplaces (comissão estimada em ${formatBrl(v.comissao_marketplaces_estimada)}) e no controle rigoroso dos boletos e escala nos dias de menor fluxo.`,
+    fala_curta_balao: `Faturamento ${formatBrl(v.faturamento_bruto)} | Escala sem.: ${formatBrl(escSem.custo_previsto_semana || 0)}`,
+    resposta_direta: `Consolidando ${metricas.periodo_label}: faturamento mapeado de ${formatBrl(v.faturamento_bruto)} (${v.total_pedidos} pedidos, ticket médio ${formatBrl(v.ticket_medio)}), resultado operacional estimado em ${formatBrl(luc.resultado_operacional_estimado)}, boletos em atraso em ${formatBrl(f.atrasado_total)} e escala semanal prevista em ${formatBrl(escSem.custo_previsto_semana || 0)}. A prioridade número um é proteger margem migrando pedidos para o canal próprio e manter presenças e compras sempre em dia.`,
     numeros_base: [
       `Faturamento mapeado: ${formatBrl(v.faturamento_bruto)} (${v.total_pedidos} pedidos)`,
-      `Resultado operacional estimado: ${formatBrl(luc.resultado_operacional_estimado)}`,
+      `Resultado operacional est.: ${formatBrl(luc.resultado_operacional_estimado)}`,
       `Comissão estimada iFood/99: ${formatBrl(v.comissao_marketplaces_estimada)}`,
-      `Boletos vencendo em 7 dias: ${formatBrl(f.vencendo_7d_total)}`
+      `Escala semana atual: ${formatBrl(escSem.custo_previsto_semana || 0)}`
     ],
     proximos_passos: [
-      'Direcionar novos pedidos recorrentes para o CardápioWeb com incentivo em sacola.',
-      'Conferir semanalmente o custo de diárias na aba Escala vs volume real por dia da semana.',
-      'Revisar os maiores fornecedores no módulo Financeiro para negociar prazo.'
-    ]
+      'Direcionar clientes recorrentes de aplicativos para o CardápioWeb com incentivo em sacola.',
+      'Conferir semanalmente o custo de diárias na Escala vs faturamento por dia da semana.',
+      'Revisar boletos próximos do vencimento no módulo Financeiro.'
+    ],
+    texto_pronto: ''
   };
 }
 
