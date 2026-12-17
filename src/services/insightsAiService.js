@@ -776,9 +776,9 @@ async function gerarAnaliseEstrategica(metricas) {
 Analise EXCLUSIVAMENTE os dados reais consolidados abaixo e gere um diagnóstico prático, direto, acionável e focado em LUCRATIVIDADE, MARKETING e GESTÃO EFICIENTE para os sócios.
 
 Regras rigorosas:
-1. Nunca invente números que não estejam nos dados. Cite os valores reais em BRL e percentuais quando útil.
+1. Nunca invente, estime ou suponha números, custos, pratos, bairros ou tendências que não estejam no JSON abaixo. Se um dado estiver zerado ou ausente (ex.: CMV unitário, aluguel, despesas fora de boletos ou período sem pedidos), informe explicitamente o que está faltando no sistema para completar a conta.
 2. Linguagem executiva, clara e prática (sem jargões vagos, sem emojis).
-3. Separe claramente em: resumo geral, financeiro (margem, custos, caixa, boletos), marketing (canais, dias/horários fracos, migração para canal próprio, campanhas com texto pronto) e operação/equipe (escala, entregas, estoque/compras).
+3. Separe claramente em: resumo geral, financeiro (margem, custos, caixa, boletos), marketing (canais pagos vs próprios, tráfego pago, dias/horários fracos reais e ticket médio — sem depender de disparo manual de WhatsApp) e operação/equipe (escala, entregas, estoque/compras).
 4. Retorne APENAS JSON válido seguindo exatamente esta estrutura:
 {
   "saude_geral": {
@@ -904,6 +904,7 @@ async function responderPerguntaEstrategica(metricas, pergunta, { especialista =
   const prompt = `Você é ${persona.nome}, ${persona.cargo} da churrascaria e steakhouse Ao Ponto Carnes (Teresópolis/RJ).
 Estamos em uma reunião prática no escritório com os donos. Responda diretamente como ${persona.nome}, focando especialmente em: ${persona.foco}.
 Baseie-se EXCLUSIVAMENTE nos dados reais fornecidos abaixo. Seja direto, prático, humano, natural, focado em resultado e NÃO use emojis.
+NUNCA invente números, custos, pratos, bairros ou estatísticas fora do JSON abaixo. Se um dado estiver zerado ou não existir no sistema, diga claramente ao sócio o que falta registrar ou informar.
 
 Retorne APENAS JSON válido neste formato exato:
 {
@@ -911,7 +912,7 @@ Retorne APENAS JSON válido neste formato exato:
   "resposta_direta": "Resposta clara, direta e conversacional como um especialista na frente do sócio, citando valores reais em R$ e % (1 a 3 parágrafos curtos).",
   "numeros_base": ["dado real 1 citado", "dado real 2 citado"],
   "proximos_passos": ["ação prática 1", "ação prática 2"],
-  "texto_pronto": "Opcional: mensagem pronta para o dono copiar e enviar no WhatsApp/Instagram ou aviso de equipe se fizer sentido para a pergunta, senão string vazia"
+  "texto_pronto": "Opcional: somente se o sócio pedir um aviso/briefing pronto (ex: comunicado interno de escala ou resumo de campanha); para Rafael, NÃO entregue textinho solto de WhatsApp — priorize estrutura de tráfego pago; caso contrário, retorne string vazia"
 }
 ${histBloco}
 PERGUNTA ATUAL DO SÓCIO:
@@ -1022,35 +1023,48 @@ function gerarCampanhaTrafegoFallback(metricas, { foco, orcamento_diario, plataf
   const orcDia = Math.max(15, Number(orcamento_diario || 35));
   const dias = Math.max(3, Math.min(30, Number(duracao_dias || 7)));
   const invTotal = round2(orcDia * dias);
-  const ticket = Number(v.ticket_medio || 0) > 10 ? Number(v.ticket_medio) : 68;
-  const metaPedidos = Math.max(3, Math.ceil((invTotal * 3) / ticket));
+  const temTicketReal = Number(v.ticket_medio || 0) > 10;
+  const ticket = temTicketReal ? Number(v.ticket_medio) : 0;
+  const metaPedidos = temTicketReal ? Math.max(3, Math.ceil((invTotal * 3) / ticket)) : 0;
 
-  const diasOrd = [...(v.por_dia_semana || [])].sort((a, b) => a.pedidos - b.pedidos);
-  const diaFraco = (diasOrd[0] && diasOrd[0].dia) || 'Terça';
-  const topBairros = (v.top_bairros || []).slice(0, 4).map(b => b.bairro);
-  const bairrosTxt = topBairros.length ? topBairros.join(', ') : 'Alto, Várzea, Agriões, Tijuca';
-  const topItem = (v.top_itens && v.top_itens[0] && v.top_itens[0].nome) || 'Picanha / Churrasco na Brasa Ao Ponto';
+  const diasComDados = (v.por_dia_semana || []).filter(d => Number(d.pedidos || 0) > 0);
+  const diasOrd = [...(diasComDados.length ? diasComDados : (v.por_dia_semana || []))].sort((a, b) => a.pedidos - b.pedidos);
+  const diaFraco = diasComDados.length && diasOrd[0] ? diasOrd[0].dia : 'dias úteis (sem histórico suficiente)';
+  const topBairros = (v.top_bairros || []).slice(0, 4).map(b => b.bairro).filter(Boolean);
+  const temBairrosReais = topBairros.length > 0;
+  const bairrosTxt = temBairrosReais
+    ? topBairros.join(', ')
+    : 'raio 5 km da loja em Teresópolis (ainda sem volume suficiente de bairros nos pedidos)';
+  const topItemReal = (v.top_itens && v.top_itens[0] && v.top_itens[0].nome) ? String(v.top_itens[0].nome).trim() : '';
+  const topItem = topItemReal || 'prato carro-chefe da casa (registrar mais itens nos pedidos para personalização automática)';
+
+  const notaDadosAusentes = [];
+  if (!temTicketReal) notaDadosAusentes.push('Ticket médio real ainda sem volume suficiente no período');
+  if (!temBairrosReais) notaDadosAusentes.push('Bairros ainda sem volume suficiente nos pedidos');
+  const avisoDados = notaDadosAusentes.length ? ` Observação de dados: ${notaDadosAusentes.join('; ')}.` : '';
 
   const focoMap = {
     dia_fraco: {
-      nome: `AOPONTO | ${diaFraco.toUpperCase()} GIRO | CANAL DIRETO`,
-      obj: 'Vendas / Conversão para preencher dias fracos',
-      resumo: `Campanha calibrada para acelerar pedidos em ${diaFraco} e dias úteis usando raio local em ${bairrosTxt} e oferta com alto valor percebido no CardápioWeb.`
+      nome: `AOPONTO | ${(diasComDados.length && diasOrd[0] ? diasOrd[0].dia : 'GIRO').toUpperCase()} GIRO | CANAL DIRETO`,
+      obj: 'Vendas / Conversão para preencher dias fracos reais',
+      resumo: `Campanha calibrada para acelerar pedidos em ${diaFraco} usando segmentação em ${bairrosTxt} e oferta no CardápioWeb.${avisoDados}`
     },
     migracao: {
       nome: 'AOPONTO | CANAL PROPRIO | ZERO COMISSAO APP',
       obj: 'Conversão Direta no CardápioWeb',
-      resumo: `Reduz a dependência de iFood/99Food (comissão atual estimada em ${formatBrl(v.comissao_marketplaces_estimada)}) captando o cliente recorrente direto no cardápio digital.`
+      resumo: `Reduz a dependência de iFood/99Food (comissão atual mapeada em ${formatBrl(v.comissao_marketplaces_estimada || 0)}) captando o cliente recorrente direto no cardápio digital.${avisoDados}`
     },
     ticket_medio: {
       nome: 'AOPONTO | COMBOS BRASA | TICKET MEDIO',
-      obj: 'Vendas de Combos Família / Adicionais',
-      resumo: `Eleva o ticket médio atual (${formatBrl(ticket)}) promovendo combos completos com bebida e acompanhamento para diluir custo fixo de entrega.`
+      obj: 'Vendas de Combos / Adicionais',
+      resumo: (temTicketReal
+        ? `Eleva o ticket médio real atual (${formatBrl(ticket)}) promovendo combos completos com bebida e acompanhamento para diluir custo fixo de entrega.`
+        : 'Estrutura campanha de combos completos com bebida e acompanhamento para elevar o valor por pedido (ticket médio real ainda sem volume suficiente no período).') + avisoDados
     },
     pico_fds: {
-      nome: 'AOPONTO | SEX A DOM | LIDERANCA TERESOPOLIS',
+      nome: 'AOPONTO | HORARIOS DE PICO | TERESOPOLIS',
       obj: 'Alcance + Conversão de Pico',
-      resumo: 'Garante preferência de pedido nos horários de pico (19h–22h) destacando agilidade na entrega e corte na brasa.'
+      resumo: `Garante preferência de pedido nos horários de pico mapeados destacando agilidade na entrega e qualidade na brasa em ${bairrosTxt}.${avisoDados}`
     }
   };
   const cfg = focoMap[foco] || focoMap.dia_fraco;
@@ -1065,36 +1079,42 @@ function gerarCampanhaTrafegoFallback(metricas, { foco, orcamento_diario, plataf
     investimento_total: invTotal,
     meta_retorno_pedidos: metaPedidos,
     segmentacao: {
-      localizacao: `Teresópolis/RJ — pino na loja (raio 5 km) priorizando: ${bairrosTxt}`,
-      publico_alvo: 'Pessoas 22–55 anos moradoras em Teresópolis com interesse em churrasco, carnes nobres e delivery de comida',
-      programacao_horarios: foco === 'pico_fds' ? 'Qui a Dom das 17h30 às 22h15' : `${diaFraco} a Qui das 16h30 às 21h45`
+      localizacao: temBairrosReais
+        ? `Teresópolis/RJ — pino na loja (raio 5 km) priorizando bairros reais com pedidos: ${bairrosTxt}`
+        : 'Teresópolis/RJ — pino na loja (raio 5 km; ainda sem bairros suficientes registrados nos pedidos)',
+      publico_alvo: 'Pessoas 22–55 anos moradoras na área de entrega com interesse em churrasco, carnes e delivery',
+      programacao_horarios: foco === 'pico_fds'
+        ? 'Dias de maior movimento conforme histórico real das 17h30 às 22h15'
+        : `${diasComDados.length && diasOrd[0] ? diasOrd[0].dia : 'Seg'} a Qui das 16h30 às 21h45`
     },
     criativos: [
       {
         formato: 'Reels / Story 9:16 (10 a 15s)',
-        o_que_gravar: `Chapa/churrasqueira fumaçando com ${topItem} sendo fatiado ao ponto na tábua e embalado quentinho para saída.`,
+        o_que_gravar: `Chapa/churrasqueira em operação real com ${topItem} sendo fatiado e embalado para saída.`,
         gancho_3s: 'Bateu fome de carne na brasa hoje em Teresópolis?',
         headline: 'Ao Ponto Direto da Brasa na Sua Casa',
-        texto_principal: 'Corte nobre assado na hora, suculento e com entrega rápida pelo nosso cardápio digital próprio sem taxas extras de app.',
+        texto_principal: 'Corte assado na hora e entrega rápida direto pelo nosso CardápioWeb.',
         cta_botao: 'Pedir agora',
         destino_link: 'Link direto do CardápioWeb (Ao Ponto)'
       },
       {
         formato: 'Imagem Única / Carrossel 4:5 (Feed)',
-        o_que_gravar: 'Foto bem iluminada da marmita/combo aberto mostrando porção de carne, farofa, vinagrete e guarnição.',
-        gancho_3s: 'Combo completo com condição exclusiva no site',
+        o_que_gravar: 'Foto real e bem iluminada do combo principal montado mostrando porção, farofa e guarnição.',
+        gancho_3s: 'Combo completo direto no nosso cardápio digital',
         headline: 'Peça Direto no CardápioWeb Ao Ponto',
-        texto_principal: `Entrega rápida nos bairros ${bairrosTxt}. Clique e monte seu pedido em menos de 1 minuto.`,
+        texto_principal: temBairrosReais
+          ? `Entrega na região de ${bairrosTxt}. Clique e monte seu pedido em menos de 1 minuto.`
+          : 'Entrega local na sua região de Teresópolis. Clique e monte seu pedido direto no cardápio digital.',
         cta_botao: 'Ver Cardápio',
         destino_link: 'Link direto do CardápioWeb (Ao Ponto)'
       }
     ],
     checklist_execucao: [
       { passo: `Criar campanha na plataforma (${plataforma || 'Meta Ads'}) com objetivo de Vendas/Tráfego para o link do CardápioWeb`, concluido: false },
-      { passo: `Configurar orçamento de ${formatBrl(orcDia)}/dia por ${dias} dias e raio de 5 km em Teresópolis (${bairrosTxt})`, concluido: false },
-      { passo: 'Ativar programação de anúncios para rodar apenas perto da abertura e horário de delivery', concluido: false },
-      { passo: 'Gravar o vídeo curto na chapa/tábua (10–15s) e subir os 2 criativos configurados', concluido: false },
-      { passo: 'Revisar após 48h se o custo por clique/pedido está dentro da meta e pausar o criativo mais fraco', concluido: false }
+      { passo: `Configurar orçamento de ${formatBrl(orcDia)}/dia por ${dias} dias e segmentação em ${bairrosTxt}`, concluido: false },
+      { passo: 'Ativar programação de anúncios alinhada às faixas horárias de maior demanda mapeadas nos pedidos', concluido: false },
+      { passo: 'Gravar o vídeo curto real da cozinha/brasa (10–15s) e subir os 2 criativos configurados', concluido: false },
+      { passo: 'Revisar após 48h o custo real por pedido no painel comparado ao retorno observado no sistema', concluido: false }
     ]
   };
 }
@@ -1104,7 +1124,12 @@ async function gerarCampanhaTrafegoSubagente(metricas, { foco = 'dia_fraco', orc
   const dias = Math.max(1, Math.min(30, Number(duracao_dias || 7)));
 
   const prompt = `Você é um Subagente Especialista em Tráfego Pago Local para Restaurantes e Steakhouses (delegado por Rafael, CMO do Ao Ponto Carnes em Teresópolis/RJ).
-Seu objetivo é entregar uma campanha PRONTA PARA EXECUTAR DO PONTO A AO PONTO B na plataforma escolhida, usando os dados reais abaixo. Não use emojis.
+Seu objetivo é entregar uma campanha PRONTA PARA EXECUTAR DO PONTO A AO PONTO B na plataforma escolhida, usando EXCLUSIVAMENTE os dados reais abaixo. Não use emojis.
+
+REGRAS DE VERDADE OPERACIONAL:
+- Use EXCLUSIVAMENTE os bairros, dias da semana, faixas horárias, itens mais vendidos, ticket médio e canais presentes no JSON abaixo.
+- Se 'top_bairros', 'top_itens' ou 'ticket_medio' estiverem vazios/zerados, NÃO invente números, pratos ou bairros — use raio local genérico da loja e sinalize no 'resumo_estrategia' qual dado operacional ainda precisa ser alimentado no sistema.
+- Evite destacar produtos cujos insumos apareçam em 'compras_pendentes_urgentes'.
 
 PARÂMETROS SOLICITADOS:
 - Plataforma: ${plataforma}
@@ -1118,20 +1143,20 @@ Retorne APENAS JSON válido neste formato exato:
   "plataforma": "${plataforma}",
   "nome_campanha": "Nome técnico curto para organizar no gerenciador",
   "objetivo_plataforma": "Objetivo exato dentro da plataforma (ex: Vendas / Conversão / Pesquisa Local)",
-  "resumo_estrategia": "Explicação prática em 2 frases focada em ROI e pedidos",
+  "resumo_estrategia": "Explicação prática em 2 frases focada em ROI e pedidos baseada nos dados reais",
   "orcamento_diario": ${orcDia},
   "duracao_dias": ${dias},
   "investimento_total": ${round2(orcDia * dias)},
-  "meta_retorno_pedidos": 10,
+  "meta_retorno_pedidos": 0,
   "segmentacao": {
-    "localizacao": "Raio e bairros reais prioritários de Teresópolis",
+    "localizacao": "Raio da loja e bairros reais presentes em top_bairros (se vazio, indicar raio 5 km da loja sem inventar bairros)",
     "publico_alvo": "Idade, interesses e comportamento local",
-    "programacao_horarios": "Dias e horários exatos para rodar o anúncio"
+    "programacao_horarios": "Dias e horários exatos baseados em por_dia_semana e faixas_horarias reais"
   },
   "criativos": [
     {
       "formato": "Ex: Reels / Story 9:16 (10 a 15s)",
-      "o_que_gravar": "Cena prática da cozinha/brasa que a própria equipe grava com o celular",
+      "o_que_gravar": "Cena prática real da cozinha/brasa destacando item real de top_itens (ou corte principal se vazio)",
       "gancho_3s": "Frase na tela ou falada nos 3 primeiros segundos",
       "headline": "Título curto do anúncio",
       "texto_principal": "Texto curto e direto de anúncio",
@@ -1156,9 +1181,11 @@ ${JSON.stringify({
     comissao_marketplaces_estimada: metricas.vendas?.comissao_marketplaces_estimada,
     por_canal: metricas.vendas?.por_canal,
     por_dia_semana: metricas.vendas?.por_dia_semana,
+    faixas_horarias: metricas.vendas?.faixas_horarias,
     top_itens: metricas.vendas?.top_itens,
     top_bairros: metricas.vendas?.top_bairros
-  }
+  },
+  compras_pendentes_urgentes: metricas.compras?.itens_urgentes || []
 })}`;
 
   const aiRes = await chamarGeminiJson({ prompt, temperature: 0.35, timeoutMs: 22000 });
@@ -1190,14 +1217,22 @@ ${JSON.stringify({
 const CHAVE_DIA_UTC = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sab'];
 const LABEL_DIA_CURTO = { dom: 'Dom', seg: 'Seg', ter: 'Ter', qua: 'Qua', qui: 'Qui', sex: 'Sex', sab: 'Sáb' };
 
-function gerarEscalaDeterministica(diasSemana, funcs, prevTendencyMap, mediaAlvo = 3.5) {
+function gerarEscalaDeterministica(diasSemana, funcs, prevTendencyMap, mediaAlvo = 3.5, demandaPorDia = null) {
   const alocacoes = [];
   const usedKey = new Set();
   const contagemPessoa = new Map(funcs.map(f => [Number(f.id), 0]));
 
+  const valsDemanda = demandaPorDia ? Object.values(demandaPorDia).map(n => Number(n || 0)) : [];
+  const totalDemanda = valsDemanda.reduce((s, n) => s + n, 0);
+  const medianaDemanda = totalDemanda > 0
+    ? [...valsDemanda].sort((a, b) => a - b)[Math.floor(valsDemanda.length / 2)]
+    : 0;
+
   for (const dia of diasSemana) {
-    const isFds = dia.dia_semana === 'sex' || dia.dia_semana === 'sab' || dia.dia_semana === 'dom';
-    const targetDay = isFds ? Math.ceil(mediaAlvo) : Math.floor(mediaAlvo);
+    const isPicoReal = totalDemanda > 0
+      ? Number((demandaPorDia && demandaPorDia[dia.dia_semana]) || 0) >= medianaDemanda && Number((demandaPorDia && demandaPorDia[dia.dia_semana]) || 0) > 0
+      : (dia.dia_semana === 'sex' || dia.dia_semana === 'sab' || dia.dia_semana === 'dom');
+    const targetDay = isPicoReal ? Math.ceil(mediaAlvo) : Math.floor(mediaAlvo);
 
     for (const turno of ['manha', 'noite']) {
       // Ordenar candidatos elegíveis pela disponibilidade do dia, preferência de turno da semana anterior e menor carga acumulada
@@ -1252,11 +1287,33 @@ async function elaborarEscalaInteligente(db, { data_inicio, media_alvo = 3.5, in
 
   const origIni = somarDiasIso(segDestino, -7);
   const origFim = somarDiasIso(segDestino, -1);
+  const pedidosIni = somarDiasIso(hoje, -30);
+  const recusasIni = somarDiasIso(hoje, -14);
 
-  const [funcRows, prevRows] = await Promise.all([
+  const [funcRows, prevRows, pedidosDemandaRows, recusasRows] = await Promise.all([
     safeQuery(db, `SELECT id, nome, funcao, valor_diaria, dias_disponiveis FROM funcionarios WHERE ativo = 1 ORDER BY nome ASC`),
-    safeQuery(db, `SELECT funcionario_id, data, turno, observacao FROM funcionarios_escala WHERE data BETWEEN ? AND ?`, [origIni, origFim])
+    safeQuery(db, `SELECT funcionario_id, data, turno, observacao FROM funcionarios_escala WHERE data BETWEEN ? AND ?`, [origIni, origFim]),
+    safeQuery(db, `SELECT criado_em FROM pedidos WHERE status NOT IN ('cancelado', 'descartado') AND criado_em >= ?`, [pedidosIni]),
+    safeQuery(
+      db,
+      `SELECT funcionario_id, data, turno, confirmacao_funcionario_obs
+       FROM funcionarios_escala
+       WHERE confirmacao_funcionario = 'recusado' AND data >= ?
+       ORDER BY data DESC`,
+      [recusasIni]
+    )
   ]);
+
+  const demandaPorDia = { seg: 0, ter: 0, qua: 0, qui: 0, sex: 0, sab: 0, dom: 0 };
+  for (const p of pedidosDemandaRows || []) {
+    const dt = String(p.criado_em || '').slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(dt)) {
+      const utc = new Date(`${dt}T12:00:00Z`);
+      const ch = CHAVE_DIA_UTC[utc.getUTCDay()];
+      if (ch && ch in demandaPorDia) demandaPorDia[ch] += 1;
+    }
+  }
+  const totalPedidosDemanda = Object.values(demandaPorDia).reduce((s, n) => s + n, 0);
 
   const funcs = (funcRows || []).map(f => {
     let disp = ['seg', 'ter', 'qua', 'qui', 'sex', 'sab', 'dom'];
@@ -1295,14 +1352,15 @@ Elabore uma proposta completa e prática de ESCALA SEMANAL (${segDestino} a ${do
 
 REGRAS OBRIGATÓRIAS:
 1. Use EXCLUSIVAMENTE os 'id' de funcionários listados abaixo e as datas exatas de ${segDestino} a ${domDestino}.
-2. Respeite o campo dias_disponiveis de cada funcionário (seg, ter, qua, qui, sex, sab, dom).
-3. Mire na média aproximada de ${mediaNum} pessoas por turno (ex: 3 pessoas nos dias mais calmos e 4 nos dias de pico Sex/Sáb/Dom).
+2. Respeite o campo dias_disponiveis de cada funcionário (seg, ter, qua, qui, sex, sab, dom) e considere recusas recentes abaixo.
+3. Baseie o reforço de equipe nos dados reais de demanda em DEMANDA REAL DE PEDIDOS (${totalPedidosDemanda} pedidos mapeados nos últimos 30 dias), mantendo a média aproximada de ${mediaNum} pessoas por turno (reforçar dias com maior demanda real e enxugar dias com menor giro).
 4. Sócios com valor_diaria = 0 ajudam sem custo extra de diária; equipe paga recebe R$ valor_diaria por turno (dobrar Manhã+Noite custa o dobro). Evite dobras desnecessárias, usando preferências da semana anterior.
-5. Instruções específicas do dono: "${String(instrucoes || 'Equilibrar equipe entre manhã e noite com boa cobertura no fim de semana')}".
+5. Nunca invente funcionários, dias ou demandas não presentes nos dados abaixo.
+6. Instruções específicas do dono: "${String(instrucoes || 'Equilibrar equipe entre manhã e noite com boa cobertura nos dias de maior movimento real')}".
 
 Retorne APENAS JSON válido neste formato:
 {
-  "resumo_bruno": "Resumo curto explicando o critério usado na escala",
+  "resumo_bruno": "Resumo curto explicando o critério real usado na escala",
   "alertas": ["observação operacional 1", "observação 2"],
   "alocacoes": [
     { "funcionario_id": 7, "data": "${segDestino}", "turno": "manha", "observacao": "" }
@@ -1313,7 +1371,13 @@ FUNCIONÁRIOS ATIVOS:
 ${JSON.stringify(funcs)}
 
 HISTÓRICO DA SEMANA ANTERIOR (${origIni} a ${origFim}):
-${JSON.stringify(prevRows || [])}`;
+${JSON.stringify(prevRows || [])}
+
+DEMANDA REAL DE PEDIDOS POR DIA DA SEMANA (ÚLTIMOS 30 DIAS):
+${JSON.stringify(demandaPorDia)}
+
+RECUSAS RECENTES DE FUNCIONÁRIOS (ÚLTIMOS 14 DIAS):
+${JSON.stringify(recusasRows || [])}`;
 
     const aiRes = await chamarGeminiJson({ prompt, temperature: 0.25, timeoutMs: 24000 });
     if (aiRes.success && aiRes.data && Array.isArray(aiRes.data.alocacoes)) {
@@ -1343,8 +1407,10 @@ ${JSON.stringify(prevRows || [])}`;
     }
 
     if (!alocacoesFinal.length) {
-      alocacoesFinal = gerarEscalaDeterministica(diasSemana, funcs, prevTendencyMap, mediaNum);
-      resumoBruno = `Escala semanal montada respeitando disponibilidade e histórico recente da equipe, com média alvo de ${mediaNum} pessoas por turno entre Manhã e Noite.`;
+      alocacoesFinal = gerarEscalaDeterministica(diasSemana, funcs, prevTendencyMap, mediaNum, demandaPorDia);
+      resumoBruno = totalPedidosDemanda > 0
+        ? `Escala semanal montada com base na disponibilidade real, histórico anterior da equipe e demanda observada de ${totalPedidosDemanda} pedidos nos últimos 30 dias (média alvo ${mediaNum} por turno).`
+        : `Escala semanal montada respeitando disponibilidade e histórico recente da equipe (ainda sem volume suficiente de pedidos no período para ponderar demanda por dia; média alvo ${mediaNum} por turno).`;
       alertasBruno = ['Revise e clique em Publicar para que cada colaborador confirme seu turno no app /funcionario.'];
     }
   }
