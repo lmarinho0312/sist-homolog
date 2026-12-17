@@ -19,20 +19,20 @@
       curto: 'Helena • Financeiro',
       cargo: 'Diretora Financeira (CFO)',
       chips: [
+        'O que falta lançar no sistema para fechar a margem exata?',
         'Qual o saldo real de boletos e equipe para pagar agora?',
-        'Onde posso cortar desperdício sem afetar a operação?',
         'Quanto precisamos faturar nesta semana para sobrar caixa?'
       ]
     },
     marketing: {
       id: 'marketing',
       nome: 'Rafael',
-      curto: 'Rafael • Marketing',
-      cargo: 'Estrategista de Marketing & Vendas',
+      curto: 'Rafael • Tráfego',
+      cargo: 'Estrategista de Marketing & Tráfego Pago',
       chips: [
-        'Crie uma promoção pronta para o dia mais fraco da semana',
-        'Escreva um texto curto para migrar cliente do iFood para o site',
-        'Como subir o ticket médio usando os itens que mais saem?'
+        'Qual campanha de tráfego pago rodar para o dia mais fraco?',
+        'Como segmentar Meta Ads nos melhores bairros de Teresópolis?',
+        'Quanto investir por dia em anúncios para trazer lucro real?'
       ]
     },
     operacao: {
@@ -41,8 +41,8 @@
       curto: 'Bruno • Operação',
       cargo: 'Chefe de Operação & Escala',
       chips: [
-        'Como está o custo e a média da nossa escala nesta semana?',
-        'Tem algum turno com gente sobrando ou faltando?',
+        'Quais funcionários confirmaram ou recusaram a escala?',
+        'Tem algum turno com gente sobrando ou faltando nesta semana?',
         'O que precisamos comprar ou repor com urgência no estoque?'
       ]
     }
@@ -56,6 +56,11 @@
     office: null,
     pensando: false,
     gerando: false,
+    campanhasTrafego: [],
+    trafegoGerando: false,
+    propostaEscalaBruno: null,
+    brunoGerando: false,
+    brunoPublicando: false,
     bubbles: {},
     chats: {
       geral: [],
@@ -274,7 +279,7 @@
         role: 'assistant',
         text: mAi
           ? mAi.diagnostico
-          : `Pronto para planejar as campanhas. Nos ${m.periodo_label.toLowerCase()}, registramos ${v.total_pedidos || 0} pedidos (ticket médio de ${moeda(v.ticket_medio)}). Estimo ${moeda(v.comissao_marketplaces_estimada)} indo para comissões de apps — nosso maior potencial está em puxar pedidos em ${diaFraco.dia} e converter clientes para o CardápioWeb.`,
+          : `Foco total em Tráfego Pago prático. Nos ${m.periodo_label.toLowerCase()}, tivemos ${v.total_pedidos || 0} pedidos (ticket ${moeda(v.ticket_medio)}) e comissão estimada de ${moeda(v.comissao_marketplaces_estimada)} em marketplaces. Use o Subagente de Tráfego aqui na Pasta da Mesa ao lado para gerar e acompanhar campanhas prontas para rodar no Meta Ads, Google Ads ou iFood Ads em ${diaFraco.dia} e horários estratégicos.`,
         numeros_base: [
           `Ticket médio: ${moeda(v.ticket_medio)}`,
           `Comissão est. apps: ${moeda(v.comissao_marketplaces_estimada)}`
@@ -290,9 +295,10 @@
         role: 'assistant',
         text: oAi
           ? oAi.diagnostico
-          : `Estou de olho na escala e nas compras. Nesta semana (${escSem.data_inicio || ''} a ${escSem.data_fim || ''}), temos ${escSem.total_alocacoes || 0} alocações em 2 turnos (média de ${escSem.media_por_turno || 0} pessoas/turno), com previsão de ${moeda(escSem.custo_previsto_semana || 0)} (${escSem.turnos_pagos || 0} turnos remunerados e ${escSem.pendentes_qtd || 0} presenças para confirmar). No estoque, há ${comp.itens_em_falta_qtd || 0} item(ns) marcado(s) em falta.`,
+          : `Estou monitorando escala, confirmações e estoque. Nesta semana (${escSem.data_inicio || ''} a ${escSem.data_fim || ''}), temos ${escSem.total_alocacoes || 0} alocações (média ${escSem.media_por_turno || 0}/turno, previsão ${moeda(escSem.custo_previsto_semana || 0)}). Confirmações no app /funcionario: ${escSem.func_confirmados || 0} confirmados, ${escSem.func_aguardando || 0} aguardando e ${escSem.func_recusados || 0} recusa(s). Ao lado você pode gerar e publicar a escala da próxima semana para todos confirmarem.`,
         numeros_base: [
           `Escala semana: ${escSem.total_alocacoes || 0} turnos (${moeda(escSem.custo_previsto_semana || 0)})`,
+          `Confirmações: ${escSem.func_confirmados || 0} ok • ${escSem.func_recusados || 0} recusa(s)`,
           `Insumos em falta: ${comp.itens_em_falta_qtd || 0}`
         ],
         proximos_passos: [],
@@ -337,6 +343,8 @@
 
     state.metricas = data.metricas;
     state.relatorio = data.ultimo_relatorio || null;
+
+    await carregarCampanhasTrafego();
 
     const saude = state.relatorio && state.relatorio.analise && state.relatorio.analise.saude_geral;
     if (state.office) {
@@ -648,62 +656,193 @@
         ` : ''}
       `;
     } else if (esp === 'marketing') {
-      const mAi = analise && analise.marketing;
       const canais = v.por_canal || [];
       const maxC = Math.max(1, ...canais.map(c => c.pedidos));
-      const itens = v.top_itens || [];
+      const camps = state.campanhasTrafego || [];
+      const TURNO_PT = { dia_fraco: 'Dia Fraco', migracao: 'Migração Apps', ticket_medio: 'Ticket Médio', pico_fds: 'Pico Fim de Semana' };
+
+      const campsHtml = camps.length
+        ? camps.map(c => {
+            const p = c.plano || {};
+            const seg = p.segmentacao || {};
+            const criativos = Array.isArray(p.criativos) ? p.criativos : [];
+            const chk = Array.isArray(c.checklist) ? c.checklist : [];
+            const feitos = chk.filter(x => x.concluido).length;
+            return `
+              <div class="ins-prio-mini" style="border-left-color:#f97316; margin-bottom:10px;">
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; flex-wrap:wrap;">
+                  <div>
+                    <div style="font-size:11px; color:#fb923c; font-weight:800;">${esc(c.plataforma)}</div>
+                    <div style="font-size:13px; font-weight:800; color:#f4f4f5;">${esc(c.nome_campanha)}</div>
+                  </div>
+                  <select class="ins-pill" style="padding:4px 8px; font-size:11px;" onchange="window.InsightsModule.mudarStatusCampanhaTrafego(${c.id}, this.value)">
+                    <option value="rascunho" ${c.status === 'rascunho' ? 'selected' : ''}>Rascunho</option>
+                    <option value="ativa" ${c.status === 'ativa' ? 'selected' : ''}>Ativa</option>
+                    <option value="pausada" ${c.status === 'pausada' ? 'selected' : ''}>Pausada</option>
+                    <option value="concluida" ${c.status === 'concluida' ? 'selected' : ''}>Concluída</option>
+                  </select>
+                </div>
+                <div style="font-size:11.5px; color:#34d399; font-weight:700; margin-top:4px;">
+                  ${esc(moeda(c.orcamento_diario))}/dia × ${c.duracao_dias}d = ${esc(moeda(p.investimento_total || c.orcamento_diario * c.duracao_dias))} • Meta: ${p.meta_retorno_pedidos || '--'} pedidos
+                </div>
+                <p style="font-size:12px; color:#d4d4d8; margin:6px 0;">${esc(p.resumo_estrategia || c.objetivo)}</p>
+                <div style="font-size:11.5px; color:#a1a1aa; margin-bottom:6px;">
+                  <div><strong>Local:</strong> ${esc(seg.localizacao || '')}</div>
+                  <div><strong>Horário:</strong> ${esc(seg.programacao_horarios || '')}</div>
+                </div>
+                ${criativos.length ? `
+                  <div style="background:#101218; border:1px solid #272b36; border-radius:8px; padding:8px; margin-bottom:8px;">
+                    <div style="font-size:10.5px; font-weight:800; color:#fbbf24; margin-bottom:4px;">CRIATIVO PRINCIPAL (${esc(criativos[0].formato || 'Reels/Story')})</div>
+                    <div style="font-size:11.5px; color:#e4e4e7;"><strong>Gravar:</strong> ${esc(criativos[0].o_que_gravar || '')}</div>
+                    <div style="font-size:11.5px; color:#fbbf24; margin-top:2px;"><strong>Gancho 3s:</strong> ${esc(criativos[0].gancho_3s || '')}</div>
+                    <div style="font-size:11.5px; color:#a1a1aa; margin-top:2px;"><strong>Headline:</strong> ${esc(criativos[0].headline || '')} (${esc(criativos[0].cta_botao || 'Pedir agora')})</div>
+                  </div>
+                ` : ''}
+                ${chk.length ? `
+                  <div style="margin-bottom:8px;">
+                    <div style="font-size:11px; font-weight:800; color:#9ca3af; margin-bottom:4px;">EXECUÇÃO (${feitos}/${chk.length})</div>
+                    ${chk.map((st, sIdx) => `
+                      <label style="display:flex; align-items:flex-start; gap:7px; font-size:11.5px; color:${st.concluido ? '#71717a' : '#e4e4e7'}; text-decoration:${st.concluido ? 'line-through' : 'none'}; margin-bottom:4px; cursor:pointer;">
+                        <input type="checkbox" ${st.concluido ? 'checked' : ''} onchange="window.InsightsModule.alternarChecklistTrafego(${c.id}, ${sIdx})" style="margin-top:2px;">
+                        <span>${esc(st.passo)}</span>
+                      </label>
+                    `).join('')}
+                  </div>
+                ` : ''}
+                <div style="display:flex; gap:6px; justify-content:flex-end;">
+                  <button type="button" class="btn btn-secondary btn-sm" style="padding:4px 9px; font-size:11px;" onclick="window.InsightsModule.copiarBriefingTrafego(${c.id})">Copiar Briefing</button>
+                  <button type="button" class="btn btn-secondary btn-sm" style="padding:4px 9px; font-size:11px; color:#f87171;" onclick="window.InsightsModule.excluirCampanhaTrafegoUi(${c.id})">Excluir</button>
+                </div>
+              </div>
+            `;
+          }).join('')
+        : '<p style="font-size:12px; color:#71717a; margin:0;">Nenhuma campanha gerada ainda. Acione o Subagente acima.</p>';
+
       folder.innerHTML = `
         <div class="ins-folder-section">
-          <div class="ins-folder-title"><i data-lucide="megaphone"></i><span>Canais & Comissões Est.</span></div>
+          <div class="ins-folder-title"><i data-lucide="zap"></i><span>Subagente de Tráfego Pago</span></div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:7px; margin-bottom:7px;">
+            <select id="insTrafFoco" class="ins-qa-input" style="padding:7px 9px; font-size:12px;">
+              <option value="dia_fraco">${TURNO_PT.dia_fraco}</option>
+              <option value="migracao">${TURNO_PT.migracao}</option>
+              <option value="ticket_medio">${TURNO_PT.ticket_medio}</option>
+              <option value="pico_fds">${TURNO_PT.pico_fds}</option>
+            </select>
+            <select id="insTrafPlat" class="ins-qa-input" style="padding:7px 9px; font-size:12px;">
+              <option value="Meta Ads (Instagram & Facebook)">Meta Ads (Insta/FB)</option>
+              <option value="Google Ads (Pesquisa Local)">Google Ads</option>
+              <option value="iFood Ads">iFood Ads</option>
+            </select>
+          </div>
+          <div style="display:grid; grid-template-columns:95px 1fr; gap:7px; margin-bottom:8px;">
+            <select id="insTrafOrc" class="ins-qa-input" style="padding:7px 9px; font-size:12px;">
+              <option value="25">R$ 25/dia</option>
+              <option value="35" selected>R$ 35/dia</option>
+              <option value="50">R$ 50/dia</option>
+              <option value="80">R$ 80/dia</option>
+            </select>
+            <input type="text" id="insTrafObs" class="ins-qa-input" style="padding:7px 9px; font-size:12px;" placeholder="Obs. opcional (ex: foco combo picanha)">
+          </div>
+          <button type="button" class="btn btn-gold btn-sm" style="width:100%; justify-content:center;" ${state.trafegoGerando ? 'disabled' : ''} onclick="window.InsightsModule.gerarCampanhaTrafegoUi()">
+            <i data-lucide="sparkles"></i>
+            <span>${state.trafegoGerando ? 'Subagente montando campanha...' : 'Acionar Subagente de Tráfego'}</span>
+          </button>
+        </div>
+
+        <div class="ins-folder-section">
+          <div class="ins-folder-title"><i data-lucide="list-checks"></i><span>Campanhas Ativas & Rascunhos (${camps.length})</span></div>
+          ${campsHtml}
+        </div>
+
+        <div class="ins-folder-section">
+          <div class="ins-folder-title"><i data-lucide="megaphone"></i><span>Mix de Canais & Comissão Est.</span></div>
           ${canais.map(c => `
             <div class="ins-bar-row">
               <div class="ins-bar-head"><span>${esc(c.canal)} (${c.pedidos})</span><span>${esc(moeda(c.faturamento))}</span></div>
               <div class="ins-bar-track"><div class="ins-bar-fill" style="width:${Math.round((c.pedidos / maxC) * 100)}%;"></div></div>
             </div>
           `).join('')}
-          <div style="font-size:12px; color:#fbbf24; font-weight:700; margin-top:6px;">
-            Comissão estimada apps: ${esc(moeda(v.comissao_marketplaces_estimada))}
+        </div>
+      `;
+    } else if (esp === 'operacao') {
+      const recusas = Array.isArray(escSem.recusas_detalhes) ? escSem.recusas_detalhes : [];
+      const prop = state.propostaEscalaBruno;
+      const TURNO_LBL = { manha: 'Manhã', noite: 'Noite', tarde: 'Tarde', integral: 'Integral', folga: 'Folga' };
+
+      const propostaHtml = prop ? `
+        <div class="ins-prio-mini" style="border-left-color:#3b82f6; margin-top:10px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:6px;">
+            <span style="font-size:12px; font-weight:800; color:#60a5fa;">PRÉVIA: ${esc(dataBrCurto(prop.data_inicio))} a ${esc(dataBrCurto(prop.data_fim))}</span>
+            <span style="font-size:12px; font-weight:800; color:#fbbf24;">${esc(moeda(prop.resumo?.custo_previsto_semana || 0))}</span>
           </div>
-        </div>
-        <div class="ins-folder-section">
-          <div class="ins-folder-title"><i data-lucide="utensils"></i><span>Top Itens do Cardápio</span></div>
-          ${itens.length ? `<ul class="ins-list-clean">${itens.slice(0, 6).map(i => `<li><strong>${esc(i.nome)}</strong> (${i.qtd} un.)</li>`).join('')}</ul>` : '<p style="font-size:12px; color:#71717a; margin:0;">Sem detalhamento no período.</p>'}
-        </div>
-        ${mAi && mAi.campanhas_prontas && mAi.campanhas_prontas.length ? `
-          <div class="ins-folder-section">
-            <div class="ins-folder-title"><i data-lucide="sparkles"></i><span>Campanhas Sugeridas</span></div>
-            ${mAi.campanhas_prontas.map(c => `
-              <div class="ins-prio-mini">
-                <div style="font-size:12.5px; font-weight:800;">${esc(c.titulo)}</div>
-                <div style="font-size:11.5px; color:#fbbf24;">${esc(c.quando_rodar)}</div>
-                <div style="font-size:12px; color:#d4d4d8; margin-top:3px;">${esc(c.oferta)}</div>
+          <div style="font-size:11.5px; color:#d4d4d8; margin-bottom:8px;">
+            ${esc(prop.resumo_bruno || '')} (${prop.resumo?.total_alocacoes || 0} turnos • Média ${prop.resumo?.media_por_turno || 0}/turno)
+          </div>
+          <div style="max-height:210px; overflow-y:auto; display:flex; flex-direction:column; gap:5px; margin-bottom:10px;">
+            ${(prop.por_dia || []).map(d => `
+              <div style="background:#101218; border:1px solid #262934; border-radius:8px; padding:6px 8px; font-size:11px;">
+                <div style="display:flex; justify-content:space-between; font-weight:800; color:#f4f4f5; margin-bottom:2px;">
+                  <span>${esc(d.label)}</span>
+                  <span style="color:#fbbf24;">${esc(moeda(d.custo))}</span>
+                </div>
+                <div style="color:#a1a1aa;"><strong>M:</strong> ${esc((d.manha || []).join(', ') || '-')}</div>
+                <div style="color:#a1a1aa;"><strong>N:</strong> ${esc((d.noite || []).join(', ') || '-')}</div>
               </div>
             `).join('')}
           </div>
-        ` : ''}
-      `;
-    } else if (esp === 'operacao') {
-      const equipeNomes = eq.equipe_nomes || [];
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="btn btn-gold btn-sm" style="flex:1; justify-content:center;" ${state.brunoPublicando ? 'disabled' : ''} onclick="window.InsightsModule.publicarEscalaBrunoUi()">
+              <span>${state.brunoPublicando ? 'Publicando...' : 'Publicar para Equipe Confirmar'}</span>
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="window.InsightsModule.descartarPropostaBruno()">Descartar</button>
+          </div>
+        </div>
+      ` : '';
+
       folder.innerHTML = `
         <div class="ins-folder-section">
-          <div class="ins-folder-title"><i data-lucide="calendar-days"></i><span>Escala da Semana (${esc(String(escSem.data_inicio || '').slice(5).split('-').reverse().join('/'))})</span></div>
-          <div class="ins-bar-row"><div class="ins-bar-head"><span>Custo previsto</span><span style="color:#fbbf24;">${esc(moeda(escSem.custo_previsto_semana || 0))}</span></div></div>
-          <div class="ins-bar-row"><div class="ins-bar-head"><span>Alocações / Média</span><span>${escSem.total_alocacoes || 0} turnos (${escSem.media_por_turno || 0}/turno)</span></div></div>
-          <div class="ins-bar-row"><div class="ins-bar-head"><span>Confirmados / Pendentes</span><span>${escSem.confirmados_qtd || 0} conf. • ${escSem.pendentes_qtd || 0} pend.</span></div></div>
-          <div class="ins-bar-row"><div class="ins-bar-head"><span>Tempo médio de entrega</span><span>${v.tempo_medio_entrega_min !== null ? v.tempo_medio_entrega_min + ' min' : 'N/D'}</span></div></div>
+          <div class="ins-folder-title"><i data-lucide="calendar-days"></i><span>Confirmações da Semana (${esc(dataBrCurto(escSem.data_inicio))})</span></div>
+          <div class="ins-bar-row"><div class="ins-bar-head"><span>Custo previsto / Média</span><span style="color:#fbbf24;">${esc(moeda(escSem.custo_previsto_semana || 0))} • ${escSem.media_por_turno || 0}/turno</span></div></div>
+          <div class="ins-bar-row"><div class="ins-bar-head"><span>Confirmados pelo funcionário</span><span style="color:#34d399;">${escSem.func_confirmados || 0}</span></div></div>
+          <div class="ins-bar-row"><div class="ins-bar-head"><span>Aguardando confirmação</span><span>${escSem.func_aguardando || 0}</span></div></div>
+          <div class="ins-bar-row"><div class="ins-bar-head"><span>Recusas / Imprevistos</span><span style="color:${escSem.func_recusados ? '#f87171' : '#34d399'};">${escSem.func_recusados || 0}</span></div></div>
+          ${recusas.length ? `
+            <div style="margin-top:8px; display:flex; flex-direction:column; gap:5px;">
+              ${recusas.map(r => `
+                <div style="background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.35); border-radius:8px; padding:6px 8px; font-size:11.5px; color:#fecaca;">
+                  <strong>${esc(r.funcionario_nome)}</strong> (${esc(dataBrCurto(r.data))} • ${esc(TURNO_LBL[r.turno] || r.turno)}): ${esc(r.motivo)}
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
         </div>
+
+        <div class="ins-folder-section">
+          <div class="ins-folder-title"><i data-lucide="cpu"></i><span>Elaborar & Publicar Escala (Bruno)</span></div>
+          <div style="display:grid; grid-template-columns:1fr 90px; gap:7px; margin-bottom:7px;">
+            <select id="insBrunoSemana" class="ins-qa-input" style="padding:7px 9px; font-size:12px;">
+              <option value="proxima">Próxima Semana</option>
+              <option value="atual">Semana Atual</option>
+            </select>
+            <select id="insBrunoMedia" class="ins-qa-input" style="padding:7px 9px; font-size:12px;">
+              <option value="3">3,0/turno</option>
+              <option value="3.5" selected>3,5/turno</option>
+              <option value="4">4,0/turno</option>
+            </select>
+          </div>
+          <input type="text" id="insBrunoObs" class="ins-qa-input" style="width:100%; padding:7px 9px; font-size:12px; margin-bottom:8px;" placeholder="Instrução opcional (ex: reforçar Sexta e Sábado à noite)">
+          <button type="button" class="btn btn-gold btn-sm" style="width:100%; justify-content:center;" ${state.brunoGerando ? 'disabled' : ''} onclick="window.InsightsModule.gerarEscalaBrunoUi()">
+            <i data-lucide="calendar-plus"></i>
+            <span>${state.brunoGerando ? 'Bruno elaborando escala...' : 'Bruno, Elaborar Escala'}</span>
+          </button>
+          ${propostaHtml}
+        </div>
+
         <div class="ins-folder-section">
           <div class="ins-folder-title"><i data-lucide="shopping-cart"></i><span>Compras & Estoque</span></div>
           <ul class="ins-list-clean">
-            <li>Itens pendentes na lista: <strong>${comp.itens_pendentes || 0}</strong></li>
-            <li>Em falta: <strong style="color:${comp.itens_em_falta_qtd ? '#f87171' : '#34d399'};">${comp.itens_em_falta_qtd || 0}</strong></li>
+            <li>Itens pendentes: <strong>${comp.itens_pendentes || 0}</strong> • Em falta: <strong style="color:${comp.itens_em_falta_qtd ? '#f87171' : '#34d399'};">${comp.itens_em_falta_qtd || 0}</strong></li>
             ${comp.itens_em_falta && comp.itens_em_falta.length ? `<li>${esc(comp.itens_em_falta.join(', '))}</li>` : ''}
-          </ul>
-        </div>
-        <div class="ins-folder-section">
-          <div class="ins-folder-title"><i data-lucide="users"></i><span>Equipe Ativa (${equipeNomes.length})</span></div>
-          <ul class="ins-list-clean">
-            ${equipeNomes.map(f => `<li><strong>${esc(f.nome)}</strong> — ${f.valor_diaria > 0 ? esc(moeda(f.valor_diaria)) + '/turno' : 'Sócio (R$ 0)'}</li>`).join('')}
           </ul>
         </div>
       `;
@@ -814,6 +953,205 @@
     }
   }
 
+  function dataBrCurto(iso) {
+    const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return m ? `${m[3]}/${m[2]}` : String(iso || '');
+  }
+
+  function somarDiasIsoLocal(iso, dias) {
+    const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return '';
+    const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) + Number(dias) * 86400000);
+    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+  }
+
+  async function carregarCampanhasTrafego() {
+    const { res, data } = await apiInsights(`/api/admin/insights/trafego/campanhas?_t=${Date.now()}`);
+    if (res.ok && data.success) {
+      state.campanhasTrafego = data.campanhas || [];
+    }
+  }
+
+  async function gerarCampanhaTrafegoUi() {
+    if (state.trafegoGerando) return;
+    const foco = document.getElementById('insTrafFoco')?.value || 'dia_fraco';
+    const plataforma = document.getElementById('insTrafPlat')?.value || 'Meta Ads (Instagram & Facebook)';
+    const orcamento_diario = Number(document.getElementById('insTrafOrc')?.value || 35);
+    const observacao = (document.getElementById('insTrafObs')?.value || '').trim();
+
+    state.trafegoGerando = true;
+    if (state.office) state.office.setThinking('marketing');
+    atualizarBalao('Rafael', 'Acionando Subagente de Tráfego Pago para montar campanha...');
+    renderDeskFolder();
+
+    try {
+      const { res, data } = await apiInsights('/api/admin/insights/trafego/gerar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ periodo: state.periodo, foco, plataforma, orcamento_diario, duracao_dias: 7, observacao })
+      });
+      if (res.ok && data.success && data.campanha) {
+        state.campanhasTrafego.unshift(data.campanha);
+        state.bubbles.marketing = `Campanha pronta: ${data.campanha.nome_campanha}`;
+        toast('Campanha de tráfego criada e salva!');
+      } else {
+        toast(data.message || 'Erro ao gerar campanha.');
+      }
+    } catch (_) {
+      toast('Falha de comunicação ao gerar campanha.');
+    } finally {
+      state.trafegoGerando = false;
+      if (state.office) state.office.setThinking(null);
+      atualizarBalaoParaEspecialistaAtual();
+      renderDeskFolder();
+    }
+  }
+
+  async function alternarChecklistTrafego(campId, stepIdx) {
+    const camp = state.campanhasTrafego.find(c => Number(c.id) === Number(campId));
+    if (!camp || !Array.isArray(camp.checklist) || !camp.checklist[stepIdx]) return;
+    camp.checklist[stepIdx].concluido = !camp.checklist[stepIdx].concluido;
+    const { res, data } = await apiInsights('/api/admin/insights/trafego/atualizar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: campId, checklist: camp.checklist })
+    });
+    if (res.ok && data.success) {
+      Object.assign(camp, data.campanha);
+      renderDeskFolder();
+    }
+  }
+
+  async function mudarStatusCampanhaTrafego(campId, novoStatus) {
+    const { res, data } = await apiInsights('/api/admin/insights/trafego/atualizar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: campId, status: novoStatus })
+    });
+    if (res.ok && data.success) {
+      const camp = state.campanhasTrafego.find(c => Number(c.id) === Number(campId));
+      if (camp) Object.assign(camp, data.campanha);
+      toast('Status da campanha atualizado.');
+    }
+  }
+
+  async function excluirCampanhaTrafegoUi(campId) {
+    if (!confirm('Remover esta campanha de tráfego?')) return;
+    const { res, data } = await apiInsights('/api/admin/insights/trafego/excluir', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: campId })
+    });
+    if (res.ok && data.success) {
+      state.campanhasTrafego = state.campanhasTrafego.filter(c => Number(c.id) !== Number(campId));
+      renderDeskFolder();
+      toast('Campanha removida.');
+    }
+  }
+
+  function copiarBriefingTrafego(campId) {
+    const c = state.campanhasTrafego.find(x => Number(x.id) === Number(campId));
+    if (!c) return;
+    const p = c.plano || {};
+    const seg = p.segmentacao || {};
+    const cri = (p.criativos && p.criativos[0]) || {};
+    const txt = [
+      `CAMPANHA: ${c.nome_campanha} (${c.plataforma})`,
+      `OBJETIVO: ${c.objetivo}`,
+      `ORÇAMENTO: R$ ${c.orcamento_diario}/dia x ${c.duracao_dias} dias | META: ${p.meta_retorno_pedidos || ''} pedidos`,
+      `LOCAL: ${seg.localizacao || ''}`,
+      `HORÁRIOS: ${seg.programacao_horarios || ''}`,
+      `GRAVAR: ${cri.o_que_gravar || ''}`,
+      `GANCHO 3s: ${cri.gancho_3s || ''}`,
+      `HEADLINE: ${cri.headline || ''}`,
+      `COPY: ${cri.texto_principal || ''}`
+    ].join('\n');
+    navigator.clipboard.writeText(txt).then(() => toast('Briefing de tráfego copiado!')).catch(() => {});
+  }
+
+  async function gerarEscalaBrunoUi() {
+    if (state.brunoGerando) return;
+    const modoSem = document.getElementById('insBrunoSemana')?.value || 'proxima';
+    const media_alvo = Number(document.getElementById('insBrunoMedia')?.value || 3.5);
+    const instrucoes = (document.getElementById('insBrunoObs')?.value || '').trim();
+
+    const segAtual = state.metricas?.equipe?.escala_semana_atual?.data_inicio || '';
+    const data_inicio = (modoSem === 'atual' && segAtual)
+      ? segAtual
+      : (segAtual ? somarDiasIsoLocal(segAtual, 7) : undefined);
+
+    state.brunoGerando = true;
+    if (state.office) state.office.setThinking('operacao');
+    atualizarBalao('Bruno', 'Montando a escala de 2 turnos por disponibilidade...');
+    renderDeskFolder();
+
+    try {
+      const { res, data } = await apiInsights('/api/admin/insights/bruno/gerar-escala', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ data_inicio, media_alvo, instrucoes })
+      });
+      if (res.ok && data.success && data.proposta) {
+        state.propostaEscalaBruno = data.proposta;
+        state.bubbles.operacao = `Prévia pronta: ${data.proposta.resumo?.total_alocacoes || 0} turnos (${moeda(data.proposta.resumo?.custo_previsto_semana || 0)})`;
+        toast('Prévia da escala gerada pelo Bruno!');
+      } else {
+        toast(data.message || 'Erro ao elaborar escala.');
+      }
+    } catch (_) {
+      toast('Falha ao elaborar escala.');
+    } finally {
+      state.brunoGerando = false;
+      if (state.office) state.office.setThinking(null);
+      atualizarBalaoParaEspecialistaAtual();
+      renderDeskFolder();
+    }
+  }
+
+  async function publicarEscalaBrunoUi() {
+    const prop = state.propostaEscalaBruno;
+    if (!prop || state.brunoPublicando) return;
+    if (!confirm(`Publicar esta escala de ${dataBrCurto(prop.data_inicio)} a ${dataBrCurto(prop.data_fim)} (${moeda(prop.resumo?.custo_previsto_semana || 0)}) para a equipe confirmar no /funcionario?`)) {
+      return;
+    }
+
+    state.brunoPublicando = true;
+    if (state.office) state.office.setThinking('operacao');
+    renderDeskFolder();
+
+    try {
+      const { res, data } = await apiInsights('/api/admin/insights/bruno/publicar-escala', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          data_inicio: prop.data_inicio,
+          alocacoes: prop.alocacoes,
+          substituir_semana: true
+        })
+      });
+      if (res.ok && data.success) {
+        state.propostaEscalaBruno = null;
+        state.bubbles.operacao = 'Escala publicada! Equipe já pode confirmar no app.';
+        toast(data.message || 'Escala publicada com sucesso!');
+        await carregarDashboard();
+      } else {
+        toast(data.message || 'Erro ao publicar escala.');
+      }
+    } catch (_) {
+      toast('Erro ao publicar escala.');
+    } finally {
+      state.brunoPublicando = false;
+      if (state.office) state.office.setThinking(null);
+      atualizarBalaoParaEspecialistaAtual();
+      renderDeskFolder();
+    }
+  }
+
+  function descartarPropostaBruno() {
+    state.propostaEscalaBruno = null;
+    renderDeskFolder();
+  }
+
   function copiarTextoPronto(idx) {
     const el = document.getElementById(`insReadyTxt_${idx}`);
     if (!el) return;
@@ -837,6 +1175,14 @@
     enviarChip,
     enviarPergunta,
     copiarTextoPronto,
+    gerarCampanhaTrafegoUi,
+    alternarChecklistTrafego,
+    mudarStatusCampanhaTrafego,
+    excluirCampanhaTrafegoUi,
+    copiarBriefingTrafego,
+    gerarEscalaBrunoUi,
+    publicarEscalaBrunoUi,
+    descartarPropostaBruno,
     logout
   };
 

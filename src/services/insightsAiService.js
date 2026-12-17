@@ -155,7 +155,7 @@ async function coletarMetricasNegocio(db, { periodo = '30d' } = {}) {
       ORDER BY vezes_comprado DESC, nome ASC
       LIMIT 10
     `),
-    safeQuery(db, `SELECT id, nome, funcao, valor_diaria, ativo FROM funcionarios WHERE ativo = 1`),
+    safeQuery(db, `SELECT id, nome, funcao, valor_diaria, dias_disponiveis, ativo FROM funcionarios WHERE ativo = 1`),
     safeQuery(db, `
       SELECT d.funcionario_id, f.nome as funcionario_nome, d.data, d.turno, d.valor_total, d.status
       FROM funcionarios_diarias d
@@ -173,7 +173,9 @@ async function coletarMetricasNegocio(db, { periodo = '30d' } = {}) {
       WHERE data BETWEEN ? AND ?
     `, [dtFim, somarDiasIso(dtFim, 6)]),
     safeQuery(db, `
-      SELECT e.data, e.turno, e.status, f.nome as funcionario_nome, f.valor_diaria
+      SELECT e.data, e.turno, e.status, e.observacao,
+             e.confirmacao_funcionario, e.confirmacao_funcionario_obs,
+             f.nome as funcionario_nome, f.valor_diaria
       FROM funcionarios_escala e
       JOIN funcionarios f ON e.funcionario_id = f.id
       WHERE f.ativo = 1 AND e.data BETWEEN ? AND ?
@@ -438,6 +440,11 @@ async function coletarMetricasNegocio(db, { periodo = '30d' } = {}) {
   let semCustoPrevisto = 0;
   let semConfirmados = 0;
   let semPendentes = 0;
+  let semFuncConfirmados = 0;
+  let semFuncRecusados = 0;
+  let semFuncAguardando = 0;
+  const recusasDetalhes = [];
+
   for (const row of escalaSemanaAtualRows) {
     if (row.turno === 'folga' || row.status === 'folga' || row.status === 'falta') continue;
     semTotalAloc += 1;
@@ -448,6 +455,23 @@ async function coletarMetricasNegocio(db, { periodo = '30d' } = {}) {
     }
     if (row.status === 'confirmado') semConfirmados += 1;
     else semPendentes += 1;
+
+    const confFunc = row.confirmacao_funcionario || 'pendente';
+    if (confFunc === 'confirmado') {
+      semFuncConfirmados += 1;
+    } else if (confFunc === 'recusado') {
+      semFuncRecusados += 1;
+      if (recusasDetalhes.length < 10) {
+        recusasDetalhes.push({
+          funcionario_nome: row.funcionario_nome,
+          data: row.data,
+          turno: row.turno,
+          motivo: row.confirmacao_funcionario_obs || 'Sem motivo informado'
+        });
+      }
+    } else if (row.status === 'escalado') {
+      semFuncAguardando += 1;
+    }
   }
 
   // ── 5. RESUMO DE LUCRATIVIDADE ESTIMADA ─────────────────────────────────────
@@ -503,11 +527,20 @@ async function coletarMetricasNegocio(db, { periodo = '30d' } = {}) {
     },
     equipe: {
       funcionarios_ativos: (funcionariosRows || []).length,
-      equipe_nomes: (funcionariosRows || []).map(f => ({
-        nome: f.nome,
-        funcao: f.funcao || 'Equipe',
-        valor_diaria: round2(f.valor_diaria)
-      })),
+      equipe_nomes: (funcionariosRows || []).map(f => {
+        let disp = ['seg', 'ter', 'qua', 'qui', 'sex', 'sab', 'dom'];
+        try {
+          const parsed = JSON.parse(f.dias_disponiveis || '[]');
+          if (Array.isArray(parsed) && parsed.length) disp = parsed;
+        } catch (_) {}
+        return {
+          id: Number(f.id),
+          nome: f.nome,
+          funcao: f.funcao || 'Equipe',
+          valor_diaria: round2(f.valor_diaria),
+          dias_disponiveis: disp
+        };
+      }),
       diarias_periodo_qtd: (diariasPeriodoRows || []).length,
       custo_diarias_periodo: round2(equipeCustoPeriodo),
       diarias_pagas_periodo: round2(equipePagoPeriodo),
@@ -522,6 +555,10 @@ async function coletarMetricasNegocio(db, { periodo = '30d' } = {}) {
         custo_previsto_semana: round2(semCustoPrevisto),
         confirmados_qtd: semConfirmados,
         pendentes_qtd: semPendentes,
+        func_confirmados: semFuncConfirmados,
+        func_recusados: semFuncRecusados,
+        func_aguardando: semFuncAguardando,
+        recusas_detalhes: recusasDetalhes,
         media_por_turno: round2(semTotalAloc / 14)
       }
     },
@@ -818,25 +855,25 @@ const ESPECIALISTAS_CONFIG = {
     id: 'financeiro',
     nome: 'Helena',
     cargo: 'Diretora Financeira (CFO)',
-    foco: 'fluxo de caixa, margem real, boletos atrasados ou vencendo em 7 dias, custos de entregadores, folha de diárias da equipe e cortes práticos de desperdício'
+    foco: 'fluxo de caixa, margem real, boletos atrasados ou vencendo em 7 dias, custos de entregadores e folha de diárias. Se faltar algum custo externo fora dos boletos (como CMV unitário de carnes, aluguel ou despesas em dinheiro), diga objetivamente o que está faltando e peça esse número ao sócio para refinar a conta, sem inventar valores'
   },
   marketing: {
     id: 'marketing',
     nome: 'Rafael',
-    cargo: 'Estrategista de Marketing & Vendas (CMO)',
-    foco: 'mix de canais (reduzir comissão de iFood/99Food migrando para CardápioWeb), dias e horários fracos, aumento de ticket médio, top itens/bairros e criação de textos prontos para WhatsApp e Instagram'
+    cargo: 'Estrategista de Marketing & Tráfego Pago (CMO)',
+    foco: 'campanhas práticas de Tráfego Pago (Meta Ads, Google Ads, iFood Ads) para gerar pedidos com lucro, segmentação em Teresópolis, programação por dia/horário fraco, redução de comissão de apps migrando para CardápioWeb e aumento de ticket médio (não fique sugerindo textinho solto de WhatsApp; entregue plano de anúncio e tráfego pago)'
   },
   operacao: {
     id: 'operacao',
     nome: 'Bruno',
     cargo: 'Chefe de Operação & Escala (COO)',
-    foco: 'escala semanal em 2 turnos (Manhã e Noite), média de pessoas por turno, custo previsto de diárias (R$ 70/turno e sócios a R$ 0), tempo médio de entrega e reposição de estoque em falta'
+    foco: 'organizar e elaborar a escala semanal em 2 turnos (Manhã e Noite) respeitando disponibilidade dos funcionários e diárias (R$ 70/turno e sócios R$ 0), acompanhar quem já confirmou ou recusou turno no App /funcionario (recusas_detalhes) e alertar reposição de compras em falta'
   },
   geral: {
     id: 'geral',
     nome: 'Diretoria Integrada',
     cargo: 'Mesa Executiva Ao Ponto',
-    foco: 'visão consolidada de lucro, financeiro, marketing e operação para decidir a melhor jogada prática da semana'
+    foco: 'visão consolidada de lucro, financeiro, tráfego/vendas e operação para decidir a melhor jogada prática do ponto A ao ponto B'
   }
 };
 
@@ -908,7 +945,7 @@ ${JSON.stringify(metricas)}`;
       fala_curta_balao: f.atrasado_qtd > 0
         ? `${f.atrasado_qtd} conta(s) atrasada(s): ${formatBrl(f.atrasado_total)}`
         : `Resultado est.: ${formatBrl(luc.resultado_operacional_estimado)}`,
-      resposta_direta: `Olhando o caixa de ${metricas.periodo_label}: o faturamento mapeado está em ${formatBrl(v.faturamento_bruto)} contra ${formatBrl(luc.custo_total_mapeado)} em custos mapeados (boletos ${formatBrl(luc.custo_boletos_fornecedores)}, motoboys ${formatBrl(luc.custo_entregas_motoboys)} e diárias ${formatBrl(luc.custo_equipe_diarias)}). Temos ${formatBrl(f.atrasado_total)} em contas vencidas e ${formatBrl(f.vencendo_7d_total)} vencendo nos próximos 7 dias.`,
+      resposta_direta: `Pelos dados lançados no sistema em ${metricas.periodo_label}: o faturamento mapeado é de ${formatBrl(v.faturamento_bruto)} contra ${formatBrl(luc.custo_total_mapeado)} em custos registrados (boletos ${formatBrl(luc.custo_boletos_fornecedores)}, motoboys ${formatBrl(luc.custo_entregas_motoboys)} e diárias ${formatBrl(luc.custo_equipe_diarias)}). Se houver custos fixos pagos fora dos boletos (como aluguel, retirada de sócios ou CMV avulso em dinheiro), me informe o valor para eu fechar a margem líquida exata.`,
       numeros_base: [
         `Resultado operacional est.: ${formatBrl(luc.resultado_operacional_estimado)}`,
         `Boletos em atraso: ${formatBrl(f.atrasado_total)} (${f.atrasado_qtd || 0})`,
@@ -916,7 +953,7 @@ ${JSON.stringify(metricas)}`;
         `A pagar à equipe (diárias pendentes): ${formatBrl(eq.a_pagar_geral_equipe)}`
       ],
       proximos_passos: [
-        'Quitar ou renegociar títulos vencidos primeiro para estancar multa e juros.',
+        'Conferir se todos os boletos de insumos e contas fixas estão lançados no /gestao.',
         'Garantir reserva de caixa para a folha da semana atual (' + formatBrl(escSem.custo_previsto_semana || 0) + ').'
       ],
       texto_pronto: ''
@@ -927,34 +964,33 @@ ${JSON.stringify(metricas)}`;
     const diasOrd = [...(v.por_dia_semana || [])].sort((a, b) => a.pedidos - b.pedidos);
     const diaFraco = diasOrd[0] || { dia: 'Terça', pedidos: 0 };
     return {
-      fala_curta_balao: `Comissão apps: ${formatBrl(v.comissao_marketplaces_estimada)}. Foco: ${diaFraco.dia}!`,
-      resposta_direta: `Em ${metricas.periodo_label}, registramos ${v.total_pedidos} pedidos com ticket médio de ${formatBrl(v.ticket_medio)}. A comissão estimada para iFood/99Food soma cerca de ${formatBrl(v.comissao_marketplaces_estimada)}. Nosso melhor caminho de lucro rápido agora é puxar giro em ${diaFraco.dia} (${diaFraco.pedidos} pedidos) e converter quem compra nos apps para o canal próprio.`,
+      fala_curta_balao: `Tráfego pago focado em ${diaFraco.dia} e CardápioWeb!`,
+      resposta_direta: `Em ${metricas.periodo_label}, tivemos ${v.total_pedidos} pedidos (ticket médio ${formatBrl(v.ticket_medio)}) com comissão estimada de ${formatBrl(v.comissao_marketplaces_estimada)} paga aos apps. Em vez de depender só de disparo manual, devemos rodar uma campanha de Tráfego Pago local em Teresópolis focada em ${diaFraco.dia} (${diaFraco.pedidos} pedidos) levando direto para o CardápioWeb. Você pode gerar e acompanhar essa campanha completa aqui ao lado na Pasta da Mesa.`,
       numeros_base: [
         `Ticket médio: ${formatBrl(v.ticket_medio)}`,
         `Comissão estimada iFood/99: ${formatBrl(v.comissao_marketplaces_estimada)}`,
-        `Dia com menor movimento: ${diaFraco.dia} (${diaFraco.pedidos} pedidos)`
+        `Dia mais fraco para acelerar: ${diaFraco.dia} (${diaFraco.pedidos} pedidos)`
       ],
       proximos_passos: [
-        `Disparar campanha de giro para ${diaFraco.dia} às 17h45 na lista VIP.`,
-        'Enviar cupom/QR Code na sacola incentivando o próximo pedido direto no CardápioWeb.'
+        'Acionar o Subagente de Tráfego na Pasta da Mesa ao lado para gerar o plano com criativos e segmentação.',
+        'Configurar anúncio para rodar apenas na janela de 16h30 às 21h30 nos bairros de maior giro.'
       ],
-      texto_pronto: `Hoje tem Ao Ponto quentinho na sua mesa! Pedindo direto pelo nosso cardápio digital você tem condição especial nos combos de hoje e atendimento prioritário da cozinha. Peça agora e aproveite!`
+      texto_pronto: ''
     };
   }
 
   if (cleanEsp === 'operacao') {
     return {
-      fala_curta_balao: `Semana: ${escSem.total_alocacoes || 0} turnos | Média ${escSem.media_por_turno || 0}/turno`,
-      resposta_direta: `Na escala desta semana (${escSem.data_inicio || ''} a ${escSem.data_fim || ''}), temos ${escSem.total_alocacoes || 0} alocações distribuídas nos turnos Manhã e Noite (média de ${escSem.media_por_turno || 0} pessoas/turno), com custo semanal previsto de ${formatBrl(escSem.custo_previsto_semana || 0)} entre os ${escSem.turnos_pagos || 0} turnos remunerados e ${escSem.pendentes_qtd || 0} presenças ainda aguardando confirmação. Nas compras, há ${comp.itens_em_falta_qtd || 0} item(ns) marcado(s) em falta.`,
+      fala_curta_balao: `Semana: ${escSem.total_alocacoes || 0} turnos | ${escSem.func_confirmados || 0} conf. func.`,
+      resposta_direta: `Na escala atual (${escSem.data_inicio || ''} a ${escSem.data_fim || ''}), temos ${escSem.total_alocacoes || 0} alocações (média ${escSem.media_por_turno || 0}/turno, custo previsto de ${formatBrl(escSem.custo_previsto_semana || 0)}). Sobre a confirmação da equipe no app /funcionario: ${escSem.func_confirmados || 0} turno(s) confirmados, ${escSem.func_aguardando || 0} aguardando resposta e ${escSem.func_recusados || 0} recusa(s). Você pode usar o botão "Bruno, Elaborar Escala" ao lado para montar e publicar a próxima semana para todos confirmarem.`,
       numeros_base: [
-        `Escala semana atual: ${formatBrl(escSem.custo_previsto_semana || 0)} (${escSem.turnos_pagos || 0} turnos pagos)`,
-        `Média na semana: ${escSem.media_por_turno || 0} pessoas/turno`,
-        `Insumos em falta: ${comp.itens_em_falta_qtd || 0}`,
-        `Tempo médio de entrega: ${v.tempo_medio_entrega_min !== null ? v.tempo_medio_entrega_min + ' min' : 'N/D'}`
+        `Escala atual: ${formatBrl(escSem.custo_previsto_semana || 0)} (${escSem.turnos_pagos || 0} turnos pagos)`,
+        `Confirmações equipe: ${escSem.func_confirmados || 0} ok • ${escSem.func_recusados || 0} recusa(s)`,
+        `Insumos em falta: ${comp.itens_em_falta_qtd || 0}`
       ],
       proximos_passos: [
-        'Confirmar as presenças na aba Escala ao final de cada turno para manter o /funcionario atualizado.',
-        comp.itens_em_falta_qtd > 0 ? `Priorizar reposição de: ${comp.itens_em_falta.slice(0, 4).join(', ')}.` : 'Manter conferência diária da lista de compras antes da abertura.'
+        'Usar "Bruno, Elaborar Escala" na Pasta da Mesa para montar a semana seguinte e publicar no /funcionario.',
+        comp.itens_em_falta_qtd > 0 ? `Repor com urgência: ${comp.itens_em_falta.slice(0, 4).join(', ')}.` : 'Acompanhar recusas de escala em tempo real para cobrir buracos de turno.'
       ],
       texto_pronto: ''
     };
@@ -970,16 +1006,416 @@ ${JSON.stringify(metricas)}`;
       `Escala semana atual: ${formatBrl(escSem.custo_previsto_semana || 0)}`
     ],
     proximos_passos: [
-      'Direcionar clientes recorrentes de aplicativos para o CardápioWeb com incentivo em sacola.',
-      'Conferir semanalmente o custo de diárias na Escala vs faturamento por dia da semana.',
-      'Revisar boletos próximos do vencimento no módulo Financeiro.'
+      'Acionar o Subagente de Tráfego do Rafael para campanha local focada no canal próprio.',
+      'Publicar a próxima escala pelo Bruno para a equipe confirmar no /funcionario.'
     ],
     texto_pronto: ''
+  };
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// SUBAGENTE DE TRÁFEGO PAGO (DELEGADO PELO RAFAEL)
+// ═════════════════════════════════════════════════════════════════════════════
+
+function gerarCampanhaTrafegoFallback(metricas, { foco, orcamento_diario, plataforma, duracao_dias, observacao }) {
+  const v = metricas.vendas || {};
+  const orcDia = Math.max(15, Number(orcamento_diario || 35));
+  const dias = Math.max(3, Math.min(30, Number(duracao_dias || 7)));
+  const invTotal = round2(orcDia * dias);
+  const ticket = Number(v.ticket_medio || 0) > 10 ? Number(v.ticket_medio) : 68;
+  const metaPedidos = Math.max(3, Math.ceil((invTotal * 3) / ticket));
+
+  const diasOrd = [...(v.por_dia_semana || [])].sort((a, b) => a.pedidos - b.pedidos);
+  const diaFraco = (diasOrd[0] && diasOrd[0].dia) || 'Terça';
+  const topBairros = (v.top_bairros || []).slice(0, 4).map(b => b.bairro);
+  const bairrosTxt = topBairros.length ? topBairros.join(', ') : 'Alto, Várzea, Agriões, Tijuca';
+  const topItem = (v.top_itens && v.top_itens[0] && v.top_itens[0].nome) || 'Picanha / Churrasco na Brasa Ao Ponto';
+
+  const focoMap = {
+    dia_fraco: {
+      nome: `AOPONTO | ${diaFraco.toUpperCase()} GIRO | CANAL DIRETO`,
+      obj: 'Vendas / Conversão para preencher dias fracos',
+      resumo: `Campanha calibrada para acelerar pedidos em ${diaFraco} e dias úteis usando raio local em ${bairrosTxt} e oferta com alto valor percebido no CardápioWeb.`
+    },
+    migracao: {
+      nome: 'AOPONTO | CANAL PROPRIO | ZERO COMISSAO APP',
+      obj: 'Conversão Direta no CardápioWeb',
+      resumo: `Reduz a dependência de iFood/99Food (comissão atual estimada em ${formatBrl(v.comissao_marketplaces_estimada)}) captando o cliente recorrente direto no cardápio digital.`
+    },
+    ticket_medio: {
+      nome: 'AOPONTO | COMBOS BRASA | TICKET MEDIO',
+      obj: 'Vendas de Combos Família / Adicionais',
+      resumo: `Eleva o ticket médio atual (${formatBrl(ticket)}) promovendo combos completos com bebida e acompanhamento para diluir custo fixo de entrega.`
+    },
+    pico_fds: {
+      nome: 'AOPONTO | SEX A DOM | LIDERANCA TERESOPOLIS',
+      obj: 'Alcance + Conversão de Pico',
+      resumo: 'Garante preferência de pedido nos horários de pico (19h–22h) destacando agilidade na entrega e corte na brasa.'
+    }
+  };
+  const cfg = focoMap[foco] || focoMap.dia_fraco;
+
+  return {
+    plataforma: plataforma || 'Meta Ads (Instagram & Facebook)',
+    nome_campanha: cfg.nome,
+    objetivo_plataforma: cfg.obj,
+    resumo_estrategia: cfg.resumo + (observacao ? ` Observação aplicada: ${observacao}.` : ''),
+    orcamento_diario: orcDia,
+    duracao_dias: dias,
+    investimento_total: invTotal,
+    meta_retorno_pedidos: metaPedidos,
+    segmentacao: {
+      localizacao: `Teresópolis/RJ — pino na loja (raio 5 km) priorizando: ${bairrosTxt}`,
+      publico_alvo: 'Pessoas 22–55 anos moradoras em Teresópolis com interesse em churrasco, carnes nobres e delivery de comida',
+      programacao_horarios: foco === 'pico_fds' ? 'Qui a Dom das 17h30 às 22h15' : `${diaFraco} a Qui das 16h30 às 21h45`
+    },
+    criativos: [
+      {
+        formato: 'Reels / Story 9:16 (10 a 15s)',
+        o_que_gravar: `Chapa/churrasqueira fumaçando com ${topItem} sendo fatiado ao ponto na tábua e embalado quentinho para saída.`,
+        gancho_3s: 'Bateu fome de carne na brasa hoje em Teresópolis?',
+        headline: 'Ao Ponto Direto da Brasa na Sua Casa',
+        texto_principal: 'Corte nobre assado na hora, suculento e com entrega rápida pelo nosso cardápio digital próprio sem taxas extras de app.',
+        cta_botao: 'Pedir agora',
+        destino_link: 'Link direto do CardápioWeb (Ao Ponto)'
+      },
+      {
+        formato: 'Imagem Única / Carrossel 4:5 (Feed)',
+        o_que_gravar: 'Foto bem iluminada da marmita/combo aberto mostrando porção de carne, farofa, vinagrete e guarnição.',
+        gancho_3s: 'Combo completo com condição exclusiva no site',
+        headline: 'Peça Direto no CardápioWeb Ao Ponto',
+        texto_principal: `Entrega rápida nos bairros ${bairrosTxt}. Clique e monte seu pedido em menos de 1 minuto.`,
+        cta_botao: 'Ver Cardápio',
+        destino_link: 'Link direto do CardápioWeb (Ao Ponto)'
+      }
+    ],
+    checklist_execucao: [
+      { passo: `Criar campanha na plataforma (${plataforma || 'Meta Ads'}) com objetivo de Vendas/Tráfego para o link do CardápioWeb`, concluido: false },
+      { passo: `Configurar orçamento de ${formatBrl(orcDia)}/dia por ${dias} dias e raio de 5 km em Teresópolis (${bairrosTxt})`, concluido: false },
+      { passo: 'Ativar programação de anúncios para rodar apenas perto da abertura e horário de delivery', concluido: false },
+      { passo: 'Gravar o vídeo curto na chapa/tábua (10–15s) e subir os 2 criativos configurados', concluido: false },
+      { passo: 'Revisar após 48h se o custo por clique/pedido está dentro da meta e pausar o criativo mais fraco', concluido: false }
+    ]
+  };
+}
+
+async function gerarCampanhaTrafegoSubagente(metricas, { foco = 'dia_fraco', orcamento_diario = 35, plataforma = 'Meta Ads (Instagram & Facebook)', duracao_dias = 7, observacao = '' } = {}) {
+  const orcDia = Math.max(10, Number(orcamento_diario || 35));
+  const dias = Math.max(1, Math.min(30, Number(duracao_dias || 7)));
+
+  const prompt = `Você é um Subagente Especialista em Tráfego Pago Local para Restaurantes e Steakhouses (delegado por Rafael, CMO do Ao Ponto Carnes em Teresópolis/RJ).
+Seu objetivo é entregar uma campanha PRONTA PARA EXECUTAR DO PONTO A AO PONTO B na plataforma escolhida, usando os dados reais abaixo. Não use emojis.
+
+PARÂMETROS SOLICITADOS:
+- Plataforma: ${plataforma}
+- Foco estratégico: ${foco}
+- Orçamento diário: R$ ${orcDia}
+- Duração: ${dias} dias
+- Observação do sócio: "${String(observacao || 'Nenhuma')}"
+
+Retorne APENAS JSON válido neste formato exato:
+{
+  "plataforma": "${plataforma}",
+  "nome_campanha": "Nome técnico curto para organizar no gerenciador",
+  "objetivo_plataforma": "Objetivo exato dentro da plataforma (ex: Vendas / Conversão / Pesquisa Local)",
+  "resumo_estrategia": "Explicação prática em 2 frases focada em ROI e pedidos",
+  "orcamento_diario": ${orcDia},
+  "duracao_dias": ${dias},
+  "investimento_total": ${round2(orcDia * dias)},
+  "meta_retorno_pedidos": 10,
+  "segmentacao": {
+    "localizacao": "Raio e bairros reais prioritários de Teresópolis",
+    "publico_alvo": "Idade, interesses e comportamento local",
+    "programacao_horarios": "Dias e horários exatos para rodar o anúncio"
+  },
+  "criativos": [
+    {
+      "formato": "Ex: Reels / Story 9:16 (10 a 15s)",
+      "o_que_gravar": "Cena prática da cozinha/brasa que a própria equipe grava com o celular",
+      "gancho_3s": "Frase na tela ou falada nos 3 primeiros segundos",
+      "headline": "Título curto do anúncio",
+      "texto_principal": "Texto curto e direto de anúncio",
+      "cta_botao": "Pedir agora",
+      "destino_link": "CardápioWeb"
+    }
+  ],
+  "checklist_execucao": [
+    { "passo": "Passo 1 objetivo", "concluido": false },
+    { "passo": "Passo 2 objetivo", "concluido": false },
+    { "passo": "Passo 3 objetivo", "concluido": false },
+    { "passo": "Passo 4 objetivo", "concluido": false },
+    { "passo": "Passo 5 de conferência após 48h", "concluido": false }
+  ]
+}
+
+DADOS REAIS DO NEGÓCIO:
+${JSON.stringify({
+  vendas: {
+    total_pedidos: metricas.vendas?.total_pedidos,
+    ticket_medio: metricas.vendas?.ticket_medio,
+    comissao_marketplaces_estimada: metricas.vendas?.comissao_marketplaces_estimada,
+    por_canal: metricas.vendas?.por_canal,
+    por_dia_semana: metricas.vendas?.por_dia_semana,
+    top_itens: metricas.vendas?.top_itens,
+    top_bairros: metricas.vendas?.top_bairros
+  }
+})}`;
+
+  const aiRes = await chamarGeminiJson({ prompt, temperature: 0.35, timeoutMs: 22000 });
+  if (aiRes.success && aiRes.data && aiRes.data.nome_campanha && Array.isArray(aiRes.data.criativos)) {
+    const plan = aiRes.data;
+    if (!Array.isArray(plan.checklist_execucao) || !plan.checklist_execucao.length) {
+      plan.checklist_execucao = gerarCampanhaTrafegoFallback(metricas, { foco, orcamento_diario: orcDia, plataforma, duracao_dias: dias, observacao }).checklist_execucao;
+    }
+    plan.checklist_execucao = plan.checklist_execucao.map(item => ({
+      passo: String(item.passo || item || ''),
+      concluido: false
+    }));
+    plan.orcamento_diario = round2(plan.orcamento_diario || orcDia);
+    plan.duracao_dias = Math.max(1, Number(plan.duracao_dias || dias));
+    plan.investimento_total = round2(plan.orcamento_diario * plan.duracao_dias);
+    return { plano: plan, modelo_utilizado: aiRes.modelo_utilizado || '' };
+  }
+
+  return {
+    plano: gerarCampanhaTrafegoFallback(metricas, { foco, orcamento_diario: orcDia, plataforma, duracao_dias: dias, observacao }),
+    modelo_utilizado: 'subagente-trafego-estruturado'
+  };
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// ELABORADOR DE ESCALA DO BRUNO (2 TURNOS + DISPONIBILIDADE + CUSTO)
+// ═════════════════════════════════════════════════════════════════════════════
+
+const CHAVE_DIA_UTC = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sab'];
+const LABEL_DIA_CURTO = { dom: 'Dom', seg: 'Seg', ter: 'Ter', qua: 'Qua', qui: 'Qui', sex: 'Sex', sab: 'Sáb' };
+
+function gerarEscalaDeterministica(diasSemana, funcs, prevTendencyMap, mediaAlvo = 3.5) {
+  const alocacoes = [];
+  const usedKey = new Set();
+  const contagemPessoa = new Map(funcs.map(f => [Number(f.id), 0]));
+
+  for (const dia of diasSemana) {
+    const isFds = dia.dia_semana === 'sex' || dia.dia_semana === 'sab' || dia.dia_semana === 'dom';
+    const targetDay = isFds ? Math.ceil(mediaAlvo) : Math.floor(mediaAlvo);
+
+    for (const turno of ['manha', 'noite']) {
+      // Ordenar candidatos elegíveis pela disponibilidade do dia, preferência de turno da semana anterior e menor carga acumulada
+      const elegiveis = funcs
+        .filter(f => f.dias_disponiveis.includes(dia.dia_semana))
+        .sort((a, b) => {
+          const prefA = (prevTendencyMap.get(`${a.id}:${turno}`) || 0) * -2 + (contagemPessoa.get(a.id) || 0);
+          const prefB = (prevTendencyMap.get(`${b.id}:${turno}`) || 0) * -2 + (contagemPessoa.get(b.id) || 0);
+          // Priorizar quem tem função sócio/chapa apenas se não estourar carga, ou balancear equipe paga
+          return (prefA - prefB) || (a.id - b.id);
+        });
+
+      // Evitar colocar mesma pessoa 2x no mesmo dia quando houver outros disponíveis
+      const semDobraHoje = elegiveis.filter(f => !usedKey.has(`${f.id}:${dia.data}:manha`) && !usedKey.has(`${f.id}:${dia.data}:noite`));
+      const pool = semDobraHoje.length >= targetDay ? semDobraHoje : elegiveis;
+
+      let count = 0;
+      for (const f of pool) {
+        if (count >= targetDay) break;
+        const k = `${f.id}:${dia.data}:${turno}`;
+        if (usedKey.has(k)) continue;
+        usedKey.add(k);
+        alocacoes.push({
+          funcionario_id: Number(f.id),
+          data: dia.data,
+          turno,
+          observacao: ''
+        });
+        contagemPessoa.set(f.id, (contagemPessoa.get(f.id) || 0) + 1);
+        count += 1;
+      }
+    }
+  }
+  return alocacoes;
+}
+
+async function elaborarEscalaInteligente(db, { data_inicio, media_alvo = 3.5, instrucoes = '' } = {}) {
+  const hoje = hojeBrasilia();
+  const segAtual = obterInicioSemanaSegunda(hoje);
+  const segDestino = /^\d{4}-\d{2}-\d{2}$/.test(String(data_inicio || '').trim())
+    ? obterInicioSemanaSegunda(String(data_inicio).trim())
+    : somarDiasIso(segAtual, 7);
+  const domDestino = somarDiasIso(segDestino, 6);
+
+  const diasSemana = [];
+  for (let i = 0; i < 7; i++) {
+    const dt = somarDiasIso(segDestino, i);
+    const utc = new Date(`${dt}T12:00:00Z`);
+    const chave = CHAVE_DIA_UTC[utc.getUTCDay()];
+    diasSemana.push({ data: dt, dia_semana: chave, label: `${LABEL_DIA_CURTO[chave]} ${dt.slice(8, 10)}/${dt.slice(5, 7)}` });
+  }
+
+  const origIni = somarDiasIso(segDestino, -7);
+  const origFim = somarDiasIso(segDestino, -1);
+
+  const [funcRows, prevRows] = await Promise.all([
+    safeQuery(db, `SELECT id, nome, funcao, valor_diaria, dias_disponiveis FROM funcionarios WHERE ativo = 1 ORDER BY nome ASC`),
+    safeQuery(db, `SELECT funcionario_id, data, turno, observacao FROM funcionarios_escala WHERE data BETWEEN ? AND ?`, [origIni, origFim])
+  ]);
+
+  const funcs = (funcRows || []).map(f => {
+    let disp = ['seg', 'ter', 'qua', 'qui', 'sex', 'sab', 'dom'];
+    try {
+      const p = JSON.parse(f.dias_disponiveis || '[]');
+      if (Array.isArray(p) && p.length) disp = p;
+    } catch (_) {}
+    return {
+      id: Number(f.id),
+      nome: f.nome,
+      funcao: f.funcao || 'Equipe',
+      valor_diaria: Number(f.valor_diaria || 0),
+      dias_disponiveis: disp
+    };
+  });
+
+  const funcMap = new Map(funcs.map(f => [f.id, f]));
+  const prevTendencyMap = new Map();
+  for (const r of prevRows || []) {
+    const k = `${r.funcionario_id}:${r.turno}`;
+    prevTendencyMap.set(k, (prevTendencyMap.get(k) || 0) + 1);
+  }
+
+  const mediaNum = Math.max(1, Math.min(8, Number(media_alvo || 3.5)));
+  let alocacoesFinal = [];
+  let resumoBruno = '';
+  let alertasBruno = [];
+  let geradoPorIa = false;
+
+  if (funcs.length > 0) {
+    const datasValidasSet = new Set(diasSemana.map(d => d.data));
+    const turnosOk = new Set(['manha', 'noite', 'tarde', 'integral', 'folga']);
+
+    const prompt = `Você é Bruno, Chefe de Operação & Escala (COO) do restaurante Ao Ponto Carnes.
+Elabore uma proposta completa e prática de ESCALA SEMANAL (${segDestino} a ${domDestino}) em 2 turnos por dia ('manha' e 'noite').
+
+REGRAS OBRIGATÓRIAS:
+1. Use EXCLUSIVAMENTE os 'id' de funcionários listados abaixo e as datas exatas de ${segDestino} a ${domDestino}.
+2. Respeite o campo dias_disponiveis de cada funcionário (seg, ter, qua, qui, sex, sab, dom).
+3. Mire na média aproximada de ${mediaNum} pessoas por turno (ex: 3 pessoas nos dias mais calmos e 4 nos dias de pico Sex/Sáb/Dom).
+4. Sócios com valor_diaria = 0 ajudam sem custo extra de diária; equipe paga recebe R$ valor_diaria por turno (dobrar Manhã+Noite custa o dobro). Evite dobras desnecessárias, usando preferências da semana anterior.
+5. Instruções específicas do dono: "${String(instrucoes || 'Equilibrar equipe entre manhã e noite com boa cobertura no fim de semana')}".
+
+Retorne APENAS JSON válido neste formato:
+{
+  "resumo_bruno": "Resumo curto explicando o critério usado na escala",
+  "alertas": ["observação operacional 1", "observação 2"],
+  "alocacoes": [
+    { "funcionario_id": 7, "data": "${segDestino}", "turno": "manha", "observacao": "" }
+  ]
+}
+
+FUNCIONÁRIOS ATIVOS:
+${JSON.stringify(funcs)}
+
+HISTÓRICO DA SEMANA ANTERIOR (${origIni} a ${origFim}):
+${JSON.stringify(prevRows || [])}`;
+
+    const aiRes = await chamarGeminiJson({ prompt, temperature: 0.25, timeoutMs: 24000 });
+    if (aiRes.success && aiRes.data && Array.isArray(aiRes.data.alocacoes)) {
+      const vistos = new Set();
+      for (const a of aiRes.data.alocacoes) {
+        const fid = Number(a.funcionario_id);
+        const dt = String(a.data || '').trim();
+        const tr = String(a.turno || 'noite').trim().toLowerCase();
+        if (!funcMap.has(fid) || !datasValidasSet.has(dt) || !turnosOk.has(tr)) continue;
+        const k = `${fid}:${dt}:${tr}`;
+        if (vistos.has(k)) continue;
+        vistos.add(k);
+        alocacoesFinal.push({
+          funcionario_id: fid,
+          data: dt,
+          turno: tr,
+          observacao: String(a.observacao || '').trim().slice(0, 120)
+        });
+      }
+      if (alocacoesFinal.length >= 10) {
+        geradoPorIa = true;
+        resumoBruno = String(aiRes.data.resumo_bruno || '').trim();
+        alertasBruno = Array.isArray(aiRes.data.alertas) ? aiRes.data.alertas : [];
+      } else {
+        alocacoesFinal = [];
+      }
+    }
+
+    if (!alocacoesFinal.length) {
+      alocacoesFinal = gerarEscalaDeterministica(diasSemana, funcs, prevTendencyMap, mediaNum);
+      resumoBruno = `Escala semanal montada respeitando disponibilidade e histórico recente da equipe, com média alvo de ${mediaNum} pessoas por turno entre Manhã e Noite.`;
+      alertasBruno = ['Revise e clique em Publicar para que cada colaborador confirme seu turno no app /funcionario.'];
+    }
+  }
+
+  // Enriquecer e calcular custos exatos da proposta
+  let turnosPagos = 0;
+  let custoPrevisto = 0;
+  const porDiaMap = new Map(diasSemana.map(d => [d.data, {
+    data: d.data,
+    label: d.label,
+    manha: [],
+    noite: [],
+    custo: 0
+  }]));
+  const porFuncMap = new Map();
+
+  const alocacoesEnriquecidas = alocacoesFinal.map(a => {
+    const f = funcMap.get(a.funcionario_id);
+    const val = f && a.turno !== 'folga' ? Number(f.valor_diaria || 0) : 0;
+    if (a.turno !== 'folga' && val > 0) {
+      turnosPagos += 1;
+      custoPrevisto = round2(custoPrevisto + val);
+    }
+    const dayBucket = porDiaMap.get(a.data);
+    if (dayBucket && f) {
+      if (a.turno === 'manha') dayBucket.manha.push(f.nome);
+      else if (a.turno === 'noite') dayBucket.noite.push(f.nome);
+      dayBucket.custo = round2(dayBucket.custo + val);
+    }
+    if (f) {
+      const currF = porFuncMap.get(f.id) || { funcionario_id: f.id, nome: f.nome, turnos: 0, custo: 0 };
+      if (a.turno !== 'folga') {
+        currF.turnos += 1;
+        currF.custo = round2(currF.custo + val);
+      }
+      porFuncMap.set(f.id, currF);
+    }
+    return {
+      funcionario_id: a.funcionario_id,
+      nome: f ? f.nome : '',
+      valor_diaria: f ? f.valor_diaria : 0,
+      data: a.data,
+      turno: a.turno,
+      observacao: a.observacao || ''
+    };
+  });
+
+  const totalAtivos = alocacoesEnriquecidas.filter(a => a.turno !== 'folga').length;
+
+  return {
+    data_inicio: segDestino,
+    data_fim: domDestino,
+    gerado_por_ia: geradoPorIa,
+    resumo_bruno: resumoBruno,
+    alertas: alertasBruno,
+    resumo: {
+      total_alocacoes: totalAtivos,
+      turnos_pagos: turnosPagos,
+      custo_previsto_semana: custoPrevisto,
+      media_por_turno: round2(totalAtivos / 14)
+    },
+    por_dia: Array.from(porDiaMap.values()),
+    por_funcionario: Array.from(porFuncMap.values()).sort((a, b) => b.custo - a.custo),
+    alocacoes: alocacoesEnriquecidas
   };
 }
 
 module.exports = {
   coletarMetricasNegocio,
   gerarAnaliseEstrategica,
-  responderPerguntaEstrategica
+  responderPerguntaEstrategica,
+  gerarCampanhaTrafegoSubagente,
+  elaborarEscalaInteligente
 };

@@ -1048,11 +1048,24 @@
               const obsHtml = al.observacao
                 ? `<span class="feq-shift-obs" title="${esc(al.observacao)}">${esc(al.observacao)}</span>`
                 : '';
+              let confFuncHtml = '';
+              if (al.status === 'escalado' && al.turno !== 'folga') {
+                const cf = al.confirmacao_funcionario || 'pendente';
+                if (cf === 'confirmado') {
+                  confFuncHtml = `<span class="feq-shift-conf is-ok" title="Funcionário confirmou presença neste turno">Aceito</span>`;
+                } else if (cf === 'recusado') {
+                  const motivo = al.confirmacao_funcionario_obs ? `Motivo: ${al.confirmacao_funcionario_obs}` : 'Funcionário informou indisponibilidade';
+                  confFuncHtml = `<span class="feq-shift-conf is-no" title="${esc(motivo)}">Recusou</span>`;
+                } else {
+                  confFuncHtml = `<span class="feq-shift-conf is-wait" title="Aguardando resposta do funcionário no app">Aguard. func.</span>`;
+                }
+              }
 
               return `
                 <div class="feq-shift-chip ${cls}" onclick="window.FechamentoEquipeModule.abrirModalEscalaCelula(${f.id}, '${d.data}', ${al.id})">
                   <span class="feq-shift-title">${esc(TURNOS_LABEL[al.turno] || al.turno)}</span>
                   <span class="feq-shift-sub">${esc(subStatus)}</span>
+                  ${confFuncHtml}
                   ${obsHtml}
                   ${quickConfirm}
                 </div>
@@ -1111,12 +1124,25 @@
                 ? 'feq-st-confirmado'
                 : (al.status === 'falta' ? 'feq-st-falta' : 'feq-st-escalado');
               const valTxt = al.valor_diaria > 0 ? moeda(al.valor_diaria) : 'Sem diária';
+              let mobConfHtml = '';
+              if (al.status === 'escalado' && al.turno !== 'folga') {
+                const cf = al.confirmacao_funcionario || 'pendente';
+                if (cf === 'confirmado') {
+                  mobConfHtml = `<div style="margin-top:4px;"><span class="feq-shift-conf is-ok">Aceito pelo funcionário</span></div>`;
+                } else if (cf === 'recusado') {
+                  const mot = al.confirmacao_funcionario_obs ? ` • ${esc(al.confirmacao_funcionario_obs)}` : '';
+                  mobConfHtml = `<div style="margin-top:4px;"><span class="feq-shift-conf is-no">Recusou${mot}</span></div>`;
+                } else {
+                  mobConfHtml = `<div style="margin-top:4px;"><span class="feq-shift-conf is-wait">Aguardando resposta</span></div>`;
+                }
+              }
               return `
                 <div class="feq-mobile-row">
                   <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
                     <div>
                       <div style="font-weight:800; font-size:14px;">${esc(al.funcionario_nome)}</div>
                       <div style="font-size:11.5px; color:#9ca3af;">${esc(valTxt)}${al.observacao ? ' • ' + esc(al.observacao) : ''}</div>
+                      ${mobConfHtml}
                     </div>
                     <span class="feq-status-pill ${cls}"><span class="feq-dot"></span>${esc(STATUS_ESCALA_LABEL[al.status] || al.status)}</span>
                   </div>

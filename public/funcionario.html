@@ -267,6 +267,125 @@
     .fn-badge.folga .fn-dot { background: #71717a; }
     .fn-badge.falta { background: rgba(239, 68, 68, 0.14); color: #f87171; border-color: rgba(239, 68, 68, 0.35); }
     .fn-badge.falta .fn-dot { background: #ef4444; }
+    .fn-badge.recusado { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border-color: rgba(239, 68, 68, 0.42); }
+    .fn-badge.recusado .fn-dot { background: #ef4444; }
+
+    .fn-pending-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(245, 158, 11, 0.18);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      color: #fbbf24;
+      font-size: 10.5px;
+      font-weight: 800;
+      margin-left: 4px;
+    }
+    .fn-escala-card {
+      background: #1a1c22;
+      border: 1px solid #272b35;
+      border-radius: 12px;
+      padding: 12px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .fn-escala-card.is-conf-ok { border-color: rgba(16, 185, 129, 0.35); }
+    .fn-escala-card.is-conf-no { border-color: rgba(239, 68, 68, 0.35); }
+    .fn-escala-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .fn-escala-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+      padding-top: 9px;
+    }
+    .fn-btn-ok {
+      border: 1px solid rgba(16, 185, 129, 0.55);
+      background: rgba(16, 185, 129, 0.18);
+      color: #6ee7b7;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 7px 13px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .fn-btn-ok:hover:not(:disabled) { background: rgba(16, 185, 129, 0.28); }
+    .fn-btn-ok:disabled, .fn-btn-no:disabled { opacity: 0.55; cursor: not-allowed; }
+    .fn-btn-no {
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      background: rgba(239, 68, 68, 0.12);
+      color: #fca5a5;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 7px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .fn-btn-no:hover:not(:disabled) { background: rgba(239, 68, 68, 0.22); }
+    .fn-btn-ghost {
+      border: 1px solid #2d313d;
+      background: transparent;
+      color: #a1a1aa;
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 6px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .fn-recusa-box {
+      display: none;
+      flex-direction: column;
+      gap: 7px;
+      background: rgba(15, 17, 22, 0.85);
+      border: 1px solid #2d313d;
+      border-radius: 9px;
+      padding: 9px 10px;
+    }
+    .fn-recusa-box.open { display: flex; }
+    .fn-recusa-input {
+      width: 100%;
+      background: #14161b;
+      border: 1px solid #303440;
+      color: #f4f4f5;
+      border-radius: 7px;
+      padding: 8px 10px;
+      font-family: inherit;
+      font-size: 12.5px;
+      outline: none;
+    }
+    .fn-recusa-input:focus { border-color: #ef4444; }
+    .fn-feedback {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 8px 11px;
+      border-radius: 9px;
+      margin-bottom: 8px;
+      display: none;
+    }
+    .fn-feedback.ok {
+      display: block;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: #6ee7b7;
+    }
+    .fn-feedback.err {
+      display: block;
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      color: #fca5a5;
+    }
 
     .fn-empty {
       text-align: center;
@@ -351,8 +470,10 @@
           <div class="fn-section-title">
             <i data-lucide="calendar-days"></i>
             <span>Minha Escala (Próximos Dias)</span>
+            <span id="fnEscalaPendingBadge" class="fn-pending-pill" style="display:none;"></span>
           </div>
         </div>
+        <div id="fnEscalaFeedback" class="fn-feedback"></div>
         <div id="fnEscalaList" class="fn-list"></div>
       </div>
 
@@ -551,6 +672,64 @@
         renderResumo();
       };
 
+      function mostrarFeedbackEscala(msg, ok) {
+        const el = document.getElementById('fnEscalaFeedback');
+        if (!el) return;
+        el.className = 'fn-feedback ' + (ok ? 'ok' : 'err');
+        el.textContent = msg;
+        clearTimeout(el._t);
+        el._t = setTimeout(() => { el.className = 'fn-feedback'; }, 4200);
+      }
+
+      window.abrirRecusaEscala = function (escalaId) {
+        const box = document.getElementById('fnRecusaBox_' + escalaId);
+        if (!box) return;
+        box.classList.add('open');
+        const inp = document.getElementById('fnRecusaObs_' + escalaId);
+        if (inp) inp.focus();
+      };
+
+      window.fecharRecusaEscala = function (escalaId) {
+        const box = document.getElementById('fnRecusaBox_' + escalaId);
+        if (box) box.classList.remove('open');
+      };
+
+      window.responderEscala = async function (escalaId, decisao, btnEl) {
+        if (!st.session || !st.session.token) return window.fazerLogout();
+        let observacao = '';
+        if (decisao === 'recusado') {
+          const inp = document.getElementById('fnRecusaObs_' + escalaId);
+          observacao = inp ? inp.value.trim() : '';
+        }
+
+        if (btnEl) btnEl.disabled = true;
+        try {
+          const res = await fetch('/api/funcionario/confirmar-escala', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${st.session.token}`
+            },
+            body: JSON.stringify({ escala_id: escalaId, decisao, observacao })
+          });
+          const data = await res.json();
+          if (res.status === 401 || data.auth_required) {
+            window.fazerLogout();
+            return;
+          }
+          if (!res.ok || !data.success) {
+            mostrarFeedbackEscala(data.message || 'Não foi possível registrar resposta.', false);
+            return;
+          }
+          mostrarFeedbackEscala(data.message || 'Resposta enviada para a administração.', true);
+          await window.carregarResumo();
+        } catch (_) {
+          mostrarFeedbackEscala('Erro de conexão ao enviar resposta.', false);
+        } finally {
+          if (btnEl) btnEl.disabled = false;
+        }
+      };
+
       function renderResumo() {
         const d = st.dados;
         if (!d) return;
@@ -574,23 +753,109 @@
 
         // Escala próxima
         const escalaEl = document.getElementById('fnEscalaList');
+        const pendingBadgeEl = document.getElementById('fnEscalaPendingBadge');
         const escala = d.proxima_escala || [];
+        const pendentesCount = escala.filter(e =>
+          e.turno !== 'folga' &&
+          e.status !== 'folga' &&
+          e.status !== 'confirmado' &&
+          e.status !== 'falta' &&
+          (!e.confirmacao_funcionario || e.confirmacao_funcionario === 'pendente')
+        ).length;
+        if (pendingBadgeEl) {
+          if (pendentesCount > 0) {
+            pendingBadgeEl.textContent = `${pendentesCount} ${pendentesCount === 1 ? 'pendente' : 'pendentes'}`;
+            pendingBadgeEl.style.display = 'inline-flex';
+          } else {
+            pendingBadgeEl.style.display = 'none';
+          }
+        }
+
         if (!escala.length) {
           escalaEl.innerHTML = '<div class="fn-empty">Nenhum turno lançado na sua escala para os próximos dias.</div>';
         } else {
           escalaEl.innerHTML = escala.map(e => {
-            const stCls = e.turno === 'folga' ? 'folga' : (e.status || 'escalado');
-            const stTxt = e.turno === 'folga' ? 'Folga' : (STATUS_ESCALA_PT[e.status] || e.status);
+            const isFolga = e.turno === 'folga' || e.status === 'folga';
+            const isPresenca = e.status === 'confirmado';
+            const isFalta = e.status === 'falta';
+            const conf = e.confirmacao_funcionario || 'pendente';
+
+            let stCls = 'escalado';
+            let stTxt = STATUS_ESCALA_PT[e.status] || e.status;
+            let cardCls = '';
+            let subInfo = e.observacao ? esc(e.observacao) : 'Escala prevista';
+            let actionsHtml = '';
+
+            if (isFolga) {
+              stCls = 'folga';
+              stTxt = 'Folga';
+            } else if (isPresenca) {
+              stCls = 'confirmado';
+              stTxt = 'Presença registrada';
+            } else if (isFalta) {
+              stCls = 'falta';
+              stTxt = 'Falta';
+            } else if (conf === 'confirmado') {
+              stCls = 'confirmado';
+              stTxt = 'Confirmado por você';
+              cardCls = 'is-conf-ok';
+              actionsHtml = `
+                <div class="fn-escala-actions">
+                  <button type="button" class="fn-btn-ghost" onclick="abrirRecusaEscala(${e.id})">Informar imprevisto</button>
+                </div>
+                <div id="fnRecusaBox_${e.id}" class="fn-recusa-box">
+                  <input type="text" id="fnRecusaObs_${e.id}" class="fn-recusa-input" maxlength="160" placeholder="Motivo do imprevisto (opcional)">
+                  <div style="display:flex; gap:8px; justify-content:flex-end;">
+                    <button type="button" class="fn-btn-ghost" onclick="fecharRecusaEscala(${e.id})">Cancelar</button>
+                    <button type="button" class="fn-btn-no" onclick="responderEscala(${e.id}, 'recusado', this)">Enviar Aviso</button>
+                  </div>
+                </div>
+              `;
+            } else if (conf === 'recusado') {
+              stCls = 'recusado';
+              stTxt = 'Aviso enviado';
+              cardCls = 'is-conf-no';
+              if (e.confirmacao_funcionario_obs) {
+                subInfo = `Motivo informado: ${esc(e.confirmacao_funcionario_obs)}`;
+              } else {
+                subInfo = 'Você informou que não poderá comparecer neste turno.';
+              }
+              actionsHtml = `
+                <div class="fn-escala-actions">
+                  <button type="button" class="fn-btn-ok" onclick="responderEscala(${e.id}, 'confirmado', this)">Posso ir (Confirmar)</button>
+                </div>
+              `;
+            } else {
+              stCls = 'pendente';
+              stTxt = 'Aguardando confirmação';
+              actionsHtml = `
+                <div class="fn-escala-actions">
+                  <button type="button" class="fn-btn-no" onclick="abrirRecusaEscala(${e.id})">Não Posso</button>
+                  <button type="button" class="fn-btn-ok" onclick="responderEscala(${e.id}, 'confirmado', this)">Confirmar Turno</button>
+                </div>
+                <div id="fnRecusaBox_${e.id}" class="fn-recusa-box">
+                  <input type="text" id="fnRecusaObs_${e.id}" class="fn-recusa-input" maxlength="160" placeholder="Ex: Consulta médica, compromisso familiar...">
+                  <div style="display:flex; gap:8px; justify-content:flex-end;">
+                    <button type="button" class="fn-btn-ghost" onclick="fecharRecusaEscala(${e.id})">Cancelar</button>
+                    <button type="button" class="fn-btn-no" onclick="responderEscala(${e.id}, 'recusado', this)">Enviar Aviso</button>
+                  </div>
+                </div>
+              `;
+            }
+
             return `
-              <div class="fn-row-card">
-                <div>
-                  <div class="fn-row-date">${esc(e.dia_semana)} • ${esc(dataBr(e.data).slice(0, 5))} ${e.is_hoje ? '<span style="color:#fbbf24; font-size:11px;">(Hoje)</span>' : ''}</div>
-                  <div class="fn-row-sub">${e.observacao ? esc(e.observacao) : 'Escala prevista'}</div>
+              <div class="fn-escala-card ${cardCls}">
+                <div class="fn-escala-top">
+                  <div>
+                    <div class="fn-row-date">${esc(e.dia_semana)} • ${esc(dataBr(e.data).slice(0, 5))} ${e.is_hoje ? '<span style="color:#fbbf24; font-size:11px;">(Hoje)</span>' : ''}</div>
+                    <div class="fn-row-sub">${subInfo}</div>
+                  </div>
+                  <div style="text-align:right; flex-shrink:0;">
+                    <div style="font-size:13px; font-weight:800; color:#f4f4f5;">${esc(TURNOS_PT[e.turno] || e.turno)}</div>
+                    <span class="fn-badge ${esc(stCls)}"><span class="fn-dot"></span>${esc(stTxt)}</span>
+                  </div>
                 </div>
-                <div style="text-align:right;">
-                  <div style="font-size:13px; font-weight:800; color:#f4f4f5;">${esc(TURNOS_PT[e.turno] || e.turno)}</div>
-                  <span class="fn-badge ${esc(stCls)}"><span class="fn-dot"></span>${esc(stTxt)}</span>
-                </div>
+                ${actionsHtml}
               </div>
             `;
           }).join('');

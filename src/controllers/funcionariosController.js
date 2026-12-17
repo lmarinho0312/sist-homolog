@@ -176,6 +176,9 @@ async function ensureFuncionariosTables(db) {
         turno TEXT NOT NULL DEFAULT 'noite',
         status TEXT NOT NULL DEFAULT 'escalado',
         observacao TEXT DEFAULT '',
+        confirmacao_funcionario TEXT NOT NULL DEFAULT 'pendente',
+        confirmacao_funcionario_obs TEXT DEFAULT '',
+        confirmacao_funcionario_em DATETIME DEFAULT NULL,
         criado_em DATETIME DEFAULT CURRENT_TIMESTAMP,
         atualizado_em DATETIME DEFAULT CURRENT_TIMESTAMP,
         UNIQUE(funcionario_id, data, turno),
@@ -245,6 +248,20 @@ async function ensureFuncionariosTables(db) {
       await db.execute(`ALTER TABLE funcionarios_escala_v2 RENAME TO funcionarios_escala`);
       await db.execute(`CREATE INDEX IF NOT EXISTS idx_func_escala_data ON funcionarios_escala(data)`);
       await db.execute(`CREATE INDEX IF NOT EXISTS idx_func_escala_func_data ON funcionarios_escala(funcionario_id, data)`);
+    }
+
+    // Migração aditiva segura: garante colunas de confirmação do funcionário sem tocar nas escalas existentes
+    const escCols = await db.query('PRAGMA table_info(funcionarios_escala)');
+    const escColsSet = new Set((escCols || []).map(r => String(r.name || '').toLowerCase()));
+    const extraEscCols = [
+      ['confirmacao_funcionario', "TEXT NOT NULL DEFAULT 'pendente'"],
+      ['confirmacao_funcionario_obs', "TEXT DEFAULT ''"],
+      ['confirmacao_funcionario_em', 'DATETIME DEFAULT NULL']
+    ];
+    for (const [colName, colDef] of extraEscCols) {
+      if (!escColsSet.has(colName)) {
+        await db.execute(`ALTER TABLE funcionarios_escala ADD COLUMN ${colName} ${colDef}`);
+      }
     }
 
     // Seed idempotente dos 7 funcionários iniciais apenas no primeiro bootstrap
@@ -669,6 +686,9 @@ async function obterEscala(req, res) {
         turno: e.turno,
         status: e.status,
         observacao: e.observacao || '',
+        confirmacao_funcionario: e.confirmacao_funcionario || 'pendente',
+        confirmacao_funcionario_obs: e.confirmacao_funcionario_obs || '',
+        confirmacao_funcionario_em: e.confirmacao_funcionario_em || null,
         diaria_gerada: diariaRef
       };
     });
@@ -706,6 +726,9 @@ async function obterEscala(req, res) {
     let totalTurnosPagos = 0;
     let totalConfirmados = 0;
     let totalPendentesEscala = 0;
+    let funcConfirmados = 0;
+    let funcRecusados = 0;
+    let funcAguardando = 0;
     let custoPrevistoSemana = 0;
     let custoConfirmadoSemana = 0;
     const paresTurnoAtivos = new Set();
@@ -728,6 +751,10 @@ async function obterEscala(req, res) {
       paresTurnoAtivos.add(`${a.data}:${a.turno}`);
       if (a.turno === 'manha') bucket.manha_qtd += 1;
       else if (a.turno === 'noite') bucket.noite_qtd += 1;
+
+      if (a.confirmacao_funcionario === 'confirmado') funcConfirmados += 1;
+      else if (a.confirmacao_funcionario === 'recusado') funcRecusados += 1;
+      else if (a.status === 'escalado') funcAguardando += 1;
 
       const fAgg = porFuncSemanaMap.get(a.funcionario_id);
       if (fAgg) fAgg.turnos_escalados += 1;
@@ -774,6 +801,9 @@ async function obterEscala(req, res) {
         total_turnos_pagos: totalTurnosPagos,
         total_confirmados: totalConfirmados,
         total_pendentes_escala: totalPendentesEscala,
+        func_confirmados: funcConfirmados,
+        func_recusados: funcRecusados,
+        func_aguardando: funcAguardando,
         turnos_com_escala: paresTurnoAtivos.size,
         media_pessoas_por_turno: mediaPessoasPorTurno,
         custo_previsto_semana: custoPrevistoSemana,
@@ -1699,12 +1729,90 @@ async function obterResumoFuncionarioApp(req, res) {
         is_hoje: e.data === hoje,
         turno: e.turno,
         status: e.status,
-        observacao: e.observacao || ''
+        observacao: e.observacao || '',
+        confirmacao_funcionario: e.confirmacao_funcionario || 'pendente',
+        confirmacao_funcionario_obs: e.confirmacao_funcionario_obs || '',
+        confirmacao_funcionario_em: e.confirmacao_funcionario_em || null
       }))
     });
   } catch (error) {
     console.error('❌ Erro ao obter resumo do funcionário:', error);
     return res.json(500, { success: false, message: 'Erro ao carregar seus dados.', error: error.message });
+  }
+}
+
+/**
+ * POST /api/funcionario/confirmar-escala
+ * Permite ao funcionário confirmar ou informar imprevisto em um turno da sua própria escala.
+ * NÃO gera diárias nem altera status de pagamento (exclusivo da gerência).
+ */
+async function confirmarEscalaFuncionarioApp(req, res) {
+  try {
+    const tokenData = verificarTokenFuncionario(req);
+    if (!tokenData) {
+      return res.json(401, {
+        success: false,
+        auth_required: true,
+        message: 'Sessão expirada ou não autenticada. Entre com seu nome e PIN.'
+      });
+    }
+
+    const db = getDb();
+    await ensureFuncionariosTables(db);
+
+    const { escala_id, decisao, observacao = '' } = req.body || {};
+    const escId = Number(escala_id);
+    if (!escId) {
+      return res.json(400, { success: false, message: 'ID do turno da escala é obrigatório.' });
+    }
+
+    const cleanDecisao = String(decisao || '').trim().toLowerCase();
+    if (cleanDecisao !== 'confirmado' && cleanDecisao !== 'recusado') {
+      return res.json(400, { success: false, message: 'Decisão inválida. Use "confirmado" ou "recusado".' });
+    }
+
+    const escala = await db.queryOne(
+      'SELECT * FROM funcionarios_escala WHERE id = ? AND funcionario_id = ?',
+      [escId, tokenData.fid]
+    );
+    if (!escala) {
+      return res.json(404, { success: false, message: 'Turno da escala não encontrado para o seu usuário.' });
+    }
+
+    if (escala.turno === 'folga' || escala.status === 'folga') {
+      return res.json(400, { success: false, message: 'Este dia está marcado como folga.' });
+    }
+
+    if (escala.status === 'confirmado') {
+      return res.json(400, { success: false, message: 'Este turno já foi concluído e confirmado pela gerência.' });
+    }
+
+    const cleanObs = String(observacao || '').trim().slice(0, 240);
+    await db.execute(
+      `UPDATE funcionarios_escala
+       SET confirmacao_funcionario = ?,
+           confirmacao_funcionario_obs = ?,
+           confirmacao_funcionario_em = DATETIME('now', '-3 hours'),
+           atualizado_em = CURRENT_TIMESTAMP
+       WHERE id = ? AND funcionario_id = ?`,
+      [cleanDecisao, cleanObs, escId, tokenData.fid]
+    );
+
+    const updated = await db.queryOne(
+      'SELECT * FROM funcionarios_escala WHERE id = ? AND funcionario_id = ?',
+      [escId, tokenData.fid]
+    );
+
+    return res.json(200, {
+      success: true,
+      escala: updated,
+      message: cleanDecisao === 'confirmado'
+        ? 'Turno confirmado na sua escala!'
+        : 'Aviso de indisponibilidade enviado para a gerência.'
+    });
+  } catch (error) {
+    console.error('❌ Erro ao confirmar escala no App Funcionário:', error);
+    return res.json(500, { success: false, message: 'Erro ao registrar confirmação.', error: error.message });
   }
 }
 
@@ -1724,5 +1832,6 @@ module.exports = {
   confirmarPagamentoFuncionario,
   listarNomesFuncionariosApp,
   loginFuncionarioApp,
-  obterResumoFuncionarioApp
+  obterResumoFuncionarioApp,
+  confirmarEscalaFuncionarioApp
 };

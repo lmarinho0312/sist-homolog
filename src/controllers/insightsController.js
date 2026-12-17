@@ -7,7 +7,9 @@ const { comparePassword } = require('../utils/password');
 const {
   coletarMetricasNegocio,
   gerarAnaliseEstrategica,
-  responderPerguntaEstrategica
+  responderPerguntaEstrategica,
+  gerarCampanhaTrafegoSubagente,
+  elaborarEscalaInteligente
 } = require('../services/insightsAiService');
 
 let lastDbInstance = null;
@@ -57,6 +59,24 @@ async function ensureInsightsTables(db) {
     `);
     await db.execute(`
       CREATE INDEX IF NOT EXISTS idx_insights_rel_criado ON insights_relatorios(criado_em DESC)
+    `);
+    await db.execute(`
+      CREATE TABLE IF NOT EXISTS campanhas_trafego (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        plataforma TEXT NOT NULL DEFAULT 'Meta Ads (Instagram & Facebook)',
+        nome_campanha TEXT NOT NULL,
+        objetivo TEXT NOT NULL DEFAULT '',
+        orcamento_diario REAL NOT NULL DEFAULT 0,
+        duracao_dias INTEGER NOT NULL DEFAULT 7,
+        status TEXT NOT NULL DEFAULT 'rascunho',
+        plano_json TEXT NOT NULL DEFAULT '{}',
+        checklist_json TEXT NOT NULL DEFAULT '[]',
+        criado_em DATETIME DEFAULT CURRENT_TIMESTAMP,
+        atualizado_em DATETIME DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+    await db.execute(`
+      CREATE INDEX IF NOT EXISTS idx_campanhas_trafego_status ON campanhas_trafego(status, criado_em DESC)
     `);
     await ensureFuncionariosTables(db);
   })().catch((err) => {
@@ -335,10 +355,289 @@ async function perguntarInsights(req, res) {
   }
 }
 
+function formatarCampanhaRow(row) {
+  if (!row) return null;
+  let plano = {};
+  let checklist = [];
+  try { plano = JSON.parse(row.plano_json || '{}'); } catch (_) {}
+  try { checklist = JSON.parse(row.checklist_json || '[]'); } catch (_) {}
+  return {
+    id: Number(row.id),
+    plataforma: row.plataforma,
+    nome_campanha: row.nome_campanha,
+    objetivo: row.objetivo || '',
+    orcamento_diario: Number(Number(row.orcamento_diario || 0).toFixed(2)),
+    duracao_dias: Number(row.duracao_dias || 7),
+    status: row.status || 'rascunho',
+    plano,
+    checklist: Array.isArray(checklist) ? checklist : [],
+    criado_em: row.criado_em,
+    atualizado_em: row.atualizado_em
+  };
+}
+
+/**
+ * GET /api/admin/insights/trafego/campanhas
+ */
+async function listarCampanhasTrafego(req, res) {
+  try {
+    if (!(await exigirSenhaInsights(req, res))) return;
+    const db = getDb();
+    await ensureInsightsTables(db);
+    const rows = await db.query(
+      `SELECT * FROM campanhas_trafego ORDER BY id DESC LIMIT 30`
+    );
+    return res.json(200, {
+      success: true,
+      campanhas: (rows || []).map(formatarCampanhaRow)
+    });
+  } catch (error) {
+    console.error('❌ Erro ao listar campanhas de tráfego:', error);
+    return res.json(500, { success: false, message: 'Erro ao listar campanhas.', error: error.message });
+  }
+}
+
+/**
+ * POST /api/admin/insights/trafego/gerar
+ */
+async function gerarCampanhaTrafego(req, res) {
+  try {
+    if (!(await exigirSenhaInsights(req, res))) return;
+    const ip = getClientIpSafe(req);
+    const rl = checkBucket(`ins_traf_${ip}`, 20, 10 * 60 * 1000);
+    if (!rl.allowed) {
+      return res.json(429, { success: false, message: 'Muitas campanhas geradas em sequência. Aguarde instantes.' });
+    }
+
+    const db = getDb();
+    await ensureInsightsTables(db);
+
+    const {
+      periodo = '30d',
+      foco = 'dia_fraco',
+      orcamento_diario = 35,
+      plataforma = 'Meta Ads (Instagram & Facebook)',
+      duracao_dias = 7,
+      observacao = ''
+    } = req.body || {};
+
+    const metricas = await coletarMetricasNegocio(db, { periodo });
+    const { plano } = await gerarCampanhaTrafegoSubagente(metricas, {
+      foco,
+      orcamento_diario,
+      plataforma,
+      duracao_dias,
+      observacao
+    });
+
+    const checklist = Array.isArray(plano.checklist_execucao) ? plano.checklist_execucao : [];
+    const ins = await db.execute(
+      `INSERT INTO campanhas_trafego
+       (plataforma, nome_campanha, objetivo, orcamento_diario, duracao_dias, status, plano_json, checklist_json)
+       VALUES (?, ?, ?, ?, ?, 'rascunho', ?, ?)`,
+      [
+        String(plano.plataforma || plataforma),
+        String(plano.nome_campanha || 'Campanha Ao Ponto'),
+        String(plano.objetivo_plataforma || ''),
+        Number(plano.orcamento_diario || orcamento_diario || 35),
+        Number(plano.duracao_dias || duracao_dias || 7),
+        JSON.stringify(plano),
+        JSON.stringify(checklist)
+      ]
+    );
+
+    const saved = await db.queryOne('SELECT * FROM campanhas_trafego WHERE id = ?', [Number(ins.lastInsertRowid)]);
+    return res.json(200, {
+      success: true,
+      campanha: formatarCampanhaRow(saved),
+      message: 'Campanha de tráfego elaborada pelo subagente.'
+    });
+  } catch (error) {
+    console.error('❌ Erro ao gerar campanha de tráfego:', error);
+    return res.json(500, { success: false, message: 'Erro ao gerar campanha de tráfego.', error: error.message });
+  }
+}
+
+/**
+ * POST /api/admin/insights/trafego/atualizar
+ */
+async function atualizarCampanhaTrafego(req, res) {
+  try {
+    if (!(await exigirSenhaInsights(req, res))) return;
+    const db = getDb();
+    await ensureInsightsTables(db);
+
+    const { id, status, checklist } = req.body || {};
+    if (!id) {
+      return res.json(400, { success: false, message: 'ID da campanha é obrigatório.' });
+    }
+
+    const atual = await db.queryOne('SELECT * FROM campanhas_trafego WHERE id = ?', [Number(id)]);
+    if (!atual) {
+      return res.json(404, { success: false, message: 'Campanha não encontrada.' });
+    }
+
+    const statusValidos = new Set(['rascunho', 'ativa', 'pausada', 'concluida']);
+    const nextStatus = (status && statusValidos.has(String(status).toLowerCase()))
+      ? String(status).toLowerCase()
+      : atual.status;
+
+    const nextChecklist = Array.isArray(checklist)
+      ? JSON.stringify(checklist.map(it => ({ passo: String(it.passo || ''), concluido: Boolean(it.concluido) })))
+      : atual.checklist_json;
+
+    await db.execute(
+      `UPDATE campanhas_trafego
+       SET status = ?, checklist_json = ?, atualizado_em = CURRENT_TIMESTAMP
+       WHERE id = ?`,
+      [nextStatus, nextChecklist, Number(id)]
+    );
+
+    const updated = await db.queryOne('SELECT * FROM campanhas_trafego WHERE id = ?', [Number(id)]);
+    return res.json(200, {
+      success: true,
+      campanha: formatarCampanhaRow(updated),
+      message: 'Campanha atualizada.'
+    });
+  } catch (error) {
+    console.error('❌ Erro ao atualizar campanha:', error);
+    return res.json(500, { success: false, message: 'Erro ao atualizar campanha.', error: error.message });
+  }
+}
+
+/**
+ * POST /api/admin/insights/trafego/excluir
+ */
+async function excluirCampanhaTrafego(req, res) {
+  try {
+    if (!(await exigirSenhaInsights(req, res))) return;
+    const db = getDb();
+    await ensureInsightsTables(db);
+
+    const { id } = req.body || {};
+    if (!id) return res.json(400, { success: false, message: 'ID é obrigatório.' });
+    await db.execute('DELETE FROM campanhas_trafego WHERE id = ?', [Number(id)]);
+    return res.json(200, { success: true, message: 'Campanha removida.' });
+  } catch (error) {
+    return res.json(500, { success: false, message: 'Erro ao remover campanha.', error: error.message });
+  }
+}
+
+/**
+ * POST /api/admin/insights/bruno/gerar-escala
+ */
+async function gerarPropostaEscalaBruno(req, res) {
+  try {
+    if (!(await exigirSenhaInsights(req, res))) return;
+    const ip = getClientIpSafe(req);
+    const rl = checkBucket(`ins_bruno_${ip}`, 15, 10 * 60 * 1000);
+    if (!rl.allowed) {
+      return res.json(429, { success: false, message: 'Aguarde instantes antes de gerar outra escala.' });
+    }
+
+    const db = getDb();
+    await ensureInsightsTables(db);
+
+    const { data_inicio, media_alvo = 3.5, instrucoes = '' } = req.body || {};
+    const proposta = await elaborarEscalaInteligente(db, { data_inicio, media_alvo, instrucoes });
+
+    return res.json(200, {
+      success: true,
+      proposta
+    });
+  } catch (error) {
+    console.error('❌ Erro ao elaborar escala pelo Bruno:', error);
+    return res.json(500, { success: false, message: 'Erro ao elaborar escala.', error: error.message });
+  }
+}
+
+/**
+ * POST /api/admin/insights/bruno/publicar-escala
+ */
+async function publicarEscalaBruno(req, res) {
+  try {
+    if (!(await exigirSenhaInsights(req, res))) return;
+    const db = getDb();
+    await ensureInsightsTables(db);
+
+    const { data_inicio, alocacoes, substituir_semana = true } = req.body || {};
+    if (!Array.isArray(alocacoes) || !alocacoes.length) {
+      return res.json(400, { success: false, message: 'Nenhuma alocação fornecida para publicar.' });
+    }
+
+    const cleanIni = String(data_inicio || '').trim();
+    let cleanFim = '';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(cleanIni)) {
+      const [y, m, d] = cleanIni.split('-').map(Number);
+      const dtFim = new Date(Date.UTC(y, m - 1, d) + 6 * 86400000);
+      cleanFim = `${dtFim.getUTCFullYear()}-${String(dtFim.getUTCMonth() + 1).padStart(2, '0')}-${String(dtFim.getUTCDate()).padStart(2, '0')}`;
+      if (substituir_semana) {
+        await db.execute(
+          `DELETE FROM funcionarios_escala
+           WHERE data BETWEEN ? AND ? AND status != 'confirmado'`,
+          [cleanIni, cleanFim]
+        );
+      }
+    }
+
+    const turnosOk = new Set(['manha', 'noite', 'tarde', 'integral', 'folga']);
+    let publicados = 0;
+
+    for (const item of alocacoes) {
+      const fid = Number(item && item.funcionario_id);
+      const dt = String((item && item.data) || '').trim();
+      const tr = String((item && item.turno) || 'noite').trim().toLowerCase();
+      const obs = String((item && item.observacao) || '').trim().slice(0, 120);
+      if (!fid || !/^\d{4}-\d{2}-\d{2}$/.test(dt) || !turnosOk.has(tr)) continue;
+
+      const jaConfirmado = await db.queryOne(
+        `SELECT id, status FROM funcionarios_escala WHERE funcionario_id = ? AND data = ? AND turno = ?`,
+        [fid, dt, tr]
+      );
+      if (jaConfirmado && jaConfirmado.status === 'confirmado') {
+        continue;
+      }
+
+      const stFinal = tr === 'folga' ? 'folga' : 'escalado';
+      await db.execute(
+        `INSERT INTO funcionarios_escala
+         (funcionario_id, data, turno, status, observacao, confirmacao_funcionario, confirmacao_funcionario_obs, confirmacao_funcionario_em)
+         VALUES (?, ?, ?, ?, ?, 'pendente', '', NULL)
+         ON CONFLICT(funcionario_id, data, turno) DO UPDATE SET
+           status = excluded.status,
+           observacao = excluded.observacao,
+           confirmacao_funcionario = 'pendente',
+           confirmacao_funcionario_obs = '',
+           confirmacao_funcionario_em = NULL,
+           atualizado_em = CURRENT_TIMESTAMP`,
+        [fid, dt, tr, stFinal, obs]
+      );
+      publicados += 1;
+    }
+
+    return res.json(200, {
+      success: true,
+      publicados,
+      data_inicio: cleanIni,
+      data_fim: cleanFim,
+      message: `Escala publicada com ${publicados} turno(s)! Já visível em /escala e para confirmação no /funcionario.`
+    });
+  } catch (error) {
+    console.error('❌ Erro ao publicar escala pelo Bruno:', error);
+    return res.json(500, { success: false, message: 'Erro ao publicar escala.', error: error.message });
+  }
+}
+
 module.exports = {
   ensureInsightsTables,
   verificarSenhaInsights,
   obterDashboardInsights,
   gerarRelatorioInsights,
-  perguntarInsights
+  perguntarInsights,
+  listarCampanhasTrafego,
+  gerarCampanhaTrafego,
+  atualizarCampanhaTrafego,
+  excluirCampanhaTrafego,
+  gerarPropostaEscalaBruno,
+  publicarEscalaBruno
 };

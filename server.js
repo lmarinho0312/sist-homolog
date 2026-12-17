@@ -161,6 +161,7 @@ registerRoute('POST', '/api/admin/fechamento/funcionarios/confirmar-pagamento', 
 registerRoute('GET', '/api/funcionario/lista-nomes', funcionariosController.listarNomesFuncionariosApp);
 registerRoute('POST', '/api/funcionario/login', funcionariosController.loginFuncionarioApp);
 registerRoute('GET', '/api/funcionario/resumo', funcionariosController.obterResumoFuncionarioApp);
+registerRoute('POST', '/api/funcionario/confirmar-escala', funcionariosController.confirmarEscalaFuncionarioApp);
 
 // Insights Estratégicos (Portal Oculto / Link Exclusivo dos Sócios)
 const insightsController = require('./src/controllers/insightsController');
@@ -168,6 +169,12 @@ registerRoute('POST', '/api/admin/insights/verificar-senha', insightsController.
 registerRoute('GET', '/api/admin/insights/dashboard', insightsController.obterDashboardInsights);
 registerRoute('POST', '/api/admin/insights/gerar', insightsController.gerarRelatorioInsights);
 registerRoute('POST', '/api/admin/insights/perguntar', insightsController.perguntarInsights);
+registerRoute('GET', '/api/admin/insights/trafego/campanhas', insightsController.listarCampanhasTrafego);
+registerRoute('POST', '/api/admin/insights/trafego/gerar', insightsController.gerarCampanhaTrafego);
+registerRoute('POST', '/api/admin/insights/trafego/atualizar', insightsController.atualizarCampanhaTrafego);
+registerRoute('POST', '/api/admin/insights/trafego/excluir', insightsController.excluirCampanhaTrafego);
+registerRoute('POST', '/api/admin/insights/bruno/gerar-escala', insightsController.gerarPropostaEscalaBruno);
+registerRoute('POST', '/api/admin/insights/bruno/publicar-escala', insightsController.publicarEscalaBruno);
 
 // Chave Pix e Rendimentos Motoboy
 registerRoute('POST', '/api/motoboys/chave-pix', authController.salvarChavePix);

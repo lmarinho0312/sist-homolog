@@ -163,6 +163,9 @@ CREATE TABLE IF NOT EXISTS funcionarios_escala (
     turno TEXT NOT NULL DEFAULT 'noite',
     status TEXT NOT NULL DEFAULT 'escalado',
     observacao TEXT DEFAULT '',
+    confirmacao_funcionario TEXT NOT NULL DEFAULT 'pendente',
+    confirmacao_funcionario_obs TEXT DEFAULT '',
+    confirmacao_funcionario_em DATETIME DEFAULT NULL,
     criado_em DATETIME DEFAULT CURRENT_TIMESTAMP,
     atualizado_em DATETIME DEFAULT CURRENT_TIMESTAMP,
     UNIQUE(funcionario_id, data, turno),
@@ -200,6 +203,20 @@ CREATE TABLE IF NOT EXISTS insights_relatorios (
     criado_em DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS campanhas_trafego (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    plataforma TEXT NOT NULL DEFAULT 'Meta Ads (Instagram & Facebook)',
+    nome_campanha TEXT NOT NULL,
+    objetivo TEXT NOT NULL DEFAULT '',
+    orcamento_diario REAL NOT NULL DEFAULT 0,
+    duracao_dias INTEGER NOT NULL DEFAULT 7,
+    status TEXT NOT NULL DEFAULT 'rascunho',
+    plano_json TEXT NOT NULL DEFAULT '{}',
+    checklist_json TEXT NOT NULL DEFAULT '[]',
+    criado_em DATETIME DEFAULT CURRENT_TIMESTAMP,
+    atualizado_em DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE INDEX IF NOT EXISTS idx_pedidos_motoboy_status ON pedidos(motoboy_id, status);
 CREATE INDEX IF NOT EXISTS idx_pedidos_status ON pedidos(status);
 CREATE INDEX IF NOT EXISTS idx_pedidos_origem_id ON pedidos(origem, pedido_id_origem);
@@ -217,3 +234,4 @@ CREATE INDEX IF NOT EXISTS idx_func_escala_func_data ON funcionarios_escala(func
 CREATE INDEX IF NOT EXISTS idx_func_diarias_data ON funcionarios_diarias(data);
 CREATE INDEX IF NOT EXISTS idx_func_diarias_func_status ON funcionarios_diarias(funcionario_id, status, data);
 CREATE INDEX IF NOT EXISTS idx_insights_rel_criado ON insights_relatorios(criado_em DESC);
+CREATE INDEX IF NOT EXISTS idx_campanhas_trafego_status ON campanhas_trafego(status, criado_em DESC);
