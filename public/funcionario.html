@@ -387,6 +387,61 @@
       color: #fca5a5;
     }
 
+    .fn-auth-tabs {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+      background: #0f1014;
+      border: 1px solid #262934;
+      border-radius: 11px;
+      padding: 4px;
+      margin-bottom: 16px;
+    }
+    .fn-auth-tab {
+      border: none;
+      background: transparent;
+      color: #9ca3af;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 8px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .fn-auth-tab.active {
+      background: #f59e0b;
+      color: #0f0f0f;
+    }
+    .fn-auth-banner {
+      display: none;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 12px;
+      text-align: left;
+      padding: 9px 11px;
+      border-radius: 9px;
+      border: 1px solid transparent;
+    }
+    .fn-auth-banner.err {
+      display: block;
+      background: rgba(239, 68, 68, 0.13);
+      border-color: rgba(239, 68, 68, 0.38);
+      color: #fca5a5;
+    }
+    .fn-auth-banner.warn {
+      display: block;
+      background: rgba(245, 158, 11, 0.14);
+      border-color: rgba(245, 158, 11, 0.42);
+      color: #fcd34d;
+    }
+    .fn-auth-banner.ok {
+      display: block;
+      background: rgba(16, 185, 129, 0.14);
+      border-color: rgba(16, 185, 129, 0.4);
+      color: #6ee7b7;
+    }
+
     .fn-empty {
       text-align: center;
       padding: 20px 10px;
@@ -418,26 +473,56 @@
   </header>
 
   <main class="fn-main">
-    <!-- TELA LOGIN SIMPLES -->
+    <!-- TELA LOGIN / CADASTRO PADRÃO MOTOBOY -->
     <div id="fnLoginView" class="fn-login-card" style="display:none;">
       <img src="/assets/logo-dark-theme.png" alt="Ao Ponto" class="fn-login-logo" onerror="this.src='/assets/logo.png'">
       <h2 style="font-size:19px; font-weight:800; margin:0 0 4px;">Portal do Funcionário</h2>
-      <p style="font-size:12.5px; color:#9ca3af; margin:0 0 20px;">Acompanhe seus dias trabalhados, sua escala e quanto tem a receber.</p>
+      <p style="font-size:12.5px; color:#9ca3af; margin:0 0 16px;">Acompanhe sua escala, confirme seus turnos e veja quanto tem a receber.</p>
 
-      <form onsubmit="fazerLogin(event)">
+      <div class="fn-auth-tabs">
+        <button type="button" id="fnTabEntrar" class="fn-auth-tab active" onclick="alternarAbaAuth('login')">Entrar</button>
+        <button type="button" id="fnTabCadastro" class="fn-auth-tab" onclick="alternarAbaAuth('register')">Criar Cadastro</button>
+      </div>
+
+      <form id="fnLoginForm" onsubmit="fazerLogin(event)">
         <div class="fn-field">
-          <label class="fn-label" for="fnSelNome">Seu Nome</label>
-          <select id="fnSelNome" class="fn-select" required>
-            <option value="">Carregando equipe...</option>
-          </select>
+          <label class="fn-label" for="fnInpTelefone">Telefone / WhatsApp</label>
+          <input type="text" id="fnInpTelefone" class="fn-input" inputmode="tel" autocomplete="username" placeholder="(21) 99999-9999" required>
         </div>
         <div class="fn-field">
-          <label class="fn-label" for="fnInpPin">PIN de Acesso</label>
-          <input type="password" id="fnInpPin" class="fn-input" inputmode="numeric" maxlength="8" placeholder="PIN (padrão inicial: 1234)" required>
+          <label class="fn-label" for="fnInpSenha">Senha</label>
+          <input type="password" id="fnInpSenha" class="fn-input" autocomplete="current-password" placeholder="Digite sua senha" required>
         </div>
-        <div id="fnLoginErro" style="display:none; color:#f87171; font-size:12px; font-weight:700; margin-bottom:12px; text-align:left;"></div>
+        <div id="fnLoginMsg" class="fn-auth-banner"></div>
         <button type="submit" id="fnBtnLogin" class="btn btn-gold" style="width:100%; justify-content:center; padding:12px; font-size:14px;">
           ACESSAR MEU CONTROLE
+        </button>
+      </form>
+
+      <form id="fnRegisterForm" style="display:none;" onsubmit="fazerCadastro(event)">
+        <div class="fn-field">
+          <label class="fn-label" for="fnRegNome">Nome Completo</label>
+          <input type="text" id="fnRegNome" class="fn-input" placeholder="Seu nome" required>
+        </div>
+        <div class="fn-field">
+          <label class="fn-label" for="fnRegTel">Telefone / WhatsApp</label>
+          <input type="text" id="fnRegTel" class="fn-input" inputmode="tel" placeholder="(21) 99999-9999" required>
+        </div>
+        <div class="fn-field">
+          <label class="fn-label" for="fnRegPix">Chave PIX (opcional)</label>
+          <input type="text" id="fnRegPix" class="fn-input" placeholder="CPF, celular ou e-mail">
+        </div>
+        <div class="fn-field">
+          <label class="fn-label" for="fnRegSenha">Senha (mín. 4 caracteres)</label>
+          <input type="password" id="fnRegSenha" class="fn-input" minlength="4" autocomplete="new-password" placeholder="Crie sua senha" required>
+        </div>
+        <div class="fn-field">
+          <label class="fn-label" for="fnRegSenhaConf">Confirmar Senha</label>
+          <input type="password" id="fnRegSenhaConf" class="fn-input" minlength="4" autocomplete="new-password" placeholder="Repita a senha" required>
+        </div>
+        <div id="fnRegMsg" class="fn-auth-banner"></div>
+        <button type="submit" id="fnBtnReg" class="btn btn-gold" style="width:100%; justify-content:center; padding:12px; font-size:14px;">
+          SOLICITAR CADASTRO
         </button>
       </form>
     </div>
@@ -563,25 +648,19 @@
         }
       }
 
-      async function carregarListaNomes() {
-        const sel = document.getElementById('fnSelNome');
-        try {
-          const res = await fetch('/api/funcionario/lista-nomes?_t=' + Date.now(), { cache: 'no-store' });
-          const data = await res.json();
-          if (res.ok && data.success && Array.isArray(data.funcionarios)) {
-            sel.innerHTML = '<option value="">Selecione seu nome...</option>' +
-              data.funcionarios.map(f => `<option value="${f.id}">${esc(f.nome)}</option>`).join('');
-            return;
-          }
-        } catch (_) {}
-        sel.innerHTML = '<option value="">Erro ao carregar lista</option>';
-      }
+      window.alternarAbaAuth = function (tab) {
+        const isReg = tab === 'register';
+        document.getElementById('fnTabEntrar').classList.toggle('active', !isReg);
+        document.getElementById('fnTabCadastro').classList.toggle('active', isReg);
+        document.getElementById('fnLoginForm').style.display = isReg ? 'none' : 'block';
+        document.getElementById('fnRegisterForm').style.display = isReg ? 'block' : 'none';
+      };
 
       function mostrarLogin() {
         document.getElementById('fnHeader').style.display = 'none';
         document.getElementById('fnDashView').style.display = 'none';
         document.getElementById('fnLoginView').style.display = 'block';
-        carregarListaNomes();
+        window.alternarAbaAuth('login');
         refreshIcons();
       }
 
@@ -595,12 +674,12 @@
 
       window.fazerLogin = async function (e) {
         e.preventDefault();
-        const funcionario_id = document.getElementById('fnSelNome').value;
-        const pin = document.getElementById('fnInpPin').value.trim();
-        const errEl = document.getElementById('fnLoginErro');
+        const telefone = document.getElementById('fnInpTelefone').value.trim();
+        const senha = document.getElementById('fnInpSenha').value;
+        const msgEl = document.getElementById('fnLoginMsg');
         const btn = document.getElementById('fnBtnLogin');
 
-        errEl.style.display = 'none';
+        msgEl.className = 'fn-auth-banner';
         btn.disabled = true;
         btn.textContent = 'Entrando...';
 
@@ -608,24 +687,68 @@
           const res = await fetch('/api/funcionario/login', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ funcionario_id, pin })
+            body: JSON.stringify({ telefone, senha })
           });
           const data = await res.json();
           if (res.ok && data.success && data.token) {
             st.session = { token: data.token, funcionario: data.funcionario };
             localStorage.setItem('funcionarioSession', JSON.stringify(st.session));
-            document.getElementById('fnInpPin').value = '';
+            document.getElementById('fnInpSenha').value = '';
             mostrarDash();
           } else {
-            errEl.textContent = data.message || 'Não foi possível entrar.';
-            errEl.style.display = 'block';
+            msgEl.textContent = data.message || 'Não foi possível entrar.';
+            msgEl.className = 'fn-auth-banner ' + (data.pendente ? 'warn' : 'err');
           }
         } catch (_) {
-          errEl.textContent = 'Erro de conexão com o servidor.';
-          errEl.style.display = 'block';
+          msgEl.textContent = 'Erro de conexão com o servidor.';
+          msgEl.className = 'fn-auth-banner err';
         } finally {
           btn.disabled = false;
           btn.textContent = 'ACESSAR MEU CONTROLE';
+        }
+      };
+
+      window.fazerCadastro = async function (e) {
+        e.preventDefault();
+        const nome = document.getElementById('fnRegNome').value.trim();
+        const telefone = document.getElementById('fnRegTel').value.trim();
+        const chave_pix = document.getElementById('fnRegPix').value.trim();
+        const senha = document.getElementById('fnRegSenha').value;
+        const conf = document.getElementById('fnRegSenhaConf').value;
+        const msgEl = document.getElementById('fnRegMsg');
+        const btn = document.getElementById('fnBtnReg');
+
+        if (senha !== conf) {
+          msgEl.textContent = 'As senhas informadas não conferem.';
+          msgEl.className = 'fn-auth-banner err';
+          return;
+        }
+
+        msgEl.className = 'fn-auth-banner';
+        btn.disabled = true;
+        btn.textContent = 'Enviando...';
+
+        try {
+          const res = await fetch('/api/funcionario/registrar', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ nome, telefone, chave_pix, senha })
+          });
+          const data = await res.json();
+          if (res.ok && data.success) {
+            document.getElementById('fnRegisterForm').reset();
+            msgEl.textContent = data.message || 'Cadastro enviado! Aguarde a aprovação da administração.';
+            msgEl.className = 'fn-auth-banner ok';
+          } else {
+            msgEl.textContent = data.message || 'Não foi possível concluir o cadastro.';
+            msgEl.className = 'fn-auth-banner err';
+          }
+        } catch (_) {
+          msgEl.textContent = 'Erro de conexão com o servidor.';
+          msgEl.className = 'fn-auth-banner err';
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'SOLICITAR CADASTRO';
         }
       };
 

@@ -8,6 +8,8 @@ const {
   coletarMetricasNegocio,
   gerarAnaliseEstrategica,
   responderPerguntaEstrategica,
+  formatarPesquisaMercadoRow,
+  executarPesquisaMercadoRafael,
   gerarCampanhaTrafegoSubagente,
   elaborarEscalaInteligente
 } = require('../services/insightsAiService');
@@ -77,6 +79,23 @@ async function ensureInsightsTables(db) {
     `);
     await db.execute(`
       CREATE INDEX IF NOT EXISTS idx_campanhas_trafego_status ON campanhas_trafego(status, criado_em DESC)
+    `);
+    await db.execute(`
+      CREATE TABLE IF NOT EXISTS insights_pesquisas_mercado (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        contexto TEXT NOT NULL DEFAULT 'marketing',
+        resumo TEXT DEFAULT '',
+        descobertas_json TEXT DEFAULT '[]',
+        oportunidades_json TEXT DEFAULT '[]',
+        fontes_json TEXT DEFAULT '[]',
+        consultas_json TEXT DEFAULT '[]',
+        pesquisa_web_ativa INTEGER NOT NULL DEFAULT 0,
+        modelo_utilizado TEXT DEFAULT '',
+        criado_em DATETIME DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+    await db.execute(`
+      CREATE INDEX IF NOT EXISTS idx_insights_pesquisas_criado ON insights_pesquisas_mercado(contexto, criado_em DESC)
     `);
     await ensureFuncionariosTables(db);
   })().catch((err) => {
@@ -332,9 +351,17 @@ async function perguntarInsights(req, res) {
     await ensureInsightsTables(db);
 
     const metricas = await coletarMetricasNegocio(db, { periodo });
+    let pesquisaMercado = null;
+    if (cleanEspecialista === 'marketing') {
+      const ultimaPesquisa = await db.queryOne(
+        `SELECT * FROM insights_pesquisas_mercado WHERE contexto = 'marketing' ORDER BY id DESC LIMIT 1`
+      );
+      pesquisaMercado = ultimaPesquisa ? formatarPesquisaMercadoRow(ultimaPesquisa, true) : null;
+    }
     const resposta = await responderPerguntaEstrategica(metricas, cleanPergunta, {
       especialista: cleanEspecialista,
-      historico
+      historico,
+      pesquisaMercado
     });
 
     return res.json(200, {
@@ -418,16 +445,23 @@ async function gerarCampanhaTrafego(req, res) {
       orcamento_diario = 35,
       plataforma = 'Meta Ads (Instagram & Facebook)',
       duracao_dias = 7,
-      observacao = ''
+      observacao = '',
+      forcar_pesquisa = false
     } = req.body || {};
 
     const metricas = await coletarMetricasNegocio(db, { periodo });
+    const pesquisaMercado = await executarPesquisaMercadoRafael(db, metricas, {
+      foco,
+      observacao,
+      forcar: Boolean(forcar_pesquisa)
+    });
     const { plano } = await gerarCampanhaTrafegoSubagente(metricas, {
       foco,
       orcamento_diario,
       plataforma,
       duracao_dias,
-      observacao
+      observacao,
+      pesquisaMercado
     });
 
     const checklist = Array.isArray(plano.checklist_execucao) ? plano.checklist_execucao : [];
@@ -450,7 +484,8 @@ async function gerarCampanhaTrafego(req, res) {
     return res.json(200, {
       success: true,
       campanha: formatarCampanhaRow(saved),
-      message: 'Campanha de tráfego elaborada pelo subagente.'
+      pesquisa_mercado: pesquisaMercado,
+      message: 'Campanha de tráfego elaborada com base nos dados reais e pesquisa de mercado.'
     });
   } catch (error) {
     console.error('❌ Erro ao gerar campanha de tráfego:', error);
@@ -628,12 +663,75 @@ async function publicarEscalaBruno(req, res) {
   }
 }
 
+/**
+ * GET /api/admin/insights/rafael/pesquisa
+ */
+async function obterPesquisaMercadoRafael(req, res) {
+  try {
+    if (!(await exigirSenhaInsights(req, res))) return;
+    const db = getDb();
+    await ensureInsightsTables(db);
+    const rows = await db.query(
+      `SELECT * FROM insights_pesquisas_mercado
+       WHERE contexto = 'marketing'
+       ORDER BY id DESC
+       LIMIT 5`
+    );
+    const historico = (rows || []).map(r => formatarPesquisaMercadoRow(r, true));
+    return res.json(200, {
+      success: true,
+      pesquisa: historico[0] || null,
+      historico
+    });
+  } catch (error) {
+    console.error('❌ Erro ao obter pesquisa de mercado do Rafael:', error);
+    return res.json(500, { success: false, message: 'Erro ao carregar pesquisas de mercado.', error: error.message });
+  }
+}
+
+/**
+ * POST /api/admin/insights/rafael/pesquisar
+ */
+async function executarPesquisaMercadoEndpoint(req, res) {
+  try {
+    if (!(await exigirSenhaInsights(req, res))) return;
+    const ip = getClientIpSafe(req);
+    const rl = checkBucket(`ins_pesq_${ip}`, 15, 10 * 60 * 1000);
+    if (!rl.allowed) {
+      return res.json(429, { success: false, message: 'Muitas pesquisas em sequência. Aguarde instantes.' });
+    }
+
+    const db = getDb();
+    await ensureInsightsTables(db);
+    const { periodo = '30d', foco = 'dia_fraco', observacao = '' } = req.body || {};
+    const metricas = await coletarMetricasNegocio(db, { periodo });
+    const pesquisa = await executarPesquisaMercadoRafael(db, metricas, {
+      foco,
+      observacao,
+      forcar: true
+    });
+
+    return res.json(200, {
+      success: true,
+      pesquisa,
+      message: pesquisa.pesquisa_web_ativa
+        ? 'Pesquisa de mercado em tempo real concluída com fontes verificadas.'
+        : 'Pesquisa gerada com dados operacionais internos (busca web indisponível no momento).'
+    });
+  } catch (error) {
+    console.error('❌ Erro ao executar pesquisa de mercado do Rafael:', error);
+    return res.json(500, { success: false, message: 'Erro ao pesquisar mercado.', error: error.message });
+  }
+}
+
 module.exports = {
   ensureInsightsTables,
   verificarSenhaInsights,
   obterDashboardInsights,
   gerarRelatorioInsights,
   perguntarInsights,
+  obterPesquisaMercadoRafael,
+  executarPesquisaMercadoEndpoint,
   listarCampanhasTrafego,
   gerarCampanhaTrafego,
   atualizarCampanhaTrafego,

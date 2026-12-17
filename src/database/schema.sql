@@ -149,7 +149,9 @@ CREATE TABLE IF NOT EXISTS funcionarios (
     valor_diaria REAL NOT NULL DEFAULT 0,
     telefone TEXT DEFAULT '',
     chave_pix TEXT DEFAULT '',
-    pin_acesso TEXT NOT NULL DEFAULT '1234',
+    pin_acesso TEXT NOT NULL DEFAULT '',
+    senha_hash TEXT DEFAULT '',
+    status_acesso TEXT NOT NULL DEFAULT 'aprovado',
     dias_disponiveis TEXT NOT NULL DEFAULT '["seg","ter","qua","qui","sex","sab","dom"]',
     ativo INTEGER NOT NULL DEFAULT 1,
     criado_em DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -217,6 +219,19 @@ CREATE TABLE IF NOT EXISTS campanhas_trafego (
     atualizado_em DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS insights_pesquisas_mercado (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    contexto TEXT NOT NULL DEFAULT 'marketing',
+    resumo TEXT DEFAULT '',
+    descobertas_json TEXT DEFAULT '[]',
+    oportunidades_json TEXT DEFAULT '[]',
+    fontes_json TEXT DEFAULT '[]',
+    consultas_json TEXT DEFAULT '[]',
+    pesquisa_web_ativa INTEGER NOT NULL DEFAULT 0,
+    modelo_utilizado TEXT DEFAULT '',
+    criado_em DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE INDEX IF NOT EXISTS idx_pedidos_motoboy_status ON pedidos(motoboy_id, status);
 CREATE INDEX IF NOT EXISTS idx_pedidos_status ON pedidos(status);
 CREATE INDEX IF NOT EXISTS idx_pedidos_origem_id ON pedidos(origem, pedido_id_origem);
@@ -235,3 +250,4 @@ CREATE INDEX IF NOT EXISTS idx_func_diarias_data ON funcionarios_diarias(data);
 CREATE INDEX IF NOT EXISTS idx_func_diarias_func_status ON funcionarios_diarias(funcionario_id, status, data);
 CREATE INDEX IF NOT EXISTS idx_insights_rel_criado ON insights_relatorios(criado_em DESC);
 CREATE INDEX IF NOT EXISTS idx_campanhas_trafego_status ON campanhas_trafego(status, criado_em DESC);
+CREATE INDEX IF NOT EXISTS idx_insights_pesquisas_criado ON insights_pesquisas_mercado(contexto, criado_em DESC);

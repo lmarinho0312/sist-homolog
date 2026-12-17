@@ -183,16 +183,16 @@
                 <input type="number" step="0.01" min="0" class="feq-input" id="feqInpFuncDiaria" placeholder="0,00">
               </div>
               <div class="feq-field">
-                <label class="feq-label">PIN App (4-8 dígitos)</label>
-                <input type="text" maxlength="8" class="feq-input" id="feqInpFuncPin" placeholder="1234">
+                <label class="feq-label">Telefone / WhatsApp *</label>
+                <input type="text" class="feq-input" id="feqInpFuncTel" placeholder="(21) 99999-9999">
               </div>
               <div class="feq-field">
+                <label class="feq-label">Senha de Acesso (App)</label>
+                <input type="password" class="feq-input" id="feqInpFuncSenha" placeholder="Mín. 4 caracteres (vazio mantém atual)">
+              </div>
+              <div class="feq-field full">
                 <label class="feq-label">Chave PIX</label>
                 <input type="text" class="feq-input" id="feqInpFuncPix" placeholder="CPF, telefone ou e-mail">
-              </div>
-              <div class="feq-field">
-                <label class="feq-label">Telefone / WhatsApp</label>
-                <input type="text" class="feq-input" id="feqInpFuncTel" placeholder="(21) 99999-9999">
               </div>
               <div class="feq-field full">
                 <label class="feq-label">Dias Disponíveis na Semana</label>
@@ -828,23 +828,39 @@
       box.innerHTML = '<div class="feq-empty">Nenhum funcionário cadastrado.</div>';
       return;
     }
-    box.innerHTML = state.funcionariosTodos.map(f => {
+    const ordenados = [...state.funcionariosTodos].sort((a, b) => {
+      const pa = a.status_acesso === 'pendente' ? 0 : 1;
+      const pb = b.status_acesso === 'pendente' ? 0 : 1;
+      return pa - pb || (b.ativo - a.ativo) || String(a.nome).localeCompare(String(b.nome));
+    });
+    box.innerHTML = ordenados.map(f => {
       const dispTxt = (f.dias_disponiveis || []).map(d => DIAS_SEMANA_CURTO[d] || d).join(', ') || 'Sem dias';
+      const isPend = f.status_acesso === 'pendente';
+      const isBloq = f.status_acesso === 'bloqueado';
+      const acessoPill = isPend
+        ? `<span style="background:rgba(245,158,11,0.18); color:#fbbf24; border:1px solid rgba(245,158,11,0.4); padding:1px 7px; border-radius:999px; font-size:10px; font-weight:800; margin-left:5px;">Pendente Aprovação</span>`
+        : (isBloq ? `<span style="background:rgba(239,68,68,0.14); color:#f87171; border:1px solid rgba(239,68,68,0.35); padding:1px 7px; border-radius:999px; font-size:10px; font-weight:800; margin-left:5px;">Bloqueado</span>` : '');
+      const approveBtns = isPend
+        ? `<button class="feq-btn feq-btn-green feq-btn-sm" onclick="window.FechamentoEquipeModule.aprovarFuncionario(${f.id}, 'aprovar')">Aprovar</button>
+           <button class="feq-btn feq-btn-danger feq-btn-sm" onclick="window.FechamentoEquipeModule.aprovarFuncionario(${f.id}, 'rejeitar')">Rejeitar</button>`
+        : '';
       const stBtn = f.ativo
         ? `<button class="feq-btn feq-btn-danger feq-btn-sm" onclick="window.FechamentoEquipeModule.alternarAtivoFuncionario(${f.id}, false)">Inativar</button>`
         : `<button class="feq-btn feq-btn-green feq-btn-sm" onclick="window.FechamentoEquipeModule.alternarAtivoFuncionario(${f.id}, true)">Reativar</button>`;
       return `
-        <div class="feq-equipe-item" style="${f.ativo ? '' : 'opacity:0.6;'}">
+        <div class="feq-equipe-item" style="${f.ativo ? '' : 'opacity:0.6;'} ${isPend ? 'border-color:rgba(245,158,11,0.5);' : ''}">
           <div>
-            <div style="font-size:14px; font-weight:800;">${esc(f.nome)} <span style="font-size:11px; color:#9ca3af; font-weight:600;">(${esc(f.funcao)})</span></div>
+            <div style="font-size:14px; font-weight:800;">${esc(f.nome)} <span style="font-size:11px; color:#9ca3af; font-weight:600;">(${esc(f.funcao)})</span>${acessoPill}</div>
             <div style="font-size:11.5px; color:#a1a1aa; margin-top:2px;">
               Diária: <strong style="color:#fbbf24;">${esc(moeda(f.valor_diaria))}</strong>
-              • PIN App: <strong style="color:#f4f4f5;">${esc(f.pin_acesso)}</strong>
+              • Tel: <strong style="color:#f4f4f5;">${esc(f.telefone || 'Não cadastrado')}</strong>
+              • Acesso: <span style="color:${f.tem_senha ? '#34d399' : '#f87171'}; font-weight:700;">${f.tem_senha ? 'Senha configurada' : 'Sem senha'}</span>
               ${f.chave_pix ? ' • PIX: ' + esc(f.chave_pix) : ''}
             </div>
             <div style="font-size:11px; color:#71717a; margin-top:2px;">Disponibilidade: ${esc(dispTxt)}</div>
           </div>
-          <div style="display:flex; gap:6px;">
+          <div style="display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
+            ${approveBtns}
             <button class="feq-btn feq-btn-sm" onclick="window.FechamentoEquipeModule.abrirFormFuncionario(${f.id})">Editar</button>
             ${stBtn}
           </div>
@@ -864,7 +880,8 @@
     document.getElementById('feqInpFuncNome').value = f ? f.nome : '';
     document.getElementById('feqInpFuncFuncao').value = f ? f.funcao : 'Equipe';
     document.getElementById('feqInpFuncDiaria').value = f ? f.valor_diaria : '';
-    document.getElementById('feqInpFuncPin').value = f ? f.pin_acesso : '1234';
+    document.getElementById('feqInpFuncSenha').value = '';
+    document.getElementById('feqInpFuncSenha').placeholder = f ? 'Deixe vazio para manter a senha atual' : 'Senha inicial (mín. 4 caracteres)';
     document.getElementById('feqInpFuncPix').value = f ? f.chave_pix : '';
     document.getElementById('feqInpFuncTel').value = f ? f.telefone : '';
 
@@ -879,16 +896,19 @@
     document.querySelectorAll('#feqDaysCheckWrap .feq-day-check.active').forEach(btn => {
       dias.push(btn.dataset.dia);
     });
+    const senhaVal = document.getElementById('feqInpFuncSenha').value;
     const body = {
       id: state.editFuncId || undefined,
       nome: document.getElementById('feqInpFuncNome').value.trim(),
       funcao: document.getElementById('feqInpFuncFuncao').value.trim(),
       valor_diaria: document.getElementById('feqInpFuncDiaria').value,
-      pin_acesso: document.getElementById('feqInpFuncPin').value.trim(),
       chave_pix: document.getElementById('feqInpFuncPix').value.trim(),
       telefone: document.getElementById('feqInpFuncTel').value.trim(),
       dias_disponiveis: dias
     };
+    if (senhaVal && senhaVal.trim()) {
+      body.senha = senhaVal.trim();
+    }
     const res = await fetch('/api/admin/funcionarios/salvar', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -903,6 +923,22 @@
       if (state.modo === 'funcionarios') carregarFuncionariosFechamento();
     } else {
       toast(data.message || 'Erro ao salvar.', 'error');
+    }
+  }
+
+  async function aprovarFuncionario(id, acao) {
+    const res = await fetch('/api/admin/funcionarios/aprovar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, acao })
+    });
+    const data = await res.json();
+    if (res.ok && data.success) {
+      toast(data.message || 'Status atualizado!', 'success');
+      await carregarListaGerenciarEquipe();
+      if (state.modo === 'escala') carregarEscala();
+    } else {
+      toast(data.message || 'Erro ao atualizar aprovação.', 'error');
     }
   }
 
@@ -1442,6 +1478,7 @@
     abrirGerenciarEquipe,
     abrirFormFuncionario,
     salvarFuncionarioForm,
+    aprovarFuncionario,
     alternarAtivoFuncionario,
     fecharModal,
     copiarPix: (pix, nome) => copiarTexto(pix, `PIX de ${nome} copiado!`),

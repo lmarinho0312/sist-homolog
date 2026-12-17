@@ -148,6 +148,7 @@ registerRoute('POST', '/api/admin/financeiro/favoritos/alternar', financeiroCont
 const funcionariosController = require('./src/controllers/funcionariosController');
 registerRoute('GET', '/api/admin/funcionarios', funcionariosController.listarFuncionarios);
 registerRoute('POST', '/api/admin/funcionarios/salvar', funcionariosController.salvarFuncionario);
+registerRoute('POST', '/api/admin/funcionarios/aprovar', funcionariosController.aprovarFuncionarioAdmin);
 registerRoute('POST', '/api/admin/funcionarios/excluir', funcionariosController.excluirFuncionario);
 registerRoute('GET', '/api/admin/escala', funcionariosController.obterEscala);
 registerRoute('POST', '/api/admin/escala/salvar', funcionariosController.salvarEscalaItem);
@@ -158,7 +159,8 @@ registerRoute('POST', '/api/admin/fechamento/funcionarios/lancar-diaria', funcio
 registerRoute('POST', '/api/admin/fechamento/funcionarios/excluir-diaria', funcionariosController.excluirDiaria);
 registerRoute('POST', '/api/admin/fechamento/funcionarios/confirmar-pagamento', funcionariosController.confirmarPagamentoFuncionario);
 
-registerRoute('GET', '/api/funcionario/lista-nomes', funcionariosController.listarNomesFuncionariosApp);
+registerRoute('GET', '/api/funcionario/lista-nomes', (req, res) => res.json(410, { success: false, message: 'Use login por telefone e senha.' }));
+registerRoute('POST', '/api/funcionario/registrar', funcionariosController.registrarFuncionarioApp);
 registerRoute('POST', '/api/funcionario/login', funcionariosController.loginFuncionarioApp);
 registerRoute('GET', '/api/funcionario/resumo', funcionariosController.obterResumoFuncionarioApp);
 registerRoute('POST', '/api/funcionario/confirmar-escala', funcionariosController.confirmarEscalaFuncionarioApp);
@@ -169,6 +171,8 @@ registerRoute('POST', '/api/admin/insights/verificar-senha', insightsController.
 registerRoute('GET', '/api/admin/insights/dashboard', insightsController.obterDashboardInsights);
 registerRoute('POST', '/api/admin/insights/gerar', insightsController.gerarRelatorioInsights);
 registerRoute('POST', '/api/admin/insights/perguntar', insightsController.perguntarInsights);
+registerRoute('GET', '/api/admin/insights/rafael/pesquisa', insightsController.obterPesquisaMercadoRafael);
+registerRoute('POST', '/api/admin/insights/rafael/pesquisar', insightsController.executarPesquisaMercadoEndpoint);
 registerRoute('GET', '/api/admin/insights/trafego/campanhas', insightsController.listarCampanhasTrafego);
 registerRoute('POST', '/api/admin/insights/trafego/gerar', insightsController.gerarCampanhaTrafego);
 registerRoute('POST', '/api/admin/insights/trafego/atualizar', insightsController.atualizarCampanhaTrafego);

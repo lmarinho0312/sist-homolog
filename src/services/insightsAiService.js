@@ -631,6 +631,258 @@ async function chamarGeminiJson({ prompt, temperature = 0.35, timeoutMs = 24000 
 }
 
 /**
+ * Executa chamada ao Gemini REST API com Google Search Grounding em tempo real.
+ * Nota: a API v1beta rejeita responseMimeType='application/json' junto com tools=[{ google_search: {} }].
+ */
+async function chamarGeminiPesquisaWeb({ prompt, temperature = 0.25, timeoutMs = 28000 }) {
+  const apiKey = String(config.GEMINI_API_KEY || '').trim();
+  if (!apiKey) {
+    return { success: false, ai_not_configured: true, fontes: [], consultas: [], pesquisa_web_ativa: false };
+  }
+
+  const modelos = montarListaModelos();
+  const payload = JSON.stringify({
+    contents: [{ role: 'user', parts: [{ text: String(prompt) }] }],
+    tools: [{ google_search: {} }],
+    generationConfig: { temperature }
+  });
+
+  for (let i = 0; i < modelos.length; i++) {
+    const model = modelos[i];
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey
+        },
+        body: payload,
+        signal: controller.signal
+      });
+      const bodyJson = await res.json().catch(() => ({}));
+      clearTimeout(timer);
+
+      if (res.ok) {
+        const candidate = bodyJson?.candidates?.[0] || {};
+        const parts = candidate?.content?.parts || [];
+        const rawText = parts.map(p => (p && p.text) || '').join('\n').trim();
+        const gm = candidate?.groundingMetadata || {};
+        const consultas = Array.isArray(gm.webSearchQueries)
+          ? gm.webSearchQueries.map(q => String(q || '').trim()).filter(Boolean).slice(0, 8)
+          : [];
+        const chunks = Array.isArray(gm.groundingChunks) ? gm.groundingChunks : [];
+        const fontesMap = new Map();
+        for (const ch of chunks) {
+          const url = String(ch?.web?.uri || '').trim();
+          const titulo = String(ch?.web?.title || '').trim();
+          if (/^https?:\/\//i.test(url) && !fontesMap.has(url)) {
+            fontesMap.set(url, { titulo: titulo || url, url });
+          }
+        }
+        const fontes = Array.from(fontesMap.values()).slice(0, 10);
+        if (rawText) {
+          let parsed = null;
+          try {
+            parsed = parseJsonRespostaGemini(rawText);
+          } catch (_) {
+            parsed = null;
+          }
+          if (parsed && typeof parsed === 'object') {
+            return {
+              success: true,
+              data: parsed,
+              fontes,
+              consultas,
+              pesquisa_web_ativa: fontes.length > 0 || consultas.length > 0,
+              modelo_utilizado: model
+            };
+          }
+        }
+      }
+
+      if (res.status === 401 || res.status === 403) {
+        break;
+      }
+      // Para 400/404 em modelo específico com google_search, continua tentando o próximo modelo da cadeia
+    } catch (_) {
+      clearTimeout(timer);
+    }
+  }
+
+  return { success: false, fontes: [], consultas: [], pesquisa_web_ativa: false };
+}
+
+function formatarPesquisaMercadoRow(row, reaproveitada = false) {
+  if (!row) return null;
+  let descobertas = [];
+  let oportunidades = [];
+  let fontes = [];
+  let consultas = [];
+  try { descobertas = JSON.parse(row.descobertas_json || '[]'); } catch (_) {}
+  try { oportunidades = JSON.parse(row.oportunidades_json || '[]'); } catch (_) {}
+  try { fontes = JSON.parse(row.fontes_json || '[]'); } catch (_) {}
+  try { consultas = JSON.parse(row.consultas_json || '[]'); } catch (_) {}
+  return {
+    id: Number(row.id),
+    contexto: row.contexto || 'marketing',
+    resumo: row.resumo || '',
+    descobertas: Array.isArray(descobertas) ? descobertas : [],
+    oportunidades_campanha: Array.isArray(oportunidades) ? oportunidades : [],
+    fontes: Array.isArray(fontes) ? fontes : [],
+    consultas: Array.isArray(consultas) ? consultas : [],
+    pesquisa_web_ativa: Boolean(Number(row.pesquisa_web_ativa || 0)),
+    modelo_utilizado: row.modelo_utilizado || '',
+    reaproveitada: Boolean(reaproveitada),
+    criado_em: row.criado_em || null
+  };
+}
+
+/**
+ * Executa (ou reaproveita nas últimas 12h) pesquisa de mercado em tempo real para o Rafael.
+ */
+async function executarPesquisaMercadoRafael(db, metricas, { foco = 'dia_fraco', observacao = '', forcar = false } = {}) {
+  if (!forcar && db) {
+    const ultima = await safeQueryOne(
+      db,
+      `SELECT * FROM insights_pesquisas_mercado
+       WHERE contexto = 'marketing'
+       ORDER BY id DESC
+       LIMIT 1`
+    );
+    if (ultima && Number(ultima.pesquisa_web_ativa || 0) === 1 && ultima.criado_em) {
+      const tsStr = String(ultima.criado_em).trim().replace(' ', 'T');
+      const createdMs = Date.parse(/Z|[+-]\d{2}:\d{2}$/.test(tsStr) ? tsStr : `${tsStr}Z`);
+      if (Number.isFinite(createdMs) && (Date.now() - createdMs) < 12 * 60 * 60 * 1000) {
+        return formatarPesquisaMercadoRow(ultima, true);
+      }
+    }
+  }
+
+  const hoje = hojeBrasilia();
+  const v = (metricas && metricas.vendas) || {};
+  const diasOrdenados = [...(v.por_dia_semana || [])].filter(d => Number(d.pedidos || 0) > 0).sort((a, b) => a.pedidos - b.pedidos);
+  const diaFraco = diasOrdenados[0] ? `${diasOrdenados[0].dia} (${diasOrdenados[0].pedidos} pedidos)` : 'sem histórico suficiente';
+
+  const resumoInterno = {
+    total_pedidos: v.total_pedidos || 0,
+    ticket_medio: v.ticket_medio || 0,
+    comissao_marketplaces_estimada: v.comissao_marketplaces_estimada || 0,
+    por_canal: v.por_canal || [],
+    por_dia_semana: v.por_dia_semana || [],
+    faixas_horarias: v.faixas_horarias || {},
+    top_itens: (v.top_itens || []).slice(0, 6),
+    top_bairros: (v.top_bairros || []).slice(0, 6)
+  };
+
+  const prompt = `Você é o Núcleo de Inteligência de Mercado & Tráfego Pago da churrascaria e delivery "Ao Ponto Carnes" (Teresópolis/RJ), hoje é ${hoje}.
+Use o Google Search para pesquisar em tempo real os 3 pontos abaixo antes de responder, cruzando com os DADOS INTERNOS REAIS da operação:
+
+1. Sazonalidade desta semana em Teresópolis/RJ (clima atual, eventos/feriados na Região Serrana e momento do mês como pagamento/quinzena).
+2. Panorama atual de concorrência local de churrascarias, carnes assadas e delivery de comida em Teresópolis/RJ (faixas de preço, formatos de combo e promoções praticadas).
+3. Táticas e referências recentes de Tráfego Pago (Meta Ads, Google Ads e iFood Ads) com melhor conversão para delivery local no RJ.
+
+REGRAS ESTRITAS:
+- NUNCA invente URLs, preços de concorrentes ou estatísticas que não tenham aparecido na busca ou nos DADOS INTERNOS abaixo.
+- Se não encontrar um preço exato ou dado específico na busca, diga claramente o que não foi confirmado na pesquisa web em vez de chutar.
+- Não use emojis.
+- Retorne APENAS JSON válido no formato abaixo (sem texto antes ou depois):
+{
+  "resumo": "Síntese prática em 2 a 3 frases ligando o cenário externo de Teresópolis ao momento real do Ao Ponto.",
+  "descobertas": [
+    "Descoberta factual 1 (sazonalidade/clima/calendário Teresópolis ou comportamento de compra)",
+    "Descoberta factual 2 (concorrência/mercado local de churrasco e delivery)",
+    "Descoberta factual 3 (tática/benchmark de mídia paga aplicável)"
+  ],
+  "oportunidades_campanha": [
+    "Oportunidade prática 1 para campanha (${foco}) levando direto aos dados reais",
+    "Oportunidade prática 2"
+  ]
+}
+
+OBSERVAÇÃO DO SÓCIO: "${String(observacao || 'Nenhuma')}"
+DADOS INTERNOS REAIS DO AO PONTO (${metricas?.periodo_label || '30 dias'}):
+${JSON.stringify(resumoInterno)}`;
+
+  const webRes = await chamarGeminiPesquisaWeb({ prompt, temperature: 0.25, timeoutMs: 28000 });
+
+  let resumo = '';
+  let descobertas = [];
+  let oportunidades = [];
+  let fontes = [];
+  let consultas = [];
+  let pesquisaWebAtiva = 0;
+  let modeloUtilizado = 'dados-internos-locais';
+
+  if (webRes.success && webRes.data && webRes.data.resumo) {
+    resumo = String(webRes.data.resumo || '').trim();
+    descobertas = Array.isArray(webRes.data.descobertas)
+      ? webRes.data.descobertas.map(x => String(x || '').trim()).filter(Boolean).slice(0, 6)
+      : [];
+    oportunidades = Array.isArray(webRes.data.oportunidades_campanha)
+      ? webRes.data.oportunidades_campanha.map(x => String(x || '').trim()).filter(Boolean).slice(0, 5)
+      : [];
+    fontes = Array.isArray(webRes.fontes) ? webRes.fontes : [];
+    consultas = Array.isArray(webRes.consultas) ? webRes.consultas : [];
+    pesquisaWebAtiva = webRes.pesquisa_web_ativa ? 1 : 0;
+    modeloUtilizado = webRes.modelo_utilizado || 'gemini-search';
+  } else {
+    // Fallback transparente: pesquisa web indisponível no momento — usa somente fatos internos reais
+    resumo = `Pesquisa web ao vivo indisponível no momento; leitura baseada estritamente nos dados operacionais reais registrados no sistema (${v.total_pedidos || 0} pedidos mapeados, dia mais fraco: ${diaFraco}, ticket médio: ${Number(v.ticket_medio || 0) > 0 ? formatBrl(v.ticket_medio) : 'sem volume suficiente'}).`;
+    descobertas = [
+      `Volume mapeado no período: ${v.total_pedidos || 0} pedido(s), comissão estimada de marketplaces em ${formatBrl(v.comissao_marketplaces_estimada || 0)}.`,
+      v.top_bairros && v.top_bairros.length
+        ? `Bairros com maior giro real nos pedidos: ${v.top_bairros.slice(0, 4).map(b => `${b.bairro} (${b.pedidos})`).join(', ')}.`
+        : 'Ainda sem bairros suficientes registrados nos pedidos para ranqueamento geográfico.',
+      `Dia mais fraco identificado no histórico: ${diaFraco}.`
+    ];
+    oportunidades = [
+      'Priorizar tráfego pago direto para o CardápioWeb nos horários e dias reais de menor movimento.',
+      'Garantir que o cardápio digital e os registros de bairros/itens dos pedidos estejam completos para calibrar as próximas campanhas.'
+    ];
+  }
+
+  let savedRow = null;
+  if (db) {
+    try {
+      const ins = await db.execute(
+        `INSERT INTO insights_pesquisas_mercado
+         (contexto, resumo, descobertas_json, oportunidades_json, fontes_json, consultas_json, pesquisa_web_ativa, modelo_utilizado)
+         VALUES ('marketing', ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          resumo,
+          JSON.stringify(descobertas),
+          JSON.stringify(oportunidades),
+          JSON.stringify(fontes),
+          JSON.stringify(consultas),
+          pesquisaWebAtiva,
+          modeloUtilizado
+        ]
+      );
+      savedRow = await safeQueryOne(db, `SELECT * FROM insights_pesquisas_mercado WHERE id = ?`, [Number(ins.lastInsertRowid)]);
+    } catch (_) {}
+  }
+
+  if (savedRow) return formatarPesquisaMercadoRow(savedRow, false);
+  return {
+    id: null,
+    contexto: 'marketing',
+    resumo,
+    descobertas,
+    oportunidades_campanha: oportunidades,
+    fontes,
+    consultas,
+    pesquisa_web_ativa: Boolean(pesquisaWebAtiva),
+    modelo_utilizado: modeloUtilizado,
+    reaproveitada: false,
+    criado_em: new Date().toISOString()
+  };
+}
+
+/**
  * Fallback determinístico caso a chamada externa esteja indisponível no momento.
  */
 function gerarAnaliseFallback(metricas) {
@@ -891,7 +1143,7 @@ function limparHistoricoChat(historico) {
 /**
  * Responde pergunta livre ou conversa em múltiplos turnos com o especialista do Escritório Virtual.
  */
-async function responderPerguntaEstrategica(metricas, pergunta, { especialista = 'geral', historico = [] } = {}) {
+async function responderPerguntaEstrategica(metricas, pergunta, { especialista = 'geral', historico = [], pesquisaMercado = null } = {}) {
   const cleanPergunta = String(pergunta || '').trim();
   const cleanEsp = ESPECIALISTAS_CONFIG[especialista] ? especialista : 'geral';
   const persona = ESPECIALISTAS_CONFIG[cleanEsp];
@@ -919,7 +1171,7 @@ PERGUNTA ATUAL DO SÓCIO:
 "${cleanPergunta}"
 
 DADOS REAIS DO NEGÓCIO (${metricas.periodo_label}):
-${JSON.stringify(metricas)}`;
+${JSON.stringify(metricas)}${cleanEsp === 'marketing' && pesquisaMercado ? `\n\nPESQUISA DE MERCADO RECENTE (MODO WEB: ${pesquisaMercado.pesquisa_web_ativa ? 'ATIVA' : 'DADOS INTERNOS'}):\n${JSON.stringify({ resumo: pesquisaMercado.resumo, descobertas: pesquisaMercado.descobertas, oportunidades_campanha: pesquisaMercado.oportunidades_campanha, consultas: pesquisaMercado.consultas })}` : ''}`;
 
   const aiRes = await chamarGeminiJson({ prompt, temperature: 0.35, timeoutMs: 22000 });
   if (aiRes.success && aiRes.data && aiRes.data.resposta_direta) {
@@ -1018,7 +1270,7 @@ ${JSON.stringify(metricas)}`;
 // SUBAGENTE DE TRÁFEGO PAGO (DELEGADO PELO RAFAEL)
 // ═════════════════════════════════════════════════════════════════════════════
 
-function gerarCampanhaTrafegoFallback(metricas, { foco, orcamento_diario, plataforma, duracao_dias, observacao }) {
+function gerarCampanhaTrafegoFallback(metricas, { foco, orcamento_diario, plataforma, duracao_dias, observacao, pesquisaMercado = null }) {
   const v = metricas.vendas || {};
   const orcDia = Math.max(15, Number(orcamento_diario || 35));
   const dias = Math.max(3, Math.min(30, Number(duracao_dias || 7)));
@@ -1069,6 +1321,16 @@ function gerarCampanhaTrafegoFallback(metricas, { foco, orcamento_diario, plataf
   };
   const cfg = focoMap[foco] || focoMap.dia_fraco;
 
+  const baseDadosUsados = [
+    `Pedidos no período: ${v.total_pedidos || 0}`,
+    temTicketReal ? `Ticket médio real: ${formatBrl(ticket)}` : 'Ticket médio real ainda sem volume suficiente',
+    temBairrosReais ? `Bairros reais: ${bairrosTxt}` : 'Raio local 5 km (sem volume suficiente de bairros)',
+    `Dia mais fraco real: ${diaFraco}`,
+    pesquisaMercado && pesquisaMercado.pesquisa_web_ativa
+      ? `Pesquisa web em tempo real ativa (${(pesquisaMercado.fontes || []).length} fonte(s) verificada(s))`
+      : 'Pesquisa baseada nos dados operacionais internos (busca web indisponível nesta execução)'
+  ];
+
   return {
     plataforma: plataforma || 'Meta Ads (Instagram & Facebook)',
     nome_campanha: cfg.nome,
@@ -1078,6 +1340,10 @@ function gerarCampanhaTrafegoFallback(metricas, { foco, orcamento_diario, plataf
     duracao_dias: dias,
     investimento_total: invTotal,
     meta_retorno_pedidos: metaPedidos,
+    pesquisa_mercado_id: pesquisaMercado && pesquisaMercado.id ? Number(pesquisaMercado.id) : null,
+    pesquisa_web_ativa: Boolean(pesquisaMercado && pesquisaMercado.pesquisa_web_ativa),
+    fontes_pesquisa: (pesquisaMercado && Array.isArray(pesquisaMercado.fontes)) ? pesquisaMercado.fontes : [],
+    base_dados_usados: baseDadosUsados,
     segmentacao: {
       localizacao: temBairrosReais
         ? `Teresópolis/RJ — pino na loja (raio 5 km) priorizando bairros reais com pedidos: ${bairrosTxt}`
@@ -1119,16 +1385,17 @@ function gerarCampanhaTrafegoFallback(metricas, { foco, orcamento_diario, plataf
   };
 }
 
-async function gerarCampanhaTrafegoSubagente(metricas, { foco = 'dia_fraco', orcamento_diario = 35, plataforma = 'Meta Ads (Instagram & Facebook)', duracao_dias = 7, observacao = '' } = {}) {
+async function gerarCampanhaTrafegoSubagente(metricas, { foco = 'dia_fraco', orcamento_diario = 35, plataforma = 'Meta Ads (Instagram & Facebook)', duracao_dias = 7, observacao = '', pesquisaMercado = null } = {}) {
   const orcDia = Math.max(10, Number(orcamento_diario || 35));
   const dias = Math.max(1, Math.min(30, Number(duracao_dias || 7)));
 
   const prompt = `Você é um Subagente Especialista em Tráfego Pago Local para Restaurantes e Steakhouses (delegado por Rafael, CMO do Ao Ponto Carnes em Teresópolis/RJ).
-Seu objetivo é entregar uma campanha PRONTA PARA EXECUTAR DO PONTO A AO PONTO B na plataforma escolhida, usando EXCLUSIVAMENTE os dados reais abaixo. Não use emojis.
+Seu objetivo é entregar uma campanha PRONTA PARA EXECUTAR DO PONTO A AO PONTO B na plataforma escolhida, usando EXCLUSIVAMENTE os dados reais internos e a PESQUISA DE MERCADO EM TEMPO REAL abaixo. Não use emojis.
 
 REGRAS DE VERDADE OPERACIONAL:
-- Use EXCLUSIVAMENTE os bairros, dias da semana, faixas horárias, itens mais vendidos, ticket médio e canais presentes no JSON abaixo.
+- Use EXCLUSIVAMENTE os bairros, dias da semana, faixas horárias, itens mais vendidos, ticket médio, canais presentes no JSON abaixo e as descobertas reais da pesquisa de mercado.
 - Se 'top_bairros', 'top_itens' ou 'ticket_medio' estiverem vazios/zerados, NÃO invente números, pratos ou bairros — use raio local genérico da loja e sinalize no 'resumo_estrategia' qual dado operacional ainda precisa ser alimentado no sistema.
+- Liste explicitamente em 'base_dados_usados' cada fato real (interno ou da pesquisa) usado para calibrar a campanha.
 - Evite destacar produtos cujos insumos apareçam em 'compras_pendentes_urgentes'.
 
 PARÂMETROS SOLICITADOS:
@@ -1143,7 +1410,8 @@ Retorne APENAS JSON válido neste formato exato:
   "plataforma": "${plataforma}",
   "nome_campanha": "Nome técnico curto para organizar no gerenciador",
   "objetivo_plataforma": "Objetivo exato dentro da plataforma (ex: Vendas / Conversão / Pesquisa Local)",
-  "resumo_estrategia": "Explicação prática em 2 frases focada em ROI e pedidos baseada nos dados reais",
+  "resumo_estrategia": "Explicação prática em 2 frases focada em ROI e pedidos baseada nos dados reais e na pesquisa",
+  "base_dados_usados": ["dado real 1 usado (ex: Ticket médio R$ X / Descoberta de mercado)", "dado real 2 usado"],
   "orcamento_diario": ${orcDia},
   "duracao_dias": ${dias},
   "investimento_total": ${round2(orcDia * dias)},
@@ -1173,6 +1441,15 @@ Retorne APENAS JSON válido neste formato exato:
   ]
 }
 
+PESQUISA DE MERCADO EM TEMPO REAL:
+${JSON.stringify(pesquisaMercado ? {
+  pesquisa_web_ativa: Boolean(pesquisaMercado.pesquisa_web_ativa),
+  resumo: pesquisaMercado.resumo || '',
+  descobertas: pesquisaMercado.descobertas || [],
+  oportunidades_campanha: pesquisaMercado.oportunidades_campanha || [],
+  consultas: pesquisaMercado.consultas || []
+} : { pesquisa_web_ativa: false, resumo: 'Nenhuma pesquisa anexada.' })}
+
 DADOS REAIS DO NEGÓCIO:
 ${JSON.stringify({
   vendas: {
@@ -1192,20 +1469,26 @@ ${JSON.stringify({
   if (aiRes.success && aiRes.data && aiRes.data.nome_campanha && Array.isArray(aiRes.data.criativos)) {
     const plan = aiRes.data;
     if (!Array.isArray(plan.checklist_execucao) || !plan.checklist_execucao.length) {
-      plan.checklist_execucao = gerarCampanhaTrafegoFallback(metricas, { foco, orcamento_diario: orcDia, plataforma, duracao_dias: dias, observacao }).checklist_execucao;
+      plan.checklist_execucao = gerarCampanhaTrafegoFallback(metricas, { foco, orcamento_diario: orcDia, plataforma, duracao_dias: dias, observacao, pesquisaMercado }).checklist_execucao;
     }
     plan.checklist_execucao = plan.checklist_execucao.map(item => ({
       passo: String(item.passo || item || ''),
       concluido: false
     }));
+    plan.base_dados_usados = Array.isArray(plan.base_dados_usados)
+      ? plan.base_dados_usados.map(x => String(x || '').trim()).filter(Boolean).slice(0, 8)
+      : [];
     plan.orcamento_diario = round2(plan.orcamento_diario || orcDia);
     plan.duracao_dias = Math.max(1, Number(plan.duracao_dias || dias));
     plan.investimento_total = round2(plan.orcamento_diario * plan.duracao_dias);
+    plan.pesquisa_mercado_id = pesquisaMercado && pesquisaMercado.id ? Number(pesquisaMercado.id) : null;
+    plan.pesquisa_web_ativa = Boolean(pesquisaMercado && pesquisaMercado.pesquisa_web_ativa);
+    plan.fontes_pesquisa = (pesquisaMercado && Array.isArray(pesquisaMercado.fontes)) ? pesquisaMercado.fontes : [];
     return { plano: plan, modelo_utilizado: aiRes.modelo_utilizado || '' };
   }
 
   return {
-    plano: gerarCampanhaTrafegoFallback(metricas, { foco, orcamento_diario: orcDia, plataforma, duracao_dias: dias, observacao }),
+    plano: gerarCampanhaTrafegoFallback(metricas, { foco, orcamento_diario: orcDia, plataforma, duracao_dias: dias, observacao, pesquisaMercado }),
     modelo_utilizado: 'subagente-trafego-estruturado'
   };
 }
@@ -1482,6 +1765,8 @@ module.exports = {
   coletarMetricasNegocio,
   gerarAnaliseEstrategica,
   responderPerguntaEstrategica,
+  formatarPesquisaMercadoRow,
+  executarPesquisaMercadoRafael,
   gerarCampanhaTrafegoSubagente,
   elaborarEscalaInteligente
 };

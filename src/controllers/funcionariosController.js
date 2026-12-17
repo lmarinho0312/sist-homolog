@@ -2,6 +2,7 @@ const crypto = require('node:crypto');
 const config = require('../config/env');
 const { getDb } = require('../database/db');
 const { hojeBrasilia } = require('../utils/boletoParser');
+const { hashPassword, comparePassword } = require('../utils/password');
 
 const DIAS_SEMANA_ORDEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sab'];
 const DIAS_SEMANA_LABELS = {
@@ -124,8 +125,42 @@ function parseDiasDisponiveis(val, fallbackTodos = true) {
   return clean;
 }
 
+function gerarCandidatosTelefone(telefoneInput) {
+  const trimmedInput = String(telefoneInput || '').trim();
+  const digitsOnly = trimmedInput.replace(/\D/g, '');
+  const candidates = new Set();
+  if (trimmedInput) {
+    candidates.add(trimmedInput);
+    candidates.add(trimmedInput.toLowerCase());
+  }
+  if (digitsOnly) {
+    candidates.add(digitsOnly);
+    const semZero = digitsOnly.replace(/^0+/, '');
+    if (semZero) {
+      candidates.add(semZero);
+      candidates.add('0' + semZero);
+      candidates.add('021' + semZero);
+      if (semZero.length === 11) candidates.add(semZero.slice(2));
+      if (semZero.length === 10) candidates.add(semZero.slice(2));
+      if (semZero.length === 9) {
+        candidates.add('21' + semZero);
+        candidates.add('021' + semZero);
+      }
+      if (semZero.length === 8) {
+        candidates.add('9' + semZero);
+        candidates.add('21' + semZero);
+        candidates.add('219' + semZero);
+        candidates.add('021' + semZero);
+        candidates.add('0219' + semZero);
+      }
+    }
+  }
+  return { trimmedInput, digitsOnly, candidates: Array.from(candidates) };
+}
+
 function formatarFuncionarioRow(row, statsMap = null) {
   const stats = statsMap && statsMap.get(Number(row.id));
+  const temSenha = Boolean(row.senha_hash && String(row.senha_hash).includes(':'));
   return {
     id: Number(row.id),
     nome: row.nome,
@@ -133,7 +168,8 @@ function formatarFuncionarioRow(row, statsMap = null) {
     valor_diaria: Number(Number(row.valor_diaria || 0).toFixed(2)),
     telefone: row.telefone || '',
     chave_pix: row.chave_pix || '',
-    pin_acesso: row.pin_acesso || '1234',
+    tem_senha: temSenha,
+    status_acesso: String(row.status_acesso || 'aprovado').toLowerCase(),
     dias_disponiveis: parseDiasDisponiveis(row.dias_disponiveis, true),
     ativo: Number(row.ativo) === 1,
     total_a_pagar: stats ? Number(stats.total_a_pagar.toFixed(2)) : 0,
@@ -163,7 +199,9 @@ async function ensureFuncionariosTables(db) {
         valor_diaria REAL NOT NULL DEFAULT 0,
         telefone TEXT DEFAULT '',
         chave_pix TEXT DEFAULT '',
-        pin_acesso TEXT NOT NULL DEFAULT '1234',
+        pin_acesso TEXT NOT NULL DEFAULT '',
+        senha_hash TEXT DEFAULT '',
+        status_acesso TEXT NOT NULL DEFAULT 'aprovado',
         dias_disponiveis TEXT NOT NULL DEFAULT '["seg","ter","qua","qui","sex","sab","dom"]',
         ativo INTEGER NOT NULL DEFAULT 1,
         criado_em DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -264,15 +302,28 @@ async function ensureFuncionariosTables(db) {
       }
     }
 
-    // Seed idempotente dos 7 funcionários iniciais apenas no primeiro bootstrap
+    // Migração aditiva segura na tabela funcionarios: adiciona senha_hash e status_acesso sem apagar dados
+    const funcCols = await db.query('PRAGMA table_info(funcionarios)');
+    const funcColsSet = new Set((funcCols || []).map(r => String(r.name || '').toLowerCase()));
+    const extraFuncCols = [
+      ['senha_hash', "TEXT DEFAULT ''"],
+      ['status_acesso', "TEXT NOT NULL DEFAULT 'aprovado'"]
+    ];
+    for (const [colName, colDef] of extraFuncCols) {
+      if (!funcColsSet.has(colName)) {
+        await db.execute(`ALTER TABLE funcionarios ADD COLUMN ${colName} ${colDef}`);
+      }
+    }
+
+    // Seed idempotente dos 7 funcionários iniciais apenas no primeiro bootstrap (sem senha padrão no código)
     const seedFlag = await db.queryOne(
       `SELECT valor FROM app_bootstrap_flags WHERE chave = 'seed_funcionarios_v1'`
     );
     if (!seedFlag) {
       for (const nome of SEED_FUNCIONARIOS_INICIAIS) {
         await db.execute(
-          `INSERT OR IGNORE INTO funcionarios (nome, funcao, valor_diaria, telefone, chave_pix, pin_acesso, dias_disponiveis, ativo)
-           VALUES (?, 'Equipe', 0, '', '', '1234', '["seg","ter","qua","qui","sex","sab","dom"]', 1)`,
+          `INSERT OR IGNORE INTO funcionarios (nome, funcao, valor_diaria, telefone, chave_pix, pin_acesso, senha_hash, status_acesso, dias_disponiveis, ativo)
+           VALUES (?, 'Equipe', 0, '', '', '', '', 'aprovado', '["seg","ter","qua","qui","sex","sab","dom"]', 1)`,
           [nome]
         );
       }
@@ -438,6 +489,7 @@ async function listarFuncionarios(req, res) {
 
     const funcionarios = (rows || []).map(r => formatarFuncionarioRow(r, statsMap));
     const ativos = funcionarios.filter(f => f.ativo).length;
+    const pendentes = funcionarios.filter(f => f.status_acesso === 'pendente').length;
 
     return res.json(200, {
       success: true,
@@ -445,7 +497,8 @@ async function listarFuncionarios(req, res) {
       resumo: {
         total: funcionarios.length,
         ativos,
-        inativos: funcionarios.length - ativos
+        inativos: funcionarios.length - ativos,
+        pendentes
       }
     });
   } catch (error) {
@@ -470,7 +523,8 @@ async function salvarFuncionario(req, res) {
       valor_diaria,
       telefone,
       chave_pix,
-      pin_acesso,
+      senha,
+      status_acesso,
       dias_disponiveis,
       ativo
     } = req.body || {};
@@ -482,21 +536,28 @@ async function salvarFuncionario(req, res) {
 
     const cleanFuncao = String(funcao || 'Equipe').trim() || 'Equipe';
     const cleanDiaria = normalizarNumeroNaoNegativo(valor_diaria, 0);
-    const cleanTelefone = String(telefone || '').trim();
+    const rawTel = String(telefone || '').trim();
+    const digitsTel = rawTel.replace(/\D/g, '');
+    const cleanTelefone = digitsTel.length >= 8 ? digitsTel : rawTel;
     const cleanPix = String(chave_pix || '').trim();
     const cleanAtivo = ativo === undefined ? 1 : (ativo ? 1 : 0);
 
-    let cleanPin = pin_acesso !== undefined && pin_acesso !== null ? String(pin_acesso).trim() : '';
-    if (cleanPin && (cleanPin.length < 4 || cleanPin.length > 8)) {
-      return res.json(400, { success: false, message: 'O PIN de acesso deve ter entre 4 e 8 caracteres.' });
+    const cleanSenha = senha !== undefined && senha !== null ? String(senha) : '';
+    if (cleanSenha && cleanSenha.length < 4) {
+      return res.json(400, { success: false, message: 'A senha de acesso deve ter pelo menos 4 caracteres.' });
     }
+
+    const validStatusAcesso = new Set(['aprovado', 'pendente', 'bloqueado']);
 
     if (id) {
       const atual = await db.queryOne('SELECT * FROM funcionarios WHERE id = ?', [Number(id)]);
       if (!atual) {
         return res.json(404, { success: false, message: 'Funcionário não encontrado.' });
       }
-      const pinFinal = cleanPin || atual.pin_acesso || '1234';
+      const nextSenhaHash = cleanSenha ? hashPassword(cleanSenha) : (atual.senha_hash || '');
+      const nextStatusAcesso = (status_acesso && validStatusAcesso.has(String(status_acesso).toLowerCase()))
+        ? String(status_acesso).toLowerCase()
+        : (atual.status_acesso || 'aprovado');
       const diasArr = dias_disponiveis !== undefined
         ? parseDiasDisponiveis(dias_disponiveis, false)
         : parseDiasDisponiveis(atual.dias_disponiveis, true);
@@ -505,9 +566,10 @@ async function salvarFuncionario(req, res) {
         await db.execute(
           `UPDATE funcionarios
            SET nome = ?, funcao = ?, valor_diaria = ?, telefone = ?, chave_pix = ?,
-               pin_acesso = ?, dias_disponiveis = ?, ativo = ?, atualizado_em = CURRENT_TIMESTAMP
+               pin_acesso = '', senha_hash = ?, status_acesso = ?, dias_disponiveis = ?, ativo = ?,
+               atualizado_em = CURRENT_TIMESTAMP
            WHERE id = ?`,
-          [cleanNome, cleanFuncao, cleanDiaria, cleanTelefone, cleanPix, pinFinal, JSON.stringify(diasArr), cleanAtivo, Number(id)]
+          [cleanNome, cleanFuncao, cleanDiaria, cleanTelefone, cleanPix, nextSenhaHash, nextStatusAcesso, JSON.stringify(diasArr), cleanAtivo, Number(id)]
         );
       } catch (err) {
         if (err && err.message && err.message.includes('UNIQUE')) {
@@ -524,7 +586,22 @@ async function salvarFuncionario(req, res) {
       });
     }
 
-    const pinFinal = cleanPin || '1234';
+    if (digitsTel.length < 8) {
+      return res.json(400, { success: false, message: 'Informe um número de telefone válido com DDD para acesso no app.' });
+    }
+    if (!cleanSenha || cleanSenha.length < 4) {
+      return res.json(400, { success: false, message: 'Defina uma senha inicial de acesso (mínimo 4 caracteres).' });
+    }
+
+    const telDup = await db.queryOne('SELECT id FROM funcionarios WHERE telefone = ? AND telefone != ""', [cleanTelefone]);
+    if (telDup) {
+      return res.json(409, { success: false, message: 'Já existe um funcionário cadastrado com este telefone.' });
+    }
+
+    const nextSenhaHash = hashPassword(cleanSenha);
+    const nextStatusAcesso = (status_acesso && validStatusAcesso.has(String(status_acesso).toLowerCase()))
+      ? String(status_acesso).toLowerCase()
+      : 'aprovado';
     const diasArr = dias_disponiveis !== undefined
       ? parseDiasDisponiveis(dias_disponiveis, false)
       : ['seg', 'ter', 'qua', 'qui', 'sex', 'sab', 'dom'];
@@ -532,9 +609,9 @@ async function salvarFuncionario(req, res) {
     let insertedId;
     try {
       const result = await db.execute(
-        `INSERT INTO funcionarios (nome, funcao, valor_diaria, telefone, chave_pix, pin_acesso, dias_disponiveis, ativo)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        [cleanNome, cleanFuncao, cleanDiaria, cleanTelefone, cleanPix, pinFinal, JSON.stringify(diasArr), cleanAtivo]
+        `INSERT INTO funcionarios (nome, funcao, valor_diaria, telefone, chave_pix, pin_acesso, senha_hash, status_acesso, dias_disponiveis, ativo)
+         VALUES (?, ?, ?, ?, ?, '', ?, ?, ?, ?)`,
+        [cleanNome, cleanFuncao, cleanDiaria, cleanTelefone, cleanPix, nextSenhaHash, nextStatusAcesso, JSON.stringify(diasArr), cleanAtivo]
       );
       insertedId = Number(result.lastInsertRowid);
     } catch (err) {
@@ -553,6 +630,54 @@ async function salvarFuncionario(req, res) {
   } catch (error) {
     console.error('❌ Erro ao salvar funcionário:', error);
     return res.json(500, { success: false, message: 'Erro ao salvar funcionário.', error: error.message });
+  }
+}
+
+/**
+ * POST /api/admin/funcionarios/aprovar
+ */
+async function aprovarFuncionarioAdmin(req, res) {
+  try {
+    if (!exigirAdminSeAplicavel(req, res)) return;
+    const db = getDb();
+    await ensureFuncionariosTables(db);
+
+    const { id, acao = 'aprovar' } = req.body || {};
+    if (!id) {
+      return res.json(400, { success: false, message: 'ID do funcionário é obrigatório.' });
+    }
+    const existing = await db.queryOne('SELECT * FROM funcionarios WHERE id = ?', [Number(id)]);
+    if (!existing) {
+      return res.json(404, { success: false, message: 'Funcionário não encontrado.' });
+    }
+
+    const act = String(acao || 'aprovar').toLowerCase();
+    if (act === 'rejeitar') {
+      await db.execute(
+        `UPDATE funcionarios SET status_acesso = 'bloqueado', ativo = 0, atualizado_em = CURRENT_TIMESTAMP WHERE id = ?`,
+        [Number(id)]
+      );
+    } else if (act === 'bloquear') {
+      await db.execute(
+        `UPDATE funcionarios SET status_acesso = 'bloqueado', atualizado_em = CURRENT_TIMESTAMP WHERE id = ?`,
+        [Number(id)]
+      );
+    } else {
+      await db.execute(
+        `UPDATE funcionarios SET status_acesso = 'aprovado', ativo = 1, atualizado_em = CURRENT_TIMESTAMP WHERE id = ?`,
+        [Number(id)]
+      );
+    }
+
+    const updated = await db.queryOne('SELECT * FROM funcionarios WHERE id = ?', [Number(id)]);
+    return res.json(200, {
+      success: true,
+      funcionario: formatarFuncionarioRow(updated),
+      message: act === 'aprovar' ? `Acesso de ${existing.nome} aprovado!` : `Acesso de ${existing.nome} bloqueado.`
+    });
+  } catch (error) {
+    console.error('❌ Erro ao aprovar/bloquear funcionário:', error);
+    return res.json(500, { success: false, message: 'Erro ao atualizar aprovação.', error: error.message });
   }
 }
 
@@ -1557,7 +1682,90 @@ async function listarNomesFuncionariosApp(req, res) {
 }
 
 /**
+ * POST /api/funcionario/registrar
+ * Auto-cadastro pelo app (padrão motoboy: telefone + senha, fica pendente de aprovação administrativa).
+ */
+async function registrarFuncionarioApp(req, res) {
+  try {
+    const ip = getClientIpSafe(req);
+    const rl = checkPinRateLimit(ip);
+    if (!rl.allowed) {
+      return res.json(429, {
+        success: false,
+        message: 'Muitas tentativas em sequência. Aguarde alguns minutos e tente novamente.'
+      });
+    }
+
+    const db = getDb();
+    await ensureFuncionariosTables(db);
+
+    const { nome, telefone, senha, funcao = 'Equipe', chave_pix = '' } = req.body || {};
+    const cleanNome = String(nome || '').trim();
+    const cleanTelefone = String(telefone || '').trim().replace(/\D/g, '');
+    const rawSenha = senha !== undefined && senha !== null ? String(senha) : '';
+
+    if (cleanNome.length < 2) {
+      return res.json(400, { success: false, message: 'Informe seu nome completo.' });
+    }
+    if (cleanTelefone.length < 8) {
+      return res.json(400, { success: false, message: 'Informe um número de telefone válido com DDD.' });
+    }
+    if (rawSenha.length < 4) {
+      return res.json(400, { success: false, message: 'A senha deve ter pelo menos 4 caracteres.' });
+    }
+
+    const sufixo8 = cleanTelefone.slice(-8);
+    const existente = await db.queryOne(
+      `SELECT id, nome, status_acesso FROM funcionarios
+       WHERE (telefone != '' AND (telefone = ? OR telefone LIKE ?))
+          OR LOWER(TRIM(nome)) = LOWER(?)
+       LIMIT 1`,
+      [cleanTelefone, `%${sufixo8}`, cleanNome]
+    );
+    if (existente) {
+      if (String(existente.status_acesso || '').toLowerCase() === 'pendente') {
+        return res.json(400, {
+          success: false,
+          message: 'Você já possui um cadastro pendente de aprovação pela administração. Aguarde a liberação.'
+        });
+      }
+      return res.json(409, {
+        success: false,
+        message: 'Já existe um funcionário cadastrado com este telefone ou nome.'
+      });
+    }
+
+    const senhaHash = hashPassword(rawSenha);
+    const cleanFuncao = String(funcao || 'Equipe').trim() || 'Equipe';
+    const cleanPix = String(chave_pix || '').trim();
+
+    const ins = await db.execute(
+      `INSERT INTO funcionarios
+       (nome, funcao, valor_diaria, telefone, chave_pix, pin_acesso, senha_hash, status_acesso, dias_disponiveis, ativo)
+       VALUES (?, ?, 70, ?, ?, '', ?, 'pendente', '["seg","ter","qua","qui","sex","sab","dom"]', 1)`,
+      [cleanNome, cleanFuncao, cleanTelefone, cleanPix, senhaHash]
+    );
+
+    return res.json(201, {
+      success: true,
+      pendente: true,
+      message: 'Cadastro realizado com sucesso! Aguarde a aprovação da administração para acessar o sistema.',
+      funcionario: {
+        id: Number(ins.lastInsertRowid),
+        nome: cleanNome,
+        telefone: cleanTelefone,
+        status_acesso: 'pendente'
+      }
+    });
+  } catch (error) {
+    console.error('❌ Erro ao registrar funcionário:', error);
+    return res.json(500, { success: false, message: 'Erro ao realizar cadastro.', error: error.message });
+  }
+}
+
+/**
  * POST /api/funcionario/login
+ * Padrão motoboy: telefone (ou nome enquanto telefones estão sendo preenchidos) + senha scrypt.
  */
 async function loginFuncionarioApp(req, res) {
   try {
@@ -1566,30 +1774,60 @@ async function loginFuncionarioApp(req, res) {
     if (!rl.allowed) {
       return res.json(429, {
         success: false,
-        message: 'Muitas tentativas de PIN. Aguarde alguns minutos e tente novamente.'
+        message: 'Muitas tentativas de acesso. Aguarde alguns minutos e tente novamente.'
       });
     }
 
     const db = getDb();
     await ensureFuncionariosTables(db);
 
-    const { funcionario_id, pin } = req.body || {};
-    if (!funcionario_id || !pin) {
-      return res.json(400, { success: false, message: 'Selecione seu nome e informe seu PIN de acesso.' });
+    const { telefone, senha } = req.body || {};
+    const senhaStr = senha !== undefined && senha !== null ? String(senha) : '';
+    const { trimmedInput, digitsOnly, candidates } = gerarCandidatosTelefone(telefone);
+
+    if (!trimmedInput || !senhaStr) {
+      return res.json(400, { success: false, message: 'Informe seu telefone e sua senha de acesso.' });
     }
 
-    const func = await db.queryOne(
-      'SELECT * FROM funcionarios WHERE id = ? AND ativo = 1',
-      [Number(funcionario_id)]
-    );
-    if (!func) {
-      return res.json(401, { success: false, message: 'Funcionário não encontrado ou inativo.' });
+    let func = null;
+    if (candidates.length > 0) {
+      const placeholders = candidates.map(() => '?').join(', ');
+      func = await db.queryOne(
+        `SELECT * FROM funcionarios
+         WHERE ativo = 1
+           AND ((telefone != '' AND telefone IN (${placeholders})) OR LOWER(TRIM(nome)) = LOWER(?))
+         LIMIT 1`,
+        [...candidates, trimmedInput]
+      );
     }
 
-    const pinDigitado = String(pin).trim();
-    const pinSalvo = String(func.pin_acesso || '1234').trim();
-    if (!timingSafeEqualStr(pinDigitado, pinSalvo)) {
-      return res.json(401, { success: false, message: 'PIN incorreto. Tente novamente.' });
+    if (!func && digitsOnly.length >= 8) {
+      const sufixo8 = digitsOnly.slice(-8);
+      func = await db.queryOne(
+        `SELECT * FROM funcionarios
+         WHERE ativo = 1 AND telefone != '' AND telefone LIKE ?
+         LIMIT 1`,
+        [`%${sufixo8}`]
+      );
+    }
+
+    if (!func || !func.senha_hash || !comparePassword(senhaStr, func.senha_hash)) {
+      return res.json(401, { success: false, message: 'Telefone ou senha incorretos.' });
+    }
+
+    const stAcesso = String(func.status_acesso || 'aprovado').toLowerCase();
+    if (stAcesso === 'pendente') {
+      return res.json(403, {
+        success: false,
+        pendente: true,
+        message: 'Seu cadastro está pendente de aprovação pela administração. Por favor, aguarde a liberação para acessar.'
+      });
+    }
+    if (stAcesso === 'bloqueado' || stAcesso === 'rejeitado' || stAcesso === 'recusado') {
+      return res.json(403, {
+        success: false,
+        message: 'Seu acesso não foi autorizado pela administração. Entre em contato com a gerência.'
+      });
     }
 
     const token = gerarTokenFuncionario(func);
@@ -1599,6 +1837,7 @@ async function loginFuncionarioApp(req, res) {
       funcionario: {
         id: Number(func.id),
         nome: func.nome,
+        telefone: func.telefone || '',
         funcao: func.funcao || 'Equipe',
         valor_diaria: Number(Number(func.valor_diaria || 0).toFixed(2)),
         chave_pix: func.chave_pix || ''
@@ -1621,7 +1860,7 @@ async function obterResumoFuncionarioApp(req, res) {
       return res.json(401, {
         success: false,
         auth_required: true,
-        message: 'Sessão expirada ou não autenticada. Entre com seu nome e PIN.'
+        message: 'Sessão expirada ou não autenticada. Entre com seu telefone e senha.'
       });
     }
 
@@ -1753,7 +1992,7 @@ async function confirmarEscalaFuncionarioApp(req, res) {
       return res.json(401, {
         success: false,
         auth_required: true,
-        message: 'Sessão expirada ou não autenticada. Entre com seu nome e PIN.'
+        message: 'Sessão expirada ou não autenticada. Entre com seu telefone e senha.'
       });
     }
 
@@ -1821,6 +2060,7 @@ module.exports = {
   ensureFuncionariosTables,
   listarFuncionarios,
   salvarFuncionario,
+  aprovarFuncionarioAdmin,
   excluirFuncionario,
   obterEscala,
   salvarEscalaItem,
@@ -1831,6 +2071,7 @@ module.exports = {
   excluirDiaria,
   confirmarPagamentoFuncionario,
   listarNomesFuncionariosApp,
+  registrarFuncionarioApp,
   loginFuncionarioApp,
   obterResumoFuncionarioApp,
   confirmarEscalaFuncionarioApp

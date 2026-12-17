@@ -58,6 +58,8 @@
     gerando: false,
     campanhasTrafego: [],
     trafegoGerando: false,
+    pesquisaMercado: null,
+    pesquisaRodando: false,
     propostaEscalaBruno: null,
     brunoGerando: false,
     brunoPublicando: false,
@@ -659,7 +661,35 @@
       const canais = v.por_canal || [];
       const maxC = Math.max(1, ...canais.map(c => c.pedidos));
       const camps = state.campanhasTrafego || [];
+      const pesq = state.pesquisaMercado;
       const TURNO_PT = { dia_fraco: 'Dia Fraco', migracao: 'Migração Apps', ticket_medio: 'Ticket Médio', pico_fds: 'Pico Fim de Semana' };
+
+      const pesquisaHtml = pesq ? `
+        <div style="background:#101218; border:1px solid ${pesq.pesquisa_web_ativa ? 'rgba(16,185,129,0.4)' : 'rgba(245,158,11,0.35)'}; border-radius:10px; padding:10px; margin-top:8px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:6px;">
+            <span style="font-size:10.5px; font-weight:800; padding:2px 8px; border-radius:999px; background:${pesq.pesquisa_web_ativa ? 'rgba(16,185,129,0.16)' : 'rgba(245,158,11,0.14)'}; color:${pesq.pesquisa_web_ativa ? '#34d399' : '#fbbf24'};">
+              ${pesq.pesquisa_web_ativa ? 'Pesquisa Web Ativa' : 'Dados Internos'}
+            </span>
+            <span style="font-size:10.5px; color:#71717a;">${esc(dataHoraBr(pesq.criado_em))}</span>
+          </div>
+          <p style="font-size:12px; color:#e4e4e7; margin:0 0 6px;">${esc(pesq.resumo)}</p>
+          ${Array.isArray(pesq.descobertas) && pesq.descobertas.length ? `
+            <ul class="ins-list-clean" style="margin:0 0 6px; padding-left:16px; font-size:11.5px; color:#d4d4d8;">
+              ${pesq.descobertas.map(d => `<li>${esc(d)}</li>`).join('')}
+            </ul>
+          ` : ''}
+          ${Array.isArray(pesq.consultas) && pesq.consultas.length ? `
+            <div style="font-size:10.5px; color:#9ca3af; margin-bottom:5px;">
+              <strong>Buscas:</strong> ${pesq.consultas.map(q => esc(q)).join(' • ')}
+            </div>
+          ` : ''}
+          ${Array.isArray(pesq.fontes) && pesq.fontes.length ? `
+            <div style="display:flex; flex-wrap:wrap; gap:5px;">
+              ${pesq.fontes.map(f => `<a href="${esc(f.url)}" target="_blank" rel="noopener noreferrer" style="font-size:10.5px; color:#60a5fa; text-decoration:underline; max-width:220px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(f.titulo || f.url)}</a>`).join('')}
+            </div>
+          ` : ''}
+        </div>
+      ` : '<p style="font-size:12px; color:#71717a; margin:8px 0 0;">Clique em "Pesquisar Agora" para consultar o cenário atual de Teresópolis e alimentar a criação de campanhas.</p>';
 
       const campsHtml = camps.length
         ? camps.map(c => {
@@ -668,6 +698,8 @@
             const criativos = Array.isArray(p.criativos) ? p.criativos : [];
             const chk = Array.isArray(c.checklist) ? c.checklist : [];
             const feitos = chk.filter(x => x.concluido).length;
+            const basesUsadas = Array.isArray(p.base_dados_usados) ? p.base_dados_usados : [];
+            const fontesCamp = Array.isArray(p.fontes_pesquisa) ? p.fontes_pesquisa : [];
             return `
               <div class="ins-prio-mini" style="border-left-color:#f97316; margin-bottom:10px;">
                 <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; flex-wrap:wrap;">
@@ -690,6 +722,13 @@
                   <div><strong>Local:</strong> ${esc(seg.localizacao || '')}</div>
                   <div><strong>Horário:</strong> ${esc(seg.programacao_horarios || '')}</div>
                 </div>
+                ${(basesUsadas.length || fontesCamp.length) ? `
+                  <div style="background:#0e1218; border:1px solid #232a36; border-radius:8px; padding:7px 8px; margin-bottom:8px;">
+                    <div style="font-size:10.5px; font-weight:800; color:#34d399; margin-bottom:3px;">BASE DE DADOS &amp; PESQUISA</div>
+                    ${basesUsadas.length ? `<ul class="ins-list-clean" style="margin:0; padding-left:15px; font-size:11px; color:#cbd5e1;">${basesUsadas.map(b => `<li>${esc(b)}</li>`).join('')}</ul>` : ''}
+                    ${fontesCamp.length ? `<div style="display:flex; flex-wrap:wrap; gap:5px; margin-top:4px;">${fontesCamp.map(f => `<a href="${esc(f.url)}" target="_blank" rel="noopener noreferrer" style="font-size:10.5px; color:#60a5fa; text-decoration:underline;">${esc(f.titulo || f.url)}</a>`).join('')}</div>` : ''}
+                  </div>
+                ` : ''}
                 ${criativos.length ? `
                   <div style="background:#101218; border:1px solid #272b36; border-radius:8px; padding:8px; margin-bottom:8px;">
                     <div style="font-size:10.5px; font-weight:800; color:#fbbf24; margin-bottom:4px;">CRIATIVO PRINCIPAL (${esc(criativos[0].formato || 'Reels/Story')})</div>
@@ -719,6 +758,17 @@
         : '<p style="font-size:12px; color:#71717a; margin:0;">Nenhuma campanha gerada ainda. Acione o Subagente acima.</p>';
 
       folder.innerHTML = `
+        <div class="ins-folder-section">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+            <div class="ins-folder-title" style="margin-bottom:0;"><i data-lucide="globe"></i><span>Pesquisa de Mercado (Tempo Real)</span></div>
+            <button type="button" class="btn btn-secondary btn-sm" style="padding:4px 9px; font-size:11px;" ${state.pesquisaRodando ? 'disabled' : ''} onclick="window.InsightsModule.pesquisarMercadoRafaelUi()">
+              <i data-lucide="search"></i>
+              <span>${state.pesquisaRodando ? 'Pesquisando...' : 'Pesquisar Agora'}</span>
+            </button>
+          </div>
+          ${pesquisaHtml}
+        </div>
+
         <div class="ins-folder-section">
           <div class="ins-folder-title"><i data-lucide="zap"></i><span>Subagente de Tráfego Pago</span></div>
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:7px; margin-bottom:7px;">
@@ -966,9 +1016,49 @@
   }
 
   async function carregarCampanhasTrafego() {
-    const { res, data } = await apiInsights(`/api/admin/insights/trafego/campanhas?_t=${Date.now()}`);
-    if (res.ok && data.success) {
-      state.campanhasTrafego = data.campanhas || [];
+    const [campRes, pesqRes] = await Promise.all([
+      apiInsights(`/api/admin/insights/trafego/campanhas?_t=${Date.now()}`),
+      apiInsights(`/api/admin/insights/rafael/pesquisa?_t=${Date.now()}`)
+    ]);
+    if (campRes.res.ok && campRes.data.success) {
+      state.campanhasTrafego = campRes.data.campanhas || [];
+    }
+    if (pesqRes.res.ok && pesqRes.data.success) {
+      state.pesquisaMercado = pesqRes.data.pesquisa || null;
+    }
+  }
+
+  async function pesquisarMercadoRafaelUi() {
+    if (state.pesquisaRodando) return;
+    const foco = document.getElementById('insTrafFoco')?.value || 'dia_fraco';
+    const observacao = (document.getElementById('insTrafObs')?.value || '').trim();
+    state.pesquisaRodando = true;
+    if (state.office) state.office.setThinking('marketing');
+    atualizarBalao('Rafael', 'Pesquisando mercado de Teresópolis e cruzando com os dados reais...');
+    renderDeskFolder();
+
+    try {
+      const { res, data } = await apiInsights('/api/admin/insights/rafael/pesquisar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ periodo: state.periodo, foco, observacao })
+      });
+      if (res.ok && data.success && data.pesquisa) {
+        state.pesquisaMercado = data.pesquisa;
+        state.bubbles.marketing = data.pesquisa.pesquisa_web_ativa
+          ? 'Pesquisa de mercado em tempo real atualizada!'
+          : 'Dados internos revisados (busca web indisponível no momento).';
+        toast(data.message || 'Pesquisa atualizada!');
+      } else {
+        toast(data.message || 'Erro ao pesquisar mercado.');
+      }
+    } catch (_) {
+      toast('Falha ao pesquisar mercado.');
+    } finally {
+      state.pesquisaRodando = false;
+      if (state.office) state.office.setThinking(null);
+      atualizarBalaoParaEspecialistaAtual();
+      renderDeskFolder();
     }
   }
 
@@ -981,7 +1071,7 @@
 
     state.trafegoGerando = true;
     if (state.office) state.office.setThinking('marketing');
-    atualizarBalao('Rafael', 'Acionando Subagente de Tráfego Pago para montar campanha...');
+    atualizarBalao('Rafael', 'Pesquisando mercado e cruzando dados reais para montar a campanha...');
     renderDeskFolder();
 
     try {
@@ -991,8 +1081,9 @@
         body: JSON.stringify({ periodo: state.periodo, foco, plataforma, orcamento_diario, duracao_dias: 7, observacao })
       });
       if (res.ok && data.success && data.campanha) {
+        if (data.pesquisa_mercado) state.pesquisaMercado = data.pesquisa_mercado;
         state.campanhasTrafego.unshift(data.campanha);
-        state.bubbles.marketing = `Campanha pronta: ${data.campanha.nome_campanha}`;
+        state.bubbles.marketing = `Campanha pronta com base nos dados reais: ${data.campanha.nome_campanha}`;
         toast('Campanha de tráfego criada e salva!');
       } else {
         toast(data.message || 'Erro ao gerar campanha.');
@@ -1175,6 +1266,7 @@
     enviarChip,
     enviarPergunta,
     copiarTextoPronto,
+    pesquisarMercadoRafaelUi,
     gerarCampanhaTrafegoUi,
     alternarChecklistTrafego,
     mudarStatusCampanhaTrafego,
