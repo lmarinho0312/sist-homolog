@@ -1,0 +1,1550 @@
+const crypto = require('node:crypto');
+const config = require('../config/env');
+const { getDb } = require('../database/db');
+const { hojeBrasilia } = require('../utils/boletoParser');
+
+const DIAS_SEMANA_ORDEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sab'];
+const DIAS_SEMANA_LABELS = {
+  dom: 'Dom',
+  seg: 'Seg',
+  ter: 'Ter',
+  qua: 'Qua',
+  qui: 'Qui',
+  sex: 'Sex',
+  sab: 'Sáb'
+};
+
+const SEED_FUNCIONARIOS_INICIAIS = [
+  'Jamal',
+  'Jéssica',
+  'Guta',
+  'Ga',
+  'Miguel',
+  'Deivid',
+  'Júlia'
+];
+
+const TURNOS_VALIDOS = new Set(['manha', 'tarde', 'noite', 'integral', 'folga']);
+const TURNOS_DIARIA_VALIDOS = new Set(['manha', 'tarde', 'noite', 'integral']);
+const STATUS_ESCALA_VALIDOS = new Set(['escalado', 'confirmado', 'falta', 'folga']);
+
+// Cache leve por instância de DB para evitar DDL repetido e ainda suportar troca de DB em testes
+let lastDbInstance = null;
+let tablesReadyPromise = null;
+
+// Rate limit em memória para tentativas de PIN no App do Funcionário
+const pinLoginAttempts = new Map();
+const PIN_RATE_WINDOW_MS = 15 * 60 * 1000;
+const PIN_RATE_MAX = 25;
+
+function getClientIpSafe(req) {
+  const fwd = req && req.headers && req.headers['x-forwarded-for'];
+  if (fwd) return String(fwd).split(',')[0].trim();
+  return (req && req.socket && req.socket.remoteAddress) || 'unknown';
+}
+
+function checkPinRateLimit(ip) {
+  const now = Date.now();
+  const entry = pinLoginAttempts.get(ip);
+  if (!entry || now > entry.resetAt) {
+    pinLoginAttempts.set(ip, { count: 1, resetAt: now + PIN_RATE_WINDOW_MS });
+    return { allowed: true };
+  }
+  entry.count += 1;
+  if (entry.count > PIN_RATE_MAX) {
+    return { allowed: false, resetMs: entry.resetAt - now };
+  }
+  return { allowed: true };
+}
+
+function somarDiasIso(isoDate, dias) {
+  const m = String(isoDate || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return '';
+  const ms = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) + (Number(dias) * 86400000);
+  const d = new Date(ms);
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+}
+
+function obterDiaSemanaChave(isoDate) {
+  const m = String(isoDate || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return 'seg';
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0));
+  return DIAS_SEMANA_ORDEM[d.getUTCDay()] || 'seg';
+}
+
+function obterInicioSemanaSegunda(isoDate) {
+  const m = String(isoDate || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return isoDate;
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0));
+  const dow = d.getUTCDay(); // 0=dom, 1=seg ... 6=sab
+  const diffParaSegunda = dow === 0 ? -6 : (1 - dow);
+  return somarDiasIso(isoDate, diffParaSegunda);
+}
+
+function normalizarDataIsoEstrita(val) {
+  const s = String(val || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const br = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (br) return `${br[3]}-${br[2]}-${br[1]}`;
+  return '';
+}
+
+function normalizarNumeroNaoNegativo(val, fallback = 0) {
+  if (val === null || val === undefined || val === '') return fallback;
+  const num = Number(String(val).replace(',', '.'));
+  if (!Number.isFinite(num) || num < 0) return fallback;
+  return Number(num.toFixed(2));
+}
+
+function parseDiasDisponiveis(val, fallbackTodos = true) {
+  const validSet = new Set(['seg', 'ter', 'qua', 'qui', 'sex', 'sab', 'dom']);
+  let arr = null;
+  if (Array.isArray(val)) {
+    arr = val;
+  } else if (typeof val === 'string' && val.trim()) {
+    try {
+      const parsed = JSON.parse(val);
+      if (Array.isArray(parsed)) arr = parsed;
+    } catch (_) {
+      arr = val.split(',').map(s => s.trim());
+    }
+  }
+  if (!arr) {
+    return fallbackTodos ? ['seg', 'ter', 'qua', 'qui', 'sex', 'sab', 'dom'] : [];
+  }
+  const clean = [];
+  const seen = new Set();
+  for (const item of arr) {
+    const k = String(item || '').trim().toLowerCase().slice(0, 3);
+    if (validSet.has(k) && !seen.has(k)) {
+      seen.add(k);
+      clean.push(k);
+    }
+  }
+  return clean;
+}
+
+function formatarFuncionarioRow(row, statsMap = null) {
+  const stats = statsMap && statsMap.get(Number(row.id));
+  return {
+    id: Number(row.id),
+    nome: row.nome,
+    funcao: row.funcao || 'Equipe',
+    valor_diaria: Number(Number(row.valor_diaria || 0).toFixed(2)),
+    telefone: row.telefone || '',
+    chave_pix: row.chave_pix || '',
+    pin_acesso: row.pin_acesso || '1234',
+    dias_disponiveis: parseDiasDisponiveis(row.dias_disponiveis, true),
+    ativo: Number(row.ativo) === 1,
+    total_a_pagar: stats ? Number(stats.total_a_pagar.toFixed(2)) : 0,
+    diarias_pendentes: stats ? stats.diarias_pendentes : 0,
+    criado_em: row.criado_em || null,
+    atualizado_em: row.atualizado_em || null
+  };
+}
+
+async function ensureFuncionariosTables(db) {
+  if (lastDbInstance === db && tablesReadyPromise) {
+    return tablesReadyPromise;
+  }
+
+  lastDbInstance = db;
+  tablesReadyPromise = (async () => {
+    const statements = [
+      `CREATE TABLE IF NOT EXISTS app_bootstrap_flags (
+        chave TEXT PRIMARY KEY,
+        valor TEXT DEFAULT '',
+        criado_em DATETIME DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE TABLE IF NOT EXISTS funcionarios (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        nome TEXT NOT NULL UNIQUE COLLATE NOCASE,
+        funcao TEXT NOT NULL DEFAULT 'Equipe',
+        valor_diaria REAL NOT NULL DEFAULT 0,
+        telefone TEXT DEFAULT '',
+        chave_pix TEXT DEFAULT '',
+        pin_acesso TEXT NOT NULL DEFAULT '1234',
+        dias_disponiveis TEXT NOT NULL DEFAULT '["seg","ter","qua","qui","sex","sab","dom"]',
+        ativo INTEGER NOT NULL DEFAULT 1,
+        criado_em DATETIME DEFAULT CURRENT_TIMESTAMP,
+        atualizado_em DATETIME DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE TABLE IF NOT EXISTS funcionarios_escala (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        funcionario_id INTEGER NOT NULL,
+        data TEXT NOT NULL,
+        turno TEXT NOT NULL DEFAULT 'noite',
+        status TEXT NOT NULL DEFAULT 'escalado',
+        observacao TEXT DEFAULT '',
+        criado_em DATETIME DEFAULT CURRENT_TIMESTAMP,
+        atualizado_em DATETIME DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(funcionario_id, data),
+        FOREIGN KEY (funcionario_id) REFERENCES funcionarios(id) ON DELETE CASCADE
+      )`,
+      `CREATE TABLE IF NOT EXISTS funcionarios_diarias (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        funcionario_id INTEGER NOT NULL,
+        escala_id INTEGER NULL,
+        data TEXT NOT NULL,
+        turno TEXT NOT NULL DEFAULT 'noite',
+        valor_diaria REAL NOT NULL DEFAULT 0,
+        bonus REAL NOT NULL DEFAULT 0,
+        desconto REAL NOT NULL DEFAULT 0,
+        valor_total REAL NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'pendente',
+        forma_pagamento TEXT DEFAULT '',
+        observacao TEXT DEFAULT '',
+        pago_em DATETIME DEFAULT NULL,
+        criado_em DATETIME DEFAULT CURRENT_TIMESTAMP,
+        atualizado_em DATETIME DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(funcionario_id, data, turno),
+        FOREIGN KEY (funcionario_id) REFERENCES funcionarios(id) ON DELETE CASCADE
+      )`,
+      `CREATE INDEX IF NOT EXISTS idx_funcionarios_ativo ON funcionarios(ativo, nome)`,
+      `CREATE INDEX IF NOT EXISTS idx_func_escala_data ON funcionarios_escala(data)`,
+      `CREATE INDEX IF NOT EXISTS idx_func_escala_func_data ON funcionarios_escala(funcionario_id, data)`,
+      `CREATE INDEX IF NOT EXISTS idx_func_diarias_data ON funcionarios_diarias(data)`,
+      `CREATE INDEX IF NOT EXISTS idx_func_diarias_func_status ON funcionarios_diarias(funcionario_id, status, data)`
+    ];
+
+    for (const sql of statements) {
+      await db.execute(sql);
+    }
+
+    // Seed idempotente dos 7 funcionários iniciais apenas no primeiro bootstrap
+    const seedFlag = await db.queryOne(
+      `SELECT valor FROM app_bootstrap_flags WHERE chave = 'seed_funcionarios_v1'`
+    );
+    if (!seedFlag) {
+      for (const nome of SEED_FUNCIONARIOS_INICIAIS) {
+        await db.execute(
+          `INSERT OR IGNORE INTO funcionarios (nome, funcao, valor_diaria, telefone, chave_pix, pin_acesso, dias_disponiveis, ativo)
+           VALUES (?, 'Equipe', 0, '', '', '1234', '["seg","ter","qua","qui","sex","sab","dom"]', 1)`,
+          [nome]
+        );
+      }
+      await db.execute(
+        `INSERT OR IGNORE INTO app_bootstrap_flags (chave, valor) VALUES ('seed_funcionarios_v1', 'ok')`
+      );
+    }
+  })().catch((err) => {
+    tablesReadyPromise = null;
+    lastDbInstance = null;
+    throw err;
+  });
+
+  return tablesReadyPromise;
+}
+
+function exigirAdminSeAplicavel(req, res) {
+  if (req.auth && req.auth.role !== 'admin') {
+    res.json(403, { success: false, message: 'Acesso restrito à administração.' });
+    return false;
+  }
+  return true;
+}
+
+// ── HMAC Auth para o Aplicativo do Funcionário ───────────────────────────────
+function getFuncSecret() {
+  return String(config.JWT_SECRET || config.BALCAO_API_SECRET || 'aoponto_func_secret_2026') + ':func_app';
+}
+
+function timingSafeEqualStr(aStr, bStr) {
+  const a = Buffer.from(String(aStr || ''), 'utf8');
+  const b = Buffer.from(String(bStr || ''), 'utf8');
+  return a.length > 0 && a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+function gerarTokenFuncionario(func) {
+  const now = Date.now();
+  const payloadObj = {
+    fid: Number(func.id),
+    nome: String(func.nome || ''),
+    iat: now,
+    exp: now + (30 * 24 * 60 * 60 * 1000)
+  };
+  const payloadB64 = Buffer.from(JSON.stringify(payloadObj), 'utf8').toString('base64url');
+  const sigB64 = crypto
+    .createHmac('sha256', getFuncSecret())
+    .update(payloadB64)
+    .digest('base64url');
+  return `${payloadB64}.${sigB64}`;
+}
+
+function verificarTokenFuncionario(req) {
+  let token = '';
+  const authHeader = (req && req.headers && (req.headers.authorization || req.headers.Authorization)) || '';
+  if (authHeader && /^Bearer\s+/i.test(authHeader)) {
+    token = authHeader.replace(/^Bearer\s+/i, '').trim();
+  } else if (req && req.query && req.query.token) {
+    token = String(req.query.token).trim();
+  }
+  if (!token || !token.includes('.')) return null;
+
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [payloadB64, sigB64] = parts;
+  if (!payloadB64 || !sigB64) return null;
+
+  const expectedSig = crypto
+    .createHmac('sha256', getFuncSecret())
+    .update(payloadB64)
+    .digest('base64url');
+
+  if (!timingSafeEqualStr(sigB64, expectedSig)) return null;
+
+  try {
+    const parsed = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
+    if (!parsed || !parsed.fid || !parsed.exp || Date.now() > Number(parsed.exp)) {
+      return null;
+    }
+    return { fid: Number(parsed.fid), nome: String(parsed.nome || '') };
+  } catch (_) {
+    return null;
+  }
+}
+
+// ── Filtro de Período de Diárias (compatível com Fechamento) ─────────────────
+function construirFiltroDataDiarias({ periodo = 'mes', data_inicio, data_fim }, alias = 'd') {
+  const hoje = hojeBrasilia();
+  const ontem = somarDiasIso(hoje, -1);
+  const inicioSemana = obterInicioSemanaSegunda(hoje);
+  const fimSemana = somarDiasIso(inicioSemana, 6);
+  const inicioMes = `${hoje.slice(0, 7)}-01`;
+
+  switch (String(periodo || 'mes').toLowerCase()) {
+    case 'hoje':
+      return { sql: `AND ${alias}.data = ?`, params: [hoje], data_inicio: hoje, data_fim: hoje };
+    case 'ontem':
+      return { sql: `AND ${alias}.data = ?`, params: [ontem], data_inicio: ontem, data_fim: ontem };
+    case 'semana':
+      return {
+        sql: `AND ${alias}.data >= ? AND ${alias}.data <= ?`,
+        params: [inicioSemana, fimSemana],
+        data_inicio: inicioSemana,
+        data_fim: fimSemana
+      };
+    case 'mes':
+      return { sql: `AND ${alias}.data >= ?`, params: [inicioMes], data_inicio: inicioMes, data_fim: hoje };
+    case 'personalizado': {
+      let dtIni = normalizarDataIsoEstrita(data_inicio);
+      let dtFim = normalizarDataIsoEstrita(data_fim);
+      if (dtIni && dtFim) {
+        if (dtIni > dtFim) {
+          const tmp = dtIni;
+          dtIni = dtFim;
+          dtFim = tmp;
+        }
+        return { sql: `AND ${alias}.data BETWEEN ? AND ?`, params: [dtIni, dtFim], data_inicio: dtIni, data_fim: dtFim };
+      }
+      if (dtIni) return { sql: `AND ${alias}.data >= ?`, params: [dtIni], data_inicio: dtIni, data_fim: '' };
+      if (dtFim) return { sql: `AND ${alias}.data <= ?`, params: [dtFim], data_inicio: '', data_fim: dtFim };
+      return { sql: '', params: [], data_inicio: '', data_fim: '' };
+    }
+    case 'todos':
+    default:
+      return { sql: '', params: [], data_inicio: '', data_fim: '' };
+  }
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// 1. GESTÃO DE FUNCIONÁRIOS (ADMIN)
+// ═════════════════════════════════════════════════════════════════════════════
+
+/**
+ * GET /api/admin/funcionarios
+ */
+async function listarFuncionarios(req, res) {
+  try {
+    if (!exigirAdminSeAplicavel(req, res)) return;
+    const db = getDb();
+    await ensureFuncionariosTables(db);
+
+    const incluirInativos = String((req.query && req.query.incluir_inativos) || '1') !== '0';
+    const sqlWhere = incluirInativos ? '' : 'WHERE ativo = 1';
+
+    const [rows, pendentesRows] = await Promise.all([
+      db.query(`SELECT * FROM funcionarios ${sqlWhere} ORDER BY ativo DESC, nome ASC`),
+      db.query(`
+        SELECT funcionario_id,
+               COUNT(*) as qtd,
+               COALESCE(SUM(valor_total), 0) as total
+        FROM funcionarios_diarias
+        WHERE status = 'pendente'
+        GROUP BY funcionario_id
+      `)
+    ]);
+
+    const statsMap = new Map();
+    for (const p of pendentesRows || []) {
+      statsMap.set(Number(p.funcionario_id), {
+        diarias_pendentes: Number(p.qtd || 0),
+        total_a_pagar: Number(p.total || 0)
+      });
+    }
+
+    const funcionarios = (rows || []).map(r => formatarFuncionarioRow(r, statsMap));
+    const ativos = funcionarios.filter(f => f.ativo).length;
+
+    return res.json(200, {
+      success: true,
+      funcionarios,
+      resumo: {
+        total: funcionarios.length,
+        ativos,
+        inativos: funcionarios.length - ativos
+      }
+    });
+  } catch (error) {
+    console.error('❌ Erro ao listar funcionários:', error);
+    return res.json(500, { success: false, message: 'Erro ao listar funcionários.', error: error.message });
+  }
+}
+
+/**
+ * POST /api/admin/funcionarios/salvar
+ */
+async function salvarFuncionario(req, res) {
+  try {
+    if (!exigirAdminSeAplicavel(req, res)) return;
+    const db = getDb();
+    await ensureFuncionariosTables(db);
+
+    const {
+      id,
+      nome,
+      funcao,
+      valor_diaria,
+      telefone,
+      chave_pix,
+      pin_acesso,
+      dias_disponiveis,
+      ativo
+    } = req.body || {};
+
+    const cleanNome = String(nome || '').trim();
+    if (!cleanNome) {
+      return res.json(400, { success: false, message: 'Nome do funcionário é obrigatório.' });
+    }
+
+    const cleanFuncao = String(funcao || 'Equipe').trim() || 'Equipe';
+    const cleanDiaria = normalizarNumeroNaoNegativo(valor_diaria, 0);
+    const cleanTelefone = String(telefone || '').trim();
+    const cleanPix = String(chave_pix || '').trim();
+    const cleanAtivo = ativo === undefined ? 1 : (ativo ? 1 : 0);
+
+    let cleanPin = pin_acesso !== undefined && pin_acesso !== null ? String(pin_acesso).trim() : '';
+    if (cleanPin && (cleanPin.length < 4 || cleanPin.length > 8)) {
+      return res.json(400, { success: false, message: 'O PIN de acesso deve ter entre 4 e 8 caracteres.' });
+    }
+
+    if (id) {
+      const atual = await db.queryOne('SELECT * FROM funcionarios WHERE id = ?', [Number(id)]);
+      if (!atual) {
+        return res.json(404, { success: false, message: 'Funcionário não encontrado.' });
+      }
+      const pinFinal = cleanPin || atual.pin_acesso || '1234';
+      const diasArr = dias_disponiveis !== undefined
+        ? parseDiasDisponiveis(dias_disponiveis, false)
+        : parseDiasDisponiveis(atual.dias_disponiveis, true);
+
+      try {
+        await db.execute(
+          `UPDATE funcionarios
+           SET nome = ?, funcao = ?, valor_diaria = ?, telefone = ?, chave_pix = ?,
+               pin_acesso = ?, dias_disponiveis = ?, ativo = ?, atualizado_em = CURRENT_TIMESTAMP
+           WHERE id = ?`,
+          [cleanNome, cleanFuncao, cleanDiaria, cleanTelefone, cleanPix, pinFinal, JSON.stringify(diasArr), cleanAtivo, Number(id)]
+        );
+      } catch (err) {
+        if (err && err.message && err.message.includes('UNIQUE')) {
+          return res.json(409, { success: false, message: 'Já existe um funcionário cadastrado com este nome.' });
+        }
+        throw err;
+      }
+
+      const updated = await db.queryOne('SELECT * FROM funcionarios WHERE id = ?', [Number(id)]);
+      return res.json(200, {
+        success: true,
+        message: `Cadastro de ${cleanNome} atualizado.`,
+        funcionario: formatarFuncionarioRow(updated)
+      });
+    }
+
+    const pinFinal = cleanPin || '1234';
+    const diasArr = dias_disponiveis !== undefined
+      ? parseDiasDisponiveis(dias_disponiveis, false)
+      : ['seg', 'ter', 'qua', 'qui', 'sex', 'sab', 'dom'];
+
+    let insertedId;
+    try {
+      const result = await db.execute(
+        `INSERT INTO funcionarios (nome, funcao, valor_diaria, telefone, chave_pix, pin_acesso, dias_disponiveis, ativo)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [cleanNome, cleanFuncao, cleanDiaria, cleanTelefone, cleanPix, pinFinal, JSON.stringify(diasArr), cleanAtivo]
+      );
+      insertedId = Number(result.lastInsertRowid);
+    } catch (err) {
+      if (err && err.message && err.message.includes('UNIQUE')) {
+        return res.json(409, { success: false, message: 'Já existe um funcionário cadastrado com este nome.' });
+      }
+      throw err;
+    }
+
+    const created = await db.queryOne('SELECT * FROM funcionarios WHERE id = ?', [insertedId]);
+    return res.json(200, {
+      success: true,
+      message: `${cleanNome} cadastrado com sucesso.`,
+      funcionario: formatarFuncionarioRow(created)
+    });
+  } catch (error) {
+    console.error('❌ Erro ao salvar funcionário:', error);
+    return res.json(500, { success: false, message: 'Erro ao salvar funcionário.', error: error.message });
+  }
+}
+
+/**
+ * POST /api/admin/funcionarios/excluir
+ */
+async function excluirFuncionario(req, res) {
+  try {
+    if (!exigirAdminSeAplicavel(req, res)) return;
+    const db = getDb();
+    await ensureFuncionariosTables(db);
+
+    const { id, permanente = false, reativar = false } = req.body || {};
+    if (!id) {
+      return res.json(400, { success: false, message: 'ID do funcionário é obrigatório.' });
+    }
+
+    const funcId = Number(id);
+    const func = await db.queryOne('SELECT * FROM funcionarios WHERE id = ?', [funcId]);
+    if (!func) {
+      return res.json(404, { success: false, message: 'Funcionário não encontrado.' });
+    }
+
+    if (reativar) {
+      await db.execute('UPDATE funcionarios SET ativo = 1, atualizado_em = CURRENT_TIMESTAMP WHERE id = ?', [funcId]);
+      return res.json(200, { success: true, message: `${func.nome} reativado.` });
+    }
+
+    if (permanente) {
+      const cnt = await db.queryOne('SELECT COUNT(*) as total FROM funcionarios_diarias WHERE funcionario_id = ?', [funcId]);
+      if (cnt && Number(cnt.total) === 0) {
+        await db.execute('DELETE FROM funcionarios WHERE id = ?', [funcId]);
+        return res.json(200, { success: true, message: `${func.nome} excluído definitivamente.` });
+      }
+    }
+
+    await db.execute('UPDATE funcionarios SET ativo = 0, atualizado_em = CURRENT_TIMESTAMP WHERE id = ?', [funcId]);
+    return res.json(200, {
+      success: true,
+      message: `${func.nome} marcado como inativo (histórico de diárias preservado).`
+    });
+  } catch (error) {
+    console.error('❌ Erro ao excluir funcionário:', error);
+    return res.json(500, { success: false, message: 'Erro ao atualizar funcionário.', error: error.message });
+  }
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// 2. MÓDULO ESCALA (SEMANAL & DISPONIBILIDADE)
+// ═════════════════════════════════════════════════════════════════════════════
+
+/**
+ * GET /api/admin/escala?data_inicio=YYYY-MM-DD&data_fim=YYYY-MM-DD
+ */
+async function obterEscala(req, res) {
+  try {
+    if (!exigirAdminSeAplicavel(req, res)) return;
+    const db = getDb();
+    await ensureFuncionariosTables(db);
+
+    const hoje = hojeBrasilia();
+    let dtInicio = normalizarDataIsoEstrita(req.query && req.query.data_inicio) || obterInicioSemanaSegunda(hoje);
+    let dtFim = normalizarDataIsoEstrita(req.query && req.query.data_fim) || somarDiasIso(dtInicio, 6);
+
+    if (dtInicio > dtFim) {
+      const tmp = dtInicio;
+      dtInicio = dtFim;
+      dtFim = tmp;
+    }
+
+    // Construir lista de dias (limite máximo de 31 dias por segurança)
+    const dias = [];
+    let cursor = dtInicio;
+    for (let i = 0; i < 31 && cursor <= dtFim; i++) {
+      const dow = obterDiaSemanaChave(cursor);
+      dias.push({
+        data: cursor,
+        dia_semana: dow,
+        label_curto: DIAS_SEMANA_LABELS[dow] || dow,
+        label_data: `${cursor.slice(8, 10)}/${cursor.slice(5, 7)}`,
+        is_hoje: cursor === hoje
+      });
+      cursor = somarDiasIso(cursor, 1);
+    }
+
+    const [funcsRows, escalaRows, diariasRows] = await Promise.all([
+      db.query(`SELECT * FROM funcionarios WHERE ativo = 1 ORDER BY nome ASC`),
+      db.query(
+        `SELECT e.*, f.nome as funcionario_nome
+         FROM funcionarios_escala e
+         JOIN funcionarios f ON e.funcionario_id = f.id
+         WHERE e.data BETWEEN ? AND ?
+         ORDER BY e.data ASC`,
+        [dtInicio, dtFim]
+      ),
+      db.query(
+        `SELECT id, funcionario_id, data, turno, status, valor_total
+         FROM funcionarios_diarias
+         WHERE data BETWEEN ? AND ?`,
+        [dtInicio, dtFim]
+      )
+    ]);
+
+    const funcionarios = (funcsRows || []).map(r => formatarFuncionarioRow(r));
+    const diariasMap = new Map();
+    for (const d of diariasRows || []) {
+      const key = `${d.funcionario_id}:${d.data}`;
+      diariasMap.set(key, {
+        id: Number(d.id),
+        turno: d.turno,
+        status: d.status,
+        valor_total: Number(d.valor_total || 0)
+      });
+    }
+
+    const alocacoes = (escalaRows || []).map(e => {
+      const diariaRef = diariasMap.get(`${e.funcionario_id}:${e.data}`) || null;
+      return {
+        id: Number(e.id),
+        funcionario_id: Number(e.funcionario_id),
+        funcionario_nome: e.funcionario_nome,
+        data: e.data,
+        turno: e.turno,
+        status: e.status,
+        observacao: e.observacao || '',
+        diaria_gerada: diariaRef
+      };
+    });
+
+    const resumoPorDia = {};
+    for (const d of dias) {
+      resumoPorDia[d.data] = { escalados: 0, confirmados: 0, folgas: 0, faltas: 0 };
+    }
+    for (const a of alocacoes) {
+      const bucket = resumoPorDia[a.data];
+      if (!bucket) continue;
+      if (a.turno === 'folga' || a.status === 'folga') {
+        bucket.folgas += 1;
+      } else if (a.status === 'falta') {
+        bucket.faltas += 1;
+      } else if (a.status === 'confirmado') {
+        bucket.confirmados += 1;
+        bucket.escalados += 1;
+      } else {
+        bucket.escalados += 1;
+      }
+    }
+
+    return res.json(200, {
+      success: true,
+      hoje,
+      data_inicio: dtInicio,
+      data_fim: dtFim,
+      dias,
+      funcionarios,
+      alocacoes,
+      resumo_por_dia: resumoPorDia
+    });
+  } catch (error) {
+    console.error('❌ Erro ao carregar escala:', error);
+    return res.json(500, { success: false, message: 'Erro ao carregar escala.', error: error.message });
+  }
+}
+
+/**
+ * POST /api/admin/escala/salvar
+ */
+async function salvarEscalaItem(req, res) {
+  try {
+    if (!exigirAdminSeAplicavel(req, res)) return;
+    const db = getDb();
+    await ensureFuncionariosTables(db);
+
+    const { funcionario_id, data, turno, status, observacao, remover } = req.body || {};
+    const funcId = Number(funcionario_id);
+    const dataIso = normalizarDataIsoEstrita(data);
+
+    if (!funcId || !dataIso) {
+      return res.json(400, { success: false, message: 'Funcionário e data válida (YYYY-MM-DD) são obrigatórios.' });
+    }
+
+    const func = await db.queryOne('SELECT * FROM funcionarios WHERE id = ?', [funcId]);
+    if (!func) {
+      return res.json(404, { success: false, message: 'Funcionário não encontrado.' });
+    }
+
+    if (remover === true || turno === null || turno === '') {
+      await db.execute('DELETE FROM funcionarios_escala WHERE funcionario_id = ? AND data = ?', [funcId, dataIso]);
+      return res.json(200, {
+        success: true,
+        removido: true,
+        message: 'Alocação removida da escala.'
+      });
+    }
+
+    const cleanTurno = String(turno || 'noite').trim().toLowerCase();
+    if (!TURNOS_VALIDOS.has(cleanTurno)) {
+      return res.json(400, { success: false, message: 'Turno inválido.' });
+    }
+
+    let cleanStatus = status ? String(status).trim().toLowerCase() : (cleanTurno === 'folga' ? 'folga' : 'escalado');
+    if (cleanTurno === 'folga') cleanStatus = 'folga';
+    if (!STATUS_ESCALA_VALIDOS.has(cleanStatus)) cleanStatus = 'escalado';
+
+    const cleanObs = String(observacao || '').trim();
+
+    await db.execute(
+      `INSERT INTO funcionarios_escala (funcionario_id, data, turno, status, observacao)
+       VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(funcionario_id, data) DO UPDATE SET
+         turno = excluded.turno,
+         status = excluded.status,
+         observacao = excluded.observacao,
+         atualizado_em = CURRENT_TIMESTAMP`,
+      [funcId, dataIso, cleanTurno, cleanStatus, cleanObs]
+    );
+
+    const row = await db.queryOne(
+      'SELECT * FROM funcionarios_escala WHERE funcionario_id = ? AND data = ?',
+      [funcId, dataIso]
+    );
+
+    const diasDisp = parseDiasDisponiveis(func.dias_disponiveis, true);
+    const diaChave = obterDiaSemanaChave(dataIso);
+    const foraDisponibilidade = cleanTurno !== 'folga' && !diasDisp.includes(diaChave);
+
+    return res.json(200, {
+      success: true,
+      fora_disponibilidade: foraDisponibilidade,
+      alocacao: row,
+      message: foraDisponibilidade
+        ? `${func.nome} escalado (atenção: ${DIAS_SEMANA_LABELS[diaChave]} fora da disponibilidade cadastrada).`
+        : 'Escala atualizada.'
+    });
+  } catch (error) {
+    console.error('❌ Erro ao salvar item da escala:', error);
+    return res.json(500, { success: false, message: 'Erro ao atualizar escala.', error: error.message });
+  }
+}
+
+/**
+ * POST /api/admin/escala/copiar-semana
+ */
+async function copiarSemanaEscala(req, res) {
+  try {
+    if (!exigirAdminSeAplicavel(req, res)) return;
+    const db = getDb();
+    await ensureFuncionariosTables(db);
+
+    const { data_inicio_destino } = req.body || {};
+    const destInicio = normalizarDataIsoEstrita(data_inicio_destino) || obterInicioSemanaSegunda(hojeBrasilia());
+    const origInicio = somarDiasIso(destInicio, -7);
+    const origFim = somarDiasIso(origInicio, 6);
+
+    const origemRows = await db.query(
+      `SELECT e.* FROM funcionarios_escala e
+       JOIN funcionarios f ON e.funcionario_id = f.id
+       WHERE f.ativo = 1 AND e.data BETWEEN ? AND ?`,
+      [origInicio, origFim]
+    );
+
+    if (!origemRows || origemRows.length === 0) {
+      return res.json(200, {
+        success: true,
+        copiados: 0,
+        message: 'A semana anterior não possui alocações para copiar.'
+      });
+    }
+
+    let copiados = 0;
+    for (const r of origemRows) {
+      const novaData = somarDiasIso(r.data, 7);
+      const novoStatus = r.turno === 'folga' ? 'folga' : 'escalado';
+      const result = await db.execute(
+        `INSERT OR IGNORE INTO funcionarios_escala (funcionario_id, data, turno, status, observacao)
+         VALUES (?, ?, ?, ?, ?)`,
+        [Number(r.funcionario_id), novaData, r.turno, novoStatus, r.observacao || '']
+      );
+      if (result && Number(result.changes) > 0) copiados += 1;
+    }
+
+    return res.json(200, {
+      success: true,
+      copiados,
+      message: copiados > 0
+        ? `${copiados} alocação(ões) copiada(s) da semana anterior.`
+        : 'Todas as alocações de destino já estavam preenchidas.'
+    });
+  } catch (error) {
+    console.error('❌ Erro ao copiar semana:', error);
+    return res.json(500, { success: false, message: 'Erro ao copiar semana anterior.', error: error.message });
+  }
+}
+
+/**
+ * POST /api/admin/escala/confirmar-presenca
+ * Marca presença na escala ('confirmado' ou 'falta') e, se confirmado, gera/atualiza a diária em funcionarios_diarias.
+ */
+async function confirmarPresencaEscala(req, res) {
+  try {
+    if (!exigirAdminSeAplicavel(req, res)) return;
+    const db = getDb();
+    await ensureFuncionariosTables(db);
+
+    const {
+      escala_id,
+      funcionario_id,
+      data,
+      turno,
+      status = 'confirmado',
+      valor_diaria,
+      bonus = 0,
+      desconto = 0,
+      observacao
+    } = req.body || {};
+
+    let escalaRow = null;
+    if (escala_id) {
+      escalaRow = await db.queryOne('SELECT * FROM funcionarios_escala WHERE id = ?', [Number(escala_id)]);
+    }
+
+    const funcId = Number(funcionario_id || (escalaRow && escalaRow.funcionario_id));
+    const dataIso = normalizarDataIsoEstrita(data || (escalaRow && escalaRow.data));
+    if (!funcId || !dataIso) {
+      return res.json(400, { success: false, message: 'Funcionário e data são obrigatórios.' });
+    }
+
+    const func = await db.queryOne('SELECT * FROM funcionarios WHERE id = ?', [funcId]);
+    if (!func) {
+      return res.json(404, { success: false, message: 'Funcionário não encontrado.' });
+    }
+
+    const statusFinal = String(status).trim().toLowerCase() === 'falta' ? 'falta' : 'confirmado';
+    let cleanTurno = String(turno || (escalaRow && escalaRow.turno) || 'noite').trim().toLowerCase();
+    if (!TURNOS_DIARIA_VALIDOS.has(cleanTurno)) cleanTurno = 'noite';
+
+    const obsFinal = observacao !== undefined ? String(observacao).trim() : ((escalaRow && escalaRow.observacao) || '');
+
+    await db.execute(
+      `INSERT INTO funcionarios_escala (funcionario_id, data, turno, status, observacao)
+       VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(funcionario_id, data) DO UPDATE SET
+         turno = CASE WHEN excluded.turno = 'folga' THEN funcionarios_escala.turno ELSE excluded.turno END,
+         status = excluded.status,
+         observacao = excluded.observacao,
+         atualizado_em = CURRENT_TIMESTAMP`,
+      [funcId, dataIso, cleanTurno, statusFinal, obsFinal]
+    );
+
+    escalaRow = await db.queryOne(
+      'SELECT * FROM funcionarios_escala WHERE funcionario_id = ? AND data = ?',
+      [funcId, dataIso]
+    );
+
+    if (statusFinal === 'falta') {
+      return res.json(200, {
+        success: true,
+        escala: escalaRow,
+        diaria_gerada: null,
+        message: `Falta registrada para ${func.nome} em ${dataIso.split('-').reverse().join('/')}.`
+      });
+    }
+
+    const baseVal = (valor_diaria !== undefined && valor_diaria !== null && valor_diaria !== '')
+      ? normalizarNumeroNaoNegativo(valor_diaria, Number(func.valor_diaria || 0))
+      : Number(func.valor_diaria || 0);
+    const bonusVal = normalizarNumeroNaoNegativo(bonus, 0);
+    const descontoVal = normalizarNumeroNaoNegativo(desconto, 0);
+    const totalVal = Number(Math.max(0, baseVal + bonusVal - descontoVal).toFixed(2));
+
+    const existente = await db.queryOne(
+      'SELECT * FROM funcionarios_diarias WHERE funcionario_id = ? AND data = ? AND turno = ?',
+      [funcId, dataIso, cleanTurno]
+    );
+
+    if (existente) {
+      await db.execute(
+        `UPDATE funcionarios_diarias
+         SET escala_id = ?, valor_diaria = ?, bonus = ?, desconto = ?, valor_total = ?,
+             observacao = ?, atualizado_em = CURRENT_TIMESTAMP
+         WHERE id = ?`,
+        [escalaRow ? Number(escalaRow.id) : null, baseVal, bonusVal, descontoVal, totalVal, obsFinal, Number(existente.id)]
+      );
+    } else {
+      await db.execute(
+        `INSERT INTO funcionarios_diarias
+         (funcionario_id, escala_id, data, turno, valor_diaria, bonus, desconto, valor_total, status, observacao)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pendente', ?)`,
+        [funcId, escalaRow ? Number(escalaRow.id) : null, dataIso, cleanTurno, baseVal, bonusVal, descontoVal, totalVal, obsFinal]
+      );
+    }
+
+    const diariaGerada = await db.queryOne(
+      'SELECT * FROM funcionarios_diarias WHERE funcionario_id = ? AND data = ? AND turno = ?',
+      [funcId, dataIso, cleanTurno]
+    );
+
+    return res.json(200, {
+      success: true,
+      escala: escalaRow,
+      diaria_gerada: diariaGerada,
+      message: `Presença confirmada e diária lançada para ${func.nome}.`
+    });
+  } catch (error) {
+    console.error('❌ Erro ao confirmar presença na escala:', error);
+    return res.json(500, { success: false, message: 'Erro ao confirmar presença.', error: error.message });
+  }
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// 3. FECHAMENTO DE FUNCIONÁRIOS (DIÁRIAS & PAGAMENTOS)
+// ═════════════════════════════════════════════════════════════════════════════
+
+/**
+ * GET /api/admin/fechamento/funcionarios
+ */
+async function obterFechamentoFuncionarios(req, res) {
+  try {
+    if (!exigirAdminSeAplicavel(req, res)) return;
+    const db = getDb();
+    await ensureFuncionariosTables(db);
+
+    const { periodo = 'mes', data_inicio, data_fim, funcionario_id = 'todos', status = 'todos' } = req.query || {};
+    const filtro = construirFiltroDataDiarias({ periodo, data_inicio, data_fim }, 'd');
+
+    const params = [...filtro.params];
+    let funcFilterSql = '';
+    if (funcionario_id && funcionario_id !== 'todos' && !isNaN(Number(funcionario_id))) {
+      funcFilterSql = 'AND d.funcionario_id = ?';
+      params.push(Number(funcionario_id));
+    }
+
+    let statusFilterSql = '';
+    if (status === 'pendente' || status === 'pago') {
+      statusFilterSql = 'AND d.status = ?';
+      params.push(status);
+    }
+
+    const [diariasRows, funcionariosRows] = await Promise.all([
+      db.query(`
+        SELECT d.*,
+               f.nome as funcionario_nome,
+               f.funcao as funcionario_funcao,
+               f.chave_pix as funcionario_chave_pix,
+               f.telefone as funcionario_telefone,
+               f.valor_diaria as funcionario_valor_padrao
+        FROM funcionarios_diarias d
+        JOIN funcionarios f ON d.funcionario_id = f.id
+        WHERE 1=1
+          ${filtro.sql}
+          ${funcFilterSql}
+          ${statusFilterSql}
+        ORDER BY d.data DESC, d.id DESC
+      `, params),
+      db.query(`SELECT * FROM funcionarios WHERE ativo = 1 ORDER BY nome ASC`)
+    ]);
+
+    let totalAPagar = 0;
+    let totalPago = 0;
+    const porFuncMap = new Map();
+
+    const diarias = (diariasRows || []).map(r => {
+      const total = Number(Number(r.valor_total || 0).toFixed(2));
+      if (r.status === 'pago') totalPago += total;
+      else totalAPagar += total;
+
+      const fid = Number(r.funcionario_id);
+      if (!porFuncMap.has(fid)) {
+        porFuncMap.set(fid, {
+          funcionario_id: fid,
+          nome: r.funcionario_nome,
+          funcao: r.funcionario_funcao || 'Equipe',
+          valor_diaria_padrao: Number(Number(r.funcionario_valor_padrao || 0).toFixed(2)),
+          chave_pix: r.funcionario_chave_pix || '',
+          telefone: r.funcionario_telefone || '',
+          total_dias: 0,
+          qtd_pendentes: 0,
+          qtd_pagas: 0,
+          total_a_pagar: 0,
+          total_pago: 0,
+          total_geral: 0,
+          pendentes_ids: [],
+          pagas_ids: [],
+          pago_completo: false
+        });
+      }
+
+      const agg = porFuncMap.get(fid);
+      agg.total_dias += 1;
+      agg.total_geral = Number((agg.total_geral + total).toFixed(2));
+      if (r.status === 'pago') {
+        agg.qtd_pagas += 1;
+        agg.total_pago = Number((agg.total_pago + total).toFixed(2));
+        agg.pagas_ids.push(Number(r.id));
+      } else {
+        agg.qtd_pendentes += 1;
+        agg.total_a_pagar = Number((agg.total_a_pagar + total).toFixed(2));
+        agg.pendentes_ids.push(Number(r.id));
+      }
+
+      return {
+        id: Number(r.id),
+        funcionario_id: fid,
+        funcionario_nome: r.funcionario_nome,
+        funcionario_funcao: r.funcionario_funcao || 'Equipe',
+        escala_id: r.escala_id ? Number(r.escala_id) : null,
+        data: r.data,
+        dia_semana: DIAS_SEMANA_LABELS[obterDiaSemanaChave(r.data)] || '',
+        turno: r.turno,
+        valor_diaria: Number(Number(r.valor_diaria || 0).toFixed(2)),
+        bonus: Number(Number(r.bonus || 0).toFixed(2)),
+        desconto: Number(Number(r.desconto || 0).toFixed(2)),
+        valor_total: total,
+        status: r.status,
+        forma_pagamento: r.forma_pagamento || '',
+        observacao: r.observacao || '',
+        pago_em: r.pago_em || null
+      };
+    });
+
+    const porFuncionario = Array.from(porFuncMap.values())
+      .map(item => ({
+        ...item,
+        pago_completo: item.total_dias > 0 && item.qtd_pendentes === 0
+      }))
+      .sort((a, b) => (b.total_a_pagar - a.total_a_pagar) || a.nome.localeCompare(b.nome, 'pt-BR'));
+
+    const funcionarios = (funcionariosRows || []).map(r => formatarFuncionarioRow(r));
+
+    return res.json(200, {
+      success: true,
+      periodo,
+      data_inicio: filtro.data_inicio,
+      data_fim: filtro.data_fim,
+      resumo: {
+        total_a_pagar: Number(totalAPagar.toFixed(2)),
+        total_pago: Number(totalPago.toFixed(2)),
+        total_geral: Number((totalAPagar + totalPago).toFixed(2)),
+        total_diarias: diarias.length,
+        funcionarios_no_periodo: porFuncionario.length,
+        total_equipe_ativa: funcionarios.length
+      },
+      por_funcionario: porFuncionario,
+      diarias,
+      funcionarios
+    });
+  } catch (error) {
+    console.error('❌ Erro no fechamento de funcionários:', error);
+    return res.json(500, { success: false, message: 'Erro ao carregar fechamento de funcionários.', error: error.message });
+  }
+}
+
+/**
+ * POST /api/admin/fechamento/funcionarios/lancar-diaria
+ */
+async function lancarDiaria(req, res) {
+  try {
+    if (!exigirAdminSeAplicavel(req, res)) return;
+    const db = getDb();
+    await ensureFuncionariosTables(db);
+
+    const {
+      id,
+      funcionario_id,
+      data,
+      turno = 'noite',
+      valor_diaria,
+      bonus = 0,
+      desconto = 0,
+      observacao = '',
+      status,
+      forma_pagamento = ''
+    } = req.body || {};
+
+    const funcId = Number(funcionario_id);
+    const dataIso = normalizarDataIsoEstrita(data) || hojeBrasilia();
+    if (!funcId || !dataIso) {
+      return res.json(400, { success: false, message: 'Funcionário e data válida são obrigatórios.' });
+    }
+
+    const func = await db.queryOne('SELECT * FROM funcionarios WHERE id = ?', [funcId]);
+    if (!func) {
+      return res.json(404, { success: false, message: 'Funcionário não encontrado.' });
+    }
+
+    let cleanTurno = String(turno || 'noite').trim().toLowerCase();
+    if (!TURNOS_DIARIA_VALIDOS.has(cleanTurno)) cleanTurno = 'noite';
+
+    const baseVal = (valor_diaria !== undefined && valor_diaria !== null && valor_diaria !== '')
+      ? normalizarNumeroNaoNegativo(valor_diaria, Number(func.valor_diaria || 0))
+      : Number(func.valor_diaria || 0);
+    const bonusVal = normalizarNumeroNaoNegativo(bonus, 0);
+    const descontoVal = normalizarNumeroNaoNegativo(desconto, 0);
+    const totalVal = Number(Math.max(0, baseVal + bonusVal - descontoVal).toFixed(2));
+    const cleanObs = String(observacao || '').trim();
+    const cleanForma = String(forma_pagamento || '').trim();
+
+    if (id) {
+      const atual = await db.queryOne('SELECT * FROM funcionarios_diarias WHERE id = ?', [Number(id)]);
+      if (!atual) {
+        return res.json(404, { success: false, message: 'Diária não encontrada.' });
+      }
+      const nextStatus = (status === 'pago' || status === 'pendente') ? status : atual.status;
+      const pagoEmSql = nextStatus === 'pago'
+        ? (atual.pago_em ? '?' : "DATETIME('now', '-3 hours')")
+        : 'NULL';
+
+      const args = [funcId, dataIso, cleanTurno, baseVal, bonusVal, descontoVal, totalVal, nextStatus, cleanForma, cleanObs];
+      if (nextStatus === 'pago' && atual.pago_em) args.push(atual.pago_em);
+      args.push(Number(id));
+
+      try {
+        await db.execute(
+          `UPDATE funcionarios_diarias
+           SET funcionario_id = ?, data = ?, turno = ?, valor_diaria = ?, bonus = ?, desconto = ?,
+               valor_total = ?, status = ?, forma_pagamento = ?, observacao = ?,
+               pago_em = ${pagoEmSql}, atualizado_em = CURRENT_TIMESTAMP
+           WHERE id = ?`,
+          args
+        );
+      } catch (err) {
+        if (err && err.message && err.message.includes('UNIQUE')) {
+          return res.json(409, { success: false, message: 'Já existe uma diária lançada para este funcionário nesta data e turno.' });
+        }
+        throw err;
+      }
+
+      const updated = await db.queryOne('SELECT * FROM funcionarios_diarias WHERE id = ?', [Number(id)]);
+      return res.json(200, { success: true, diaria: updated, message: 'Diária atualizada com sucesso.' });
+    }
+
+    const existing = await db.queryOne(
+      'SELECT * FROM funcionarios_diarias WHERE funcionario_id = ? AND data = ? AND turno = ?',
+      [funcId, dataIso, cleanTurno]
+    );
+
+    if (existing) {
+      const nextStatus = (status === 'pago' || status === 'pendente') ? status : existing.status;
+      await db.execute(
+        `UPDATE funcionarios_diarias
+         SET valor_diaria = ?, bonus = ?, desconto = ?, valor_total = ?, status = ?,
+             forma_pagamento = ?, observacao = ?, atualizado_em = CURRENT_TIMESTAMP
+         WHERE id = ?`,
+        [baseVal, bonusVal, descontoVal, totalVal, nextStatus, cleanForma || existing.forma_pagamento || '', cleanObs, Number(existing.id)]
+      );
+      const updated = await db.queryOne('SELECT * FROM funcionarios_diarias WHERE id = ?', [Number(existing.id)]);
+      return res.json(200, { success: true, diaria: updated, message: `Diária de ${func.nome} atualizada.` });
+    }
+
+    const initStatus = status === 'pago' ? 'pago' : 'pendente';
+    const pagoSql = initStatus === 'pago' ? "DATETIME('now', '-3 hours')" : 'NULL';
+    const resIns = await db.execute(
+      `INSERT INTO funcionarios_diarias
+       (funcionario_id, data, turno, valor_diaria, bonus, desconto, valor_total, status, forma_pagamento, observacao, pago_em)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${pagoSql})`,
+      [funcId, dataIso, cleanTurno, baseVal, bonusVal, descontoVal, totalVal, initStatus, cleanForma, cleanObs]
+    );
+
+    const created = await db.queryOne('SELECT * FROM funcionarios_diarias WHERE id = ?', [Number(resIns.lastInsertRowid)]);
+    return res.json(200, { success: true, diaria: created, message: `Diária lançada para ${func.nome}.` });
+  } catch (error) {
+    console.error('❌ Erro ao lançar diária:', error);
+    return res.json(500, { success: false, message: 'Erro ao lançar diária.', error: error.message });
+  }
+}
+
+/**
+ * POST /api/admin/fechamento/funcionarios/excluir-diaria
+ */
+async function excluirDiaria(req, res) {
+  try {
+    if (!exigirAdminSeAplicavel(req, res)) return;
+    const db = getDb();
+    await ensureFuncionariosTables(db);
+
+    const { id } = req.body || {};
+    if (!id) {
+      return res.json(400, { success: false, message: 'ID da diária é obrigatório.' });
+    }
+    await db.execute('DELETE FROM funcionarios_diarias WHERE id = ?', [Number(id)]);
+    return res.json(200, { success: true, message: 'Diária removida com sucesso.' });
+  } catch (error) {
+    console.error('❌ Erro ao excluir diária:', error);
+    return res.json(500, { success: false, message: 'Erro ao remover diária.', error: error.message });
+  }
+}
+
+/**
+ * POST /api/admin/fechamento/funcionarios/confirmar-pagamento
+ */
+async function confirmarPagamentoFuncionario(req, res) {
+  try {
+    if (!exigirAdminSeAplicavel(req, res)) return;
+    const db = getDb();
+    await ensureFuncionariosTables(db);
+
+    const {
+      funcionario_id,
+      diaria_id,
+      diaria_ids,
+      periodo = 'mes',
+      data_inicio,
+      data_fim,
+      forma_pagamento = 'PIX',
+      acao = 'pagar'
+    } = req.body || {};
+
+    const cleanForma = String(forma_pagamento || 'PIX').trim() || 'PIX';
+    const isEstorno = acao === 'estornar' || acao === 'reabrir';
+
+    let targetIds = [];
+    if (Array.isArray(diaria_ids) && diaria_ids.length > 0) {
+      targetIds = diaria_ids.map(Number).filter(n => Number.isFinite(n) && n > 0);
+    } else if (diaria_id) {
+      targetIds = [Number(diaria_id)].filter(n => Number.isFinite(n) && n > 0);
+    }
+
+    if (targetIds.length > 0) {
+      const ph = targetIds.map(() => '?').join(', ');
+      const rows = await db.query(
+        `SELECT id, valor_total, status FROM funcionarios_diarias WHERE id IN (${ph})`,
+        targetIds
+      );
+      if (!rows || rows.length === 0) {
+        return res.json(404, { success: false, message: 'Nenhuma diária correspondente encontrada.' });
+      }
+
+      if (isEstorno) {
+        await db.execute(
+          `UPDATE funcionarios_diarias
+           SET status = 'pendente', forma_pagamento = '', pago_em = NULL, atualizado_em = CURRENT_TIMESTAMP
+           WHERE id IN (${ph})`,
+          targetIds
+        );
+        return res.json(200, {
+          success: true,
+          atualizadas: rows.length,
+          valor_total: Number(rows.reduce((s, r) => s + Number(r.valor_total || 0), 0).toFixed(2)),
+          message: 'Pagamento estornado para pendente.'
+        });
+      }
+
+      await db.execute(
+        `UPDATE funcionarios_diarias
+         SET status = 'pago', forma_pagamento = ?, pago_em = DATETIME('now', '-3 hours'), atualizado_em = CURRENT_TIMESTAMP
+         WHERE id IN (${ph}) AND status = 'pendente'`,
+        [cleanForma, ...targetIds]
+      );
+      const valTotal = rows
+        .filter(r => r.status === 'pendente')
+        .reduce((s, r) => s + Number(r.valor_total || 0), 0);
+
+      return res.json(200, {
+        success: true,
+        atualizadas: rows.filter(r => r.status === 'pendente').length,
+        valor_total: Number(valTotal.toFixed(2)),
+        message: 'Pagamento confirmado com sucesso!'
+      });
+    }
+
+    if (!funcionario_id) {
+      return res.json(400, { success: false, message: 'Informe funcionario_id ou diaria_ids.' });
+    }
+
+    const funcId = Number(funcionario_id);
+    const filtro = construirFiltroDataDiarias({ periodo, data_inicio, data_fim }, 'funcionarios_diarias');
+    const statusTarget = isEstorno ? 'pago' : 'pendente';
+
+    const rows = await db.query(
+      `SELECT id, valor_total FROM funcionarios_diarias
+       WHERE funcionario_id = ? AND status = ? ${filtro.sql}`,
+      [funcId, statusTarget, ...filtro.params]
+    );
+
+    if (!rows || rows.length === 0) {
+      return res.json(200, {
+        success: true,
+        atualizadas: 0,
+        valor_total: 0,
+        message: isEstorno ? 'Nenhum pagamento para estornar neste período.' : 'Não há diárias pendentes neste período.'
+      });
+    }
+
+    const valTotal = rows.reduce((s, r) => s + Number(r.valor_total || 0), 0);
+    if (isEstorno) {
+      await db.execute(
+        `UPDATE funcionarios_diarias
+         SET status = 'pendente', forma_pagamento = '', pago_em = NULL, atualizado_em = CURRENT_TIMESTAMP
+         WHERE funcionario_id = ? AND status = 'pago' ${filtro.sql}`,
+        [funcId, ...filtro.params]
+      );
+      return res.json(200, {
+        success: true,
+        atualizadas: rows.length,
+        valor_total: Number(valTotal.toFixed(2)),
+        message: 'Pagamentos estornados.'
+      });
+    }
+
+    await db.execute(
+      `UPDATE funcionarios_diarias
+       SET status = 'pago', forma_pagamento = ?, pago_em = DATETIME('now', '-3 hours'), atualizado_em = CURRENT_TIMESTAMP
+       WHERE funcionario_id = ? AND status = 'pendente' ${filtro.sql}`,
+      [cleanForma, funcId, ...filtro.params]
+    );
+
+    return res.json(200, {
+      success: true,
+      atualizadas: rows.length,
+      valor_total: Number(valTotal.toFixed(2)),
+      message: `${rows.length} diária(s) paga(s) via ${cleanForma}!`
+    });
+  } catch (error) {
+    console.error('❌ Erro ao confirmar pagamento de funcionário:', error);
+    return res.json(500, { success: false, message: 'Erro ao confirmar pagamento.', error: error.message });
+  }
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// 4. APLICATIVO DO FUNCIONÁRIO (ACOMPANHAMENTO SIMPLES E ISOLADO POR PIN)
+// ═════════════════════════════════════════════════════════════════════════════
+
+/**
+ * GET /api/funcionario/lista-nomes
+ * Retorna apenas { id, nome, funcao } de funcionários ativos (NUNCA expõe PIN ou dados financeiros).
+ */
+async function listarNomesFuncionariosApp(req, res) {
+  try {
+    const db = getDb();
+    await ensureFuncionariosTables(db);
+
+    const rows = await db.query(
+      `SELECT id, nome, funcao FROM funcionarios WHERE ativo = 1 ORDER BY nome ASC`
+    );
+
+    return res.json(200, {
+      success: true,
+      funcionarios: (rows || []).map(r => ({
+        id: Number(r.id),
+        nome: r.nome,
+        funcao: r.funcao || 'Equipe'
+      }))
+    });
+  } catch (error) {
+    console.error('❌ Erro ao listar nomes no App Funcionário:', error);
+    return res.json(500, { success: false, message: 'Erro ao carregar lista.', error: error.message });
+  }
+}
+
+/**
+ * POST /api/funcionario/login
+ */
+async function loginFuncionarioApp(req, res) {
+  try {
+    const ip = getClientIpSafe(req);
+    const rl = checkPinRateLimit(ip);
+    if (!rl.allowed) {
+      return res.json(429, {
+        success: false,
+        message: 'Muitas tentativas de PIN. Aguarde alguns minutos e tente novamente.'
+      });
+    }
+
+    const db = getDb();
+    await ensureFuncionariosTables(db);
+
+    const { funcionario_id, pin } = req.body || {};
+    if (!funcionario_id || !pin) {
+      return res.json(400, { success: false, message: 'Selecione seu nome e informe seu PIN de acesso.' });
+    }
+
+    const func = await db.queryOne(
+      'SELECT * FROM funcionarios WHERE id = ? AND ativo = 1',
+      [Number(funcionario_id)]
+    );
+    if (!func) {
+      return res.json(401, { success: false, message: 'Funcionário não encontrado ou inativo.' });
+    }
+
+    const pinDigitado = String(pin).trim();
+    const pinSalvo = String(func.pin_acesso || '1234').trim();
+    if (!timingSafeEqualStr(pinDigitado, pinSalvo)) {
+      return res.json(401, { success: false, message: 'PIN incorreto. Tente novamente.' });
+    }
+
+    const token = gerarTokenFuncionario(func);
+    return res.json(200, {
+      success: true,
+      token,
+      funcionario: {
+        id: Number(func.id),
+        nome: func.nome,
+        funcao: func.funcao || 'Equipe',
+        valor_diaria: Number(Number(func.valor_diaria || 0).toFixed(2)),
+        chave_pix: func.chave_pix || ''
+      }
+    });
+  } catch (error) {
+    console.error('❌ Erro no login do funcionário:', error);
+    return res.json(500, { success: false, message: 'Erro ao realizar login.', error: error.message });
+  }
+}
+
+/**
+ * GET /api/funcionario/resumo?mes=YYYY-MM
+ * Exige token HMAC válido; lê estritamente tokenData.fid.
+ */
+async function obterResumoFuncionarioApp(req, res) {
+  try {
+    const tokenData = verificarTokenFuncionario(req);
+    if (!tokenData) {
+      return res.json(401, {
+        success: false,
+        auth_required: true,
+        message: 'Sessão expirada ou não autenticada. Entre com seu nome e PIN.'
+      });
+    }
+
+    const db = getDb();
+    await ensureFuncionariosTables(db);
+
+    const func = await db.queryOne(
+      'SELECT * FROM funcionarios WHERE id = ? AND ativo = 1',
+      [tokenData.fid]
+    );
+    if (!func) {
+      return res.json(401, {
+        success: false,
+        auth_required: true,
+        message: 'Cadastro inativo ou removido.'
+      });
+    }
+
+    const hoje = hojeBrasilia();
+    const rawMes = String((req.query && req.query.mes) || '').trim();
+    const mes = /^\d{4}-\d{2}$/.test(rawMes) ? rawMes : hoje.slice(0, 7);
+    const dataFimEscala = somarDiasIso(hoje, 13);
+
+    const [pendenteGeralRow, diariasMesRows, pendentesOutrosMesesRows, escalaRows] = await Promise.all([
+      db.queryOne(
+        `SELECT COALESCE(SUM(valor_total), 0) as total, COUNT(*) as qtd
+         FROM funcionarios_diarias
+         WHERE funcionario_id = ? AND status = 'pendente'`,
+        [tokenData.fid]
+      ),
+      db.query(
+        `SELECT * FROM funcionarios_diarias
+         WHERE funcionario_id = ? AND substr(data, 1, 7) = ?
+         ORDER BY data DESC, id DESC`,
+        [tokenData.fid, mes]
+      ),
+      db.query(
+        `SELECT * FROM funcionarios_diarias
+         WHERE funcionario_id = ? AND status = 'pendente' AND substr(data, 1, 7) != ?
+         ORDER BY data DESC, id DESC`,
+        [tokenData.fid, mes]
+      ),
+      db.query(
+        `SELECT * FROM funcionarios_escala
+         WHERE funcionario_id = ? AND data BETWEEN ? AND ?
+         ORDER BY data ASC`,
+        [tokenData.fid, hoje, dataFimEscala]
+      )
+    ]);
+
+    let pagoMesTotal = 0;
+    let totalMes = 0;
+    for (const d of diariasMesRows || []) {
+      const val = Number(d.valor_total || 0);
+      totalMes += val;
+      if (d.status === 'pago') pagoMesTotal += val;
+    }
+
+    const mapDiaria = (r, mesAnterior = false) => ({
+      id: Number(r.id),
+      data: r.data,
+      dia_semana: DIAS_SEMANA_LABELS[obterDiaSemanaChave(r.data)] || '',
+      turno: r.turno,
+      valor_diaria: Number(Number(r.valor_diaria || 0).toFixed(2)),
+      bonus: Number(Number(r.bonus || 0).toFixed(2)),
+      desconto: Number(Number(r.desconto || 0).toFixed(2)),
+      valor_total: Number(Number(r.valor_total || 0).toFixed(2)),
+      status: r.status,
+      forma_pagamento: r.forma_pagamento || '',
+      pago_em: r.pago_em || null,
+      observacao: r.observacao || '',
+      mes_anterior: mesAnterior
+    });
+
+    const diariasCombinadas = [
+      ...(diariasMesRows || []).map(r => mapDiaria(r, false)),
+      ...(pendentesOutrosMesesRows || []).map(r => mapDiaria(r, true))
+    ];
+
+    return res.json(200, {
+      success: true,
+      hoje,
+      mes,
+      funcionario: {
+        id: Number(func.id),
+        nome: func.nome,
+        funcao: func.funcao || 'Equipe',
+        valor_diaria: Number(Number(func.valor_diaria || 0).toFixed(2)),
+        chave_pix: func.chave_pix || '',
+        dias_disponiveis: parseDiasDisponiveis(func.dias_disponiveis, true)
+      },
+      resumo: {
+        a_receber_total: Number(Number((pendenteGeralRow && pendenteGeralRow.total) || 0).toFixed(2)),
+        a_receber_qtd: Number((pendenteGeralRow && pendenteGeralRow.qtd) || 0),
+        pago_mes_total: Number(pagoMesTotal.toFixed(2)),
+        dias_trabalhados_mes: (diariasMesRows || []).length,
+        total_mes: Number(totalMes.toFixed(2))
+      },
+      diarias: diariasCombinadas,
+      proxima_escala: (escalaRows || []).map(e => ({
+        id: Number(e.id),
+        data: e.data,
+        dia_semana: DIAS_SEMANA_LABELS[obterDiaSemanaChave(e.data)] || '',
+        is_hoje: e.data === hoje,
+        turno: e.turno,
+        status: e.status,
+        observacao: e.observacao || ''
+      }))
+    });
+  } catch (error) {
+    console.error('❌ Erro ao obter resumo do funcionário:', error);
+    return res.json(500, { success: false, message: 'Erro ao carregar seus dados.', error: error.message });
+  }
+}
+
+module.exports = {
+  SEED_FUNCIONARIOS_INICIAIS,
+  ensureFuncionariosTables,
+  listarFuncionarios,
+  salvarFuncionario,
+  excluirFuncionario,
+  obterEscala,
+  salvarEscalaItem,
+  copiarSemanaEscala,
+  confirmarPresencaEscala,
+  obterFechamentoFuncionarios,
+  lancarDiaria,
+  excluirDiaria,
+  confirmarPagamentoFuncionario,
+  listarNomesFuncionariosApp,
+  loginFuncionarioApp,
+  obterResumoFuncionarioApp
+};

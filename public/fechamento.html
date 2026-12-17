@@ -18,6 +18,8 @@
 
   <!-- Design System Base -->
   <link rel="stylesheet" href="/css/design-system.css">
+  <link rel="stylesheet" href="/css/fechamento-funcionarios.css?v=1">
+  <script src="https://unpkg.com/lucide@latest"></script>
 
   <style>
     :root {
@@ -729,6 +731,26 @@
 
   <main class="main-container">
 
+    <!-- SELETOR DE MODO: ENTREGADORES | FUNCIONÁRIOS | ESCALA -->
+    <div class="feq-mode-bar" role="tablist" aria-label="Modo do Fechamento">
+      <button type="button" class="feq-mode-btn active" data-modo="entregadores" onclick="window.FechamentoEquipeModule && window.FechamentoEquipeModule.setModo('entregadores')">
+        <i data-lucide="bike"></i>
+        <span>Entregadores</span>
+      </button>
+      <button type="button" class="feq-mode-btn" data-modo="funcionarios" onclick="window.FechamentoEquipeModule && window.FechamentoEquipeModule.setModo('funcionarios')">
+        <i data-lucide="users"></i>
+        <span>Funcionários</span>
+      </button>
+      <button type="button" class="feq-mode-btn" data-modo="escala" onclick="window.FechamentoEquipeModule && window.FechamentoEquipeModule.setModo('escala')">
+        <i data-lucide="calendar-days"></i>
+        <span>Escala</span>
+      </button>
+    </div>
+
+    <div id="fechamentoFuncionariosRoot" style="display: none;"></div>
+    <div id="fechamentoEscalaRoot" style="display: none;"></div>
+
+    <div id="fechamentoMotoboysWrap">
     <!-- SELETOR DE PERÍODO HORIZONTAL -->
     <div class="filter-scroll-container">
       <button class="filter-chip active" data-periodo="hoje" onclick="selecionarPeriodo('hoje', this)">Hoje</button>
@@ -815,6 +837,7 @@
           </tbody>
         </table>
       </div>
+    </div>
     </div>
 
   </main>
@@ -1440,5 +1463,6 @@
       });
     }
   </script>
+  <script src="/js/fechamento-funcionarios.js?v=1"></script>
 </body>
 </html>

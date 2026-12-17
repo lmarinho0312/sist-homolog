@@ -1,0 +1,24 @@
+{
+  "name": "Ao Ponto — Insights Executivos",
+  "short_name": "Insights",
+  "description": "Painel Estratégico Restrito — Financeiro, Marketing e Operação",
+  "start_url": "/insights",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0a0b0d",
+  "theme_color": "#0a0b0d",
+  "icons": [
+    {
+      "src": "/assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

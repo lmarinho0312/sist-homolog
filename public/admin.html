@@ -24,6 +24,7 @@
 
   <!-- Design System CSS -->
   <link rel="stylesheet" href="/css/design-system.css">
+  <link rel="stylesheet" href="/css/fechamento-funcionarios.css?v=1">
 
   <!-- Lucide Icons (Zero Emojis / SVG Icons) -->
   <script src="https://unpkg.com/lucide@latest"></script>
@@ -2603,15 +2604,15 @@
            VISÃO 6: FECHAMENTO DE TAXAS & REPASSE
            ==================================================================== -->
       <section id="view-fechamento" class="view-section">
-        <div class="fech-header" style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; flex-wrap: wrap; gap: 10px;">
+        <div class="fech-header" style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; flex-wrap: wrap; gap: 10px;">
           <div>
             <h2 class="text-title" style="display: flex; align-items: center; gap: 8px;">
               <i data-lucide="receipt" style="color: var(--accent-primary);"></i>
-              <span>Fechamento de Taxas & Repasse</span>
+              <span id="fechamentoAdminTitleText">Fechamento de Taxas & Repasse</span>
             </h2>
-            <p class="text-subtitle">Controle de entregas e repasses calculados pela <strong style="color: #34d399;">Tabela Oficial Ao Ponto por Bairro</strong> (58 bairros cadastrados).</p>
+            <p class="text-subtitle" id="fechamentoAdminSubtitleText">Controle de entregas e repasses calculados pela <strong style="color: #34d399;">Tabela Oficial Ao Ponto por Bairro</strong> (58 bairros cadastrados).</p>
           </div>
-          <div class="fech-controls" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+          <div id="fechamentoMotoboysHeaderControls" class="fech-controls" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
             <!-- Filtro de Período -->
             <div class="fech-periodos" style="display: flex; gap: 4px; flex-wrap: wrap;">
               <button class="filter-pill active" id="fpHoje" onclick="selecionarPeriodoFechamento('hoje', this)">Hoje</button>
@@ -2650,6 +2651,26 @@
           </div>
         </div>
 
+        <!-- Seletor de Modo: Entregadores | Funcionários | Escala -->
+        <div class="feq-mode-bar" role="tablist" aria-label="Modo do Fechamento">
+          <button type="button" class="feq-mode-btn active" data-modo="entregadores" onclick="window.FechamentoEquipeModule && window.FechamentoEquipeModule.setModo('entregadores')">
+            <i data-lucide="bike"></i>
+            <span>Entregadores</span>
+          </button>
+          <button type="button" class="feq-mode-btn" data-modo="funcionarios" onclick="window.FechamentoEquipeModule && window.FechamentoEquipeModule.setModo('funcionarios')">
+            <i data-lucide="users"></i>
+            <span>Funcionários</span>
+          </button>
+          <button type="button" class="feq-mode-btn" data-modo="escala" onclick="window.FechamentoEquipeModule && window.FechamentoEquipeModule.setModo('escala')">
+            <i data-lucide="calendar-days"></i>
+            <span>Escala</span>
+          </button>
+        </div>
+
+        <div id="fechamentoFuncionariosRoot" style="display: none;"></div>
+        <div id="fechamentoEscalaRoot" style="display: none;"></div>
+
+        <div id="fechamentoMotoboysWrap">
         <!-- Barra de Seleção de Período Personalizado -->
         <div id="boxPeriodoPersonalizado" style="display: none; align-items: center; justify-content: space-between; gap: 12px; background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.35); border-radius: var(--radius-md); padding: 10px 16px; margin-bottom: 16px; flex-wrap: wrap;">
           <div class="fech-periodo-inputs" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
@@ -2734,6 +2755,7 @@
           <div id="containerFechamentoEntregas" style="padding: 16px; overflow-x: auto;">
             <div class="empty-state"><div class="empty-state-title">Aguardando seleção de período</div></div>
           </div>
+        </div>
         </div>
       </section>
 
@@ -7585,5 +7607,6 @@
     }
 
   </script>
+  <script src="/js/fechamento-funcionarios.js?v=1"></script>
 </body>
 </html>

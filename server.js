@@ -144,6 +144,31 @@ registerRoute('POST', '/api/admin/financeiro/contas/pagar', financeiroController
 registerRoute('POST', '/api/admin/financeiro/contas/excluir', financeiroController.excluirContaPagar);
 registerRoute('POST', '/api/admin/financeiro/favoritos/alternar', financeiroController.alternarFavoritoFornecedor);
 
+// Equipe: Funcionários, Escala, Fechamento de Diárias & App do Funcionário
+const funcionariosController = require('./src/controllers/funcionariosController');
+registerRoute('GET', '/api/admin/funcionarios', funcionariosController.listarFuncionarios);
+registerRoute('POST', '/api/admin/funcionarios/salvar', funcionariosController.salvarFuncionario);
+registerRoute('POST', '/api/admin/funcionarios/excluir', funcionariosController.excluirFuncionario);
+registerRoute('GET', '/api/admin/escala', funcionariosController.obterEscala);
+registerRoute('POST', '/api/admin/escala/salvar', funcionariosController.salvarEscalaItem);
+registerRoute('POST', '/api/admin/escala/copiar-semana', funcionariosController.copiarSemanaEscala);
+registerRoute('POST', '/api/admin/escala/confirmar-presenca', funcionariosController.confirmarPresencaEscala);
+registerRoute('GET', '/api/admin/fechamento/funcionarios', funcionariosController.obterFechamentoFuncionarios);
+registerRoute('POST', '/api/admin/fechamento/funcionarios/lancar-diaria', funcionariosController.lancarDiaria);
+registerRoute('POST', '/api/admin/fechamento/funcionarios/excluir-diaria', funcionariosController.excluirDiaria);
+registerRoute('POST', '/api/admin/fechamento/funcionarios/confirmar-pagamento', funcionariosController.confirmarPagamentoFuncionario);
+
+registerRoute('GET', '/api/funcionario/lista-nomes', funcionariosController.listarNomesFuncionariosApp);
+registerRoute('POST', '/api/funcionario/login', funcionariosController.loginFuncionarioApp);
+registerRoute('GET', '/api/funcionario/resumo', funcionariosController.obterResumoFuncionarioApp);
+
+// Insights Estratégicos (Portal Oculto / Link Exclusivo dos Sócios)
+const insightsController = require('./src/controllers/insightsController');
+registerRoute('POST', '/api/admin/insights/verificar-senha', insightsController.verificarSenhaInsights);
+registerRoute('GET', '/api/admin/insights/dashboard', insightsController.obterDashboardInsights);
+registerRoute('POST', '/api/admin/insights/gerar', insightsController.gerarRelatorioInsights);
+registerRoute('POST', '/api/admin/insights/perguntar', insightsController.perguntarInsights);
+
 // Chave Pix e Rendimentos Motoboy
 registerRoute('POST', '/api/motoboys/chave-pix', authController.salvarChavePix);
 registerRoute('POST', '/api/motoboy/chave-pix', authController.salvarChavePix);
@@ -209,7 +234,7 @@ async function requestHandler(req, res) {
   // CORS
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-API-KEY, X-Webhook-Token, X-Financeiro-Pass');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-API-KEY, X-Webhook-Token, X-Financeiro-Pass, X-Insights-Pass');
 
   if (req.method === 'OPTIONS') {
     res.writeHead(204);
@@ -305,6 +330,9 @@ async function requestHandler(req, res) {
     '/admin': 'admin.html',
     '/motoboy': 'motoboy.html',
     '/fechamento': 'fechamento.html',
+    '/escala': 'fechamento.html',
+    '/funcionario': 'funcionario.html',
+    '/insights': 'insights.html',
     '/gestao': 'gestao.html',
     '/compras': 'gestao.html',
     // '/financeiro' redireciona acima para /gestao

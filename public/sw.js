@@ -1,5 +1,5 @@
 // Service Worker leve para PWA Ao Ponto
-const CACHE_NAME = 'aoponto-cache-v15';
+const CACHE_NAME = 'aoponto-cache-v16';
 const ASSETS_TO_CACHE = [
   '/css/design-system.css',
   '/assets/logo-dark-theme.png',
@@ -43,8 +43,21 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network First para páginas HTML e módulos JS, garantindo dados sempre frescos
-  if (event.request.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.startsWith('/js/') || url.pathname === '/motoboy' || url.pathname === '/fechamento' || url.pathname === '/admin' || url.pathname === '/gestao' || url.pathname === '/compras') {
+  // Network First para páginas HTML e módulos JS/CSS modulares, garantindo dados sempre frescos
+  if (
+    event.request.mode === 'navigate' ||
+    url.pathname.endsWith('.html') ||
+    url.pathname.startsWith('/js/') ||
+    url.pathname === '/css/fechamento-funcionarios.css' ||
+    url.pathname === '/motoboy' ||
+    url.pathname === '/fechamento' ||
+    url.pathname === '/escala' ||
+    url.pathname === '/funcionario' ||
+    url.pathname === '/insights' ||
+    url.pathname === '/admin' ||
+    url.pathname === '/gestao' ||
+    url.pathname === '/compras'
+  ) {
     event.respondWith(
       fetch(event.request, { cache: 'no-store' }).catch(() => caches.match(event.request))
     );

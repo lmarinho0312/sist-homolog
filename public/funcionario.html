@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Ao Ponto — Portal do Funcionário</title>
+  <meta name="theme-color" content="#0a0b0d">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Diárias">
+  <link rel="manifest" href="/manifest-funcionario.json">
+  <link rel="apple-touch-icon" href="/assets/icon-512.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/assets/icon-192.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="/assets/icon-512.png">
+  <link rel="shortcut icon" href="/favicon.ico">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/design-system.css">
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(ellipse 90% 45% at 50% -10%, rgba(245, 158, 11, 0.1), transparent 65%),
+        #0a0b0d;
+      color: #f4f4f5;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      padding-bottom: calc(env(safe-area-inset-bottom, 16px) + 28px);
+    }
+
+    .fn-header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(15, 16, 20, 0.9);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      padding: max(env(safe-area-inset-top, 12px), 12px) 16px 12px;
+    }
+    .fn-header-inner {
+      max-width: 520px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .fn-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .fn-logo { height: 32px; width: auto; object-fit: contain; flex-shrink: 0; }
+    .fn-title { font-size: 15px; font-weight: 800; color: #f4f4f5; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .fn-sub { font-size: 11.5px; color: #9ca3af; }
+
+    .fn-icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      border: 1px solid #272a33;
+      background: #171920;
+      color: #d4d4d8;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .fn-icon-btn svg { width: 16px; height: 16px; }
+    .fn-icon-btn:active { transform: scale(0.95); }
+
+    .fn-main {
+      max-width: 520px;
+      margin: 0 auto;
+      padding: 18px 14px;
+    }
+
+    /* LOGIN SCREEN */
+    .fn-login-card {
+      max-width: 400px;
+      margin: 34px auto;
+      background: #14161b;
+      border: 1px solid rgba(245, 158, 11, 0.38);
+      border-radius: 18px;
+      padding: 28px 22px;
+      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.65);
+      text-align: center;
+    }
+    .fn-login-logo { max-width: 116px; height: auto; margin: 0 auto 14px; display: block; }
+    .fn-field { display: flex; flex-direction: column; gap: 6px; text-align: left; margin-bottom: 12px; }
+    .fn-label { font-size: 11.5px; font-weight: 700; color: #9ca3af; text-transform: uppercase; letter-spacing: 0.04em; }
+    .fn-input, .fn-select {
+      width: 100%;
+      background: #0f1014;
+      color: #f4f4f5;
+      border: 1px solid #2c303b;
+      border-radius: 10px;
+      padding: 11px 12px;
+      font-family: inherit;
+      font-size: 14px;
+      outline: none;
+    }
+    .fn-input:focus, .fn-select:focus { border-color: #f59e0b; }
+
+    /* HERO A RECEBER */
+    .fn-hero {
+      background: linear-gradient(145deg, rgba(245, 158, 11, 0.16), #15171d 65%);
+      border: 1px solid rgba(245, 158, 11, 0.42);
+      border-radius: 18px;
+      padding: 18px;
+      margin-bottom: 16px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+    }
+    .fn-hero-lbl {
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #fcd34d;
+    }
+    .fn-hero-val {
+      font-size: 34px;
+      font-weight: 800;
+      color: #fbbf24;
+      line-height: 1.15;
+      margin: 4px 0 4px;
+      letter-spacing: -0.02em;
+    }
+    .fn-hero-sub { font-size: 12.5px; color: #d4d4d8; margin-bottom: 14px; }
+
+    .fn-mini-stats {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .fn-mini-box {
+      background: rgba(15, 16, 20, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+    .fn-mini-lbl { font-size: 11px; color: #9ca3af; font-weight: 600; }
+    .fn-mini-val { font-size: 18px; font-weight: 800; color: #f4f4f5; margin-top: 2px; }
+
+    .fn-hero-foot {
+      margin-top: 10px;
+      font-size: 11.5px;
+      color: #a1a1aa;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    /* SEÇÕES & LISTAS */
+    .fn-section {
+      background: #14161b;
+      border: 1px solid #262933;
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 16px;
+    }
+    .fn-section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .fn-section-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: #f4f4f5;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .fn-section-title svg { width: 16px; height: 16px; color: #f59e0b; }
+
+    .fn-month-nav {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #0f1014;
+      border: 1px solid #272a33;
+      border-radius: 10px;
+      padding: 3px 6px;
+    }
+    .fn-month-btn {
+      background: transparent;
+      border: none;
+      color: #d4d4d8;
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .fn-month-btn:hover { background: #1c1f27; }
+    .fn-month-lbl { font-size: 12px; font-weight: 800; color: #fbbf24; min-width: 105px; text-align: center; }
+
+    .fn-filters {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .fn-chip {
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid #272a33;
+      background: #1a1c22;
+      color: #9ca3af;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .fn-chip.active {
+      background: #f59e0b;
+      color: #0f0f0f;
+      border-color: #f59e0b;
+    }
+
+    .fn-list { display: flex; flex-direction: column; gap: 9px; }
+    .fn-row-card {
+      background: #1a1c22;
+      border: 1px solid #272b35;
+      border-radius: 12px;
+      padding: 12px 13px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .fn-row-date { font-size: 14px; font-weight: 800; color: #f4f4f5; }
+    .fn-row-sub { font-size: 11.5px; color: #9ca3af; margin-top: 2px; }
+    .fn-row-val { font-size: 16px; font-weight: 800; text-align: right; color: #fbbf24; }
+    .fn-row-card.pago .fn-row-val { color: #34d399; }
+
+    .fn-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 700;
+      margin-top: 4px;
+      border: 1px solid transparent;
+    }
+    .fn-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
+    .fn-badge.pendente { background: rgba(245, 158, 11, 0.14); color: #fbbf24; border-color: rgba(245, 158, 11, 0.35); }
+    .fn-badge.pendente .fn-dot { background: #f59e0b; }
+    .fn-badge.pago, .fn-badge.confirmado { background: rgba(16, 185, 129, 0.14); color: #34d399; border-color: rgba(16, 185, 129, 0.35); }
+    .fn-badge.pago .fn-dot, .fn-badge.confirmado .fn-dot { background: #10b981; }
+    .fn-badge.escalado { background: rgba(59, 130, 246, 0.14); color: #60a5fa; border-color: rgba(59, 130, 246, 0.35); }
+    .fn-badge.escalado .fn-dot { background: #3b82f6; }
+    .fn-badge.folga { background: rgba(113, 113, 122, 0.16); color: #a1a1aa; border-color: rgba(113, 113, 122, 0.35); }
+    .fn-badge.folga .fn-dot { background: #71717a; }
+    .fn-badge.falta { background: rgba(239, 68, 68, 0.14); color: #f87171; border-color: rgba(239, 68, 68, 0.35); }
+    .fn-badge.falta .fn-dot { background: #ef4444; }
+
+    .fn-empty {
+      text-align: center;
+      padding: 20px 10px;
+      font-size: 12.5px;
+      color: #71717a;
+    }
+  </style>
+</head>
+<body>
+
+  <header class="fn-header" id="fnHeader" style="display:none;">
+    <div class="fn-header-inner">
+      <div class="fn-brand">
+        <img src="/assets/logo-dark-theme.png" alt="Ao Ponto" class="fn-logo" onerror="this.src='/assets/logo.png'">
+        <div style="min-width:0;">
+          <div class="fn-title" id="fnHeaderNome">Portal do Funcionário</div>
+          <div class="fn-sub" id="fnHeaderCargo">Controle de Diárias</div>
+        </div>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button type="button" class="fn-icon-btn" onclick="carregarResumo(true)" title="Atualizar">
+          <i data-lucide="refresh-cw"></i>
+        </button>
+        <button type="button" class="fn-icon-btn" onclick="fazerLogout()" title="Sair">
+          <i data-lucide="log-out"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="fn-main">
+    <!-- TELA LOGIN SIMPLES -->
+    <div id="fnLoginView" class="fn-login-card" style="display:none;">
+      <img src="/assets/logo-dark-theme.png" alt="Ao Ponto" class="fn-login-logo" onerror="this.src='/assets/logo.png'">
+      <h2 style="font-size:19px; font-weight:800; margin:0 0 4px;">Portal do Funcionário</h2>
+      <p style="font-size:12.5px; color:#9ca3af; margin:0 0 20px;">Acompanhe seus dias trabalhados, sua escala e quanto tem a receber.</p>
+
+      <form onsubmit="fazerLogin(event)">
+        <div class="fn-field">
+          <label class="fn-label" for="fnSelNome">Seu Nome</label>
+          <select id="fnSelNome" class="fn-select" required>
+            <option value="">Carregando equipe...</option>
+          </select>
+        </div>
+        <div class="fn-field">
+          <label class="fn-label" for="fnInpPin">PIN de Acesso</label>
+          <input type="password" id="fnInpPin" class="fn-input" inputmode="numeric" maxlength="8" placeholder="PIN (padrão inicial: 1234)" required>
+        </div>
+        <div id="fnLoginErro" style="display:none; color:#f87171; font-size:12px; font-weight:700; margin-bottom:12px; text-align:left;"></div>
+        <button type="submit" id="fnBtnLogin" class="btn btn-gold" style="width:100%; justify-content:center; padding:12px; font-size:14px;">
+          ACESSAR MEU CONTROLE
+        </button>
+      </form>
+    </div>
+
+    <!-- DASHBOARD DE ACOMPANHAMENTO -->
+    <div id="fnDashView" style="display:none;">
+      <!-- HERO A RECEBER -->
+      <div class="fn-hero">
+        <div class="fn-hero-lbl">Total a Receber</div>
+        <div class="fn-hero-val" id="fnValAReceber">R$ 0,00</div>
+        <div class="fn-hero-sub" id="fnSubAReceber">Nenhuma diária pendente</div>
+
+        <div class="fn-mini-stats">
+          <div class="fn-mini-box">
+            <div class="fn-mini-lbl">Dias Trabalhados no Mês</div>
+            <div class="fn-mini-val" id="fnValDiasMes">0</div>
+          </div>
+          <div class="fn-mini-box">
+            <div class="fn-mini-lbl">Já Recebido no Mês</div>
+            <div class="fn-mini-val" id="fnValPagoMes" style="color:#34d399;">R$ 0,00</div>
+          </div>
+        </div>
+
+        <div class="fn-hero-foot" id="fnHeroFoot"></div>
+      </div>
+
+      <!-- PRÓXIMA ESCALA -->
+      <div class="fn-section">
+        <div class="fn-section-head">
+          <div class="fn-section-title">
+            <i data-lucide="calendar-days"></i>
+            <span>Minha Escala (Próximos Dias)</span>
+          </div>
+        </div>
+        <div id="fnEscalaList" class="fn-list"></div>
+      </div>
+
+      <!-- DIAS TRABALHADOS / DIÁRIAS -->
+      <div class="fn-section">
+        <div class="fn-section-head">
+          <div class="fn-section-title">
+            <i data-lucide="check-square"></i>
+            <span>Dias que Fui & Diárias</span>
+          </div>
+          <div class="fn-month-nav">
+            <button type="button" class="fn-month-btn" onclick="mudarMes(-1)" title="Mês anterior">
+              <i data-lucide="chevron-left" style="width:15px; height:15px;"></i>
+            </button>
+            <span class="fn-month-lbl" id="fnMesLabel">--</span>
+            <button type="button" class="fn-month-btn" onclick="mudarMes(1)" title="Próximo mês">
+              <i data-lucide="chevron-right" style="width:15px; height:15px;"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="fn-filters">
+          <button type="button" class="fn-chip active" data-st="todos" onclick="filtrarDiarias('todos')">Todos</button>
+          <button type="button" class="fn-chip" data-st="pendente" onclick="filtrarDiarias('pendente')">A Receber</button>
+          <button type="button" class="fn-chip" data-st="pago" onclick="filtrarDiarias('pago')">Pagos</button>
+        </div>
+
+        <div id="fnDiariasList" class="fn-list"></div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const MESES_PT = [
+        'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+        'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
+      ];
+      const TURNOS_PT = {
+        manha: 'Manhã',
+        tarde: 'Tarde',
+        noite: 'Noite',
+        integral: 'Integral',
+        folga: 'Folga'
+      };
+      const STATUS_ESCALA_PT = {
+        escalado: 'Escalado',
+        confirmado: 'Confirmado',
+        falta: 'Falta',
+        folga: 'Folga'
+      };
+
+      const st = {
+        session: null,
+        mes: new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit' }).format(new Date()),
+        filtroStatus: 'todos',
+        dados: null
+      };
+
+      function esc(v) {
+        return String(v ?? '')
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      }
+
+      function moeda(n) {
+        return Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+      }
+
+      function dataBr(iso) {
+        const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+        return m ? `${m[3]}/${m[2]}/${m[1]}` : '--/--/----';
+      }
+
+      function formatarMesLabel(yyyyMm) {
+        const m = String(yyyyMm || '').match(/^(\d{4})-(\d{2})$/);
+        if (!m) return yyyyMm;
+        const nome = MESES_PT[Number(m[2]) - 1] || m[2];
+        return `${nome} ${m[1]}`;
+      }
+
+      function refreshIcons() {
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          try { window.lucide.createIcons(); } catch (_) {}
+        }
+      }
+
+      async function carregarListaNomes() {
+        const sel = document.getElementById('fnSelNome');
+        try {
+          const res = await fetch('/api/funcionario/lista-nomes?_t=' + Date.now(), { cache: 'no-store' });
+          const data = await res.json();
+          if (res.ok && data.success && Array.isArray(data.funcionarios)) {
+            sel.innerHTML = '<option value="">Selecione seu nome...</option>' +
+              data.funcionarios.map(f => `<option value="${f.id}">${esc(f.nome)}</option>`).join('');
+            return;
+          }
+        } catch (_) {}
+        sel.innerHTML = '<option value="">Erro ao carregar lista</option>';
+      }
+
+      function mostrarLogin() {
+        document.getElementById('fnHeader').style.display = 'none';
+        document.getElementById('fnDashView').style.display = 'none';
+        document.getElementById('fnLoginView').style.display = 'block';
+        carregarListaNomes();
+        refreshIcons();
+      }
+
+      function mostrarDash() {
+        document.getElementById('fnLoginView').style.display = 'none';
+        document.getElementById('fnHeader').style.display = 'block';
+        document.getElementById('fnDashView').style.display = 'block';
+        carregarResumo(false);
+        refreshIcons();
+      }
+
+      window.fazerLogin = async function (e) {
+        e.preventDefault();
+        const funcionario_id = document.getElementById('fnSelNome').value;
+        const pin = document.getElementById('fnInpPin').value.trim();
+        const errEl = document.getElementById('fnLoginErro');
+        const btn = document.getElementById('fnBtnLogin');
+
+        errEl.style.display = 'none';
+        btn.disabled = true;
+        btn.textContent = 'Entrando...';
+
+        try {
+          const res = await fetch('/api/funcionario/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ funcionario_id, pin })
+          });
+          const data = await res.json();
+          if (res.ok && data.success && data.token) {
+            st.session = { token: data.token, funcionario: data.funcionario };
+            localStorage.setItem('funcionarioSession', JSON.stringify(st.session));
+            document.getElementById('fnInpPin').value = '';
+            mostrarDash();
+          } else {
+            errEl.textContent = data.message || 'Não foi possível entrar.';
+            errEl.style.display = 'block';
+          }
+        } catch (_) {
+          errEl.textContent = 'Erro de conexão com o servidor.';
+          errEl.style.display = 'block';
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'ACESSAR MEU CONTROLE';
+        }
+      };
+
+      window.fazerLogout = function () {
+        localStorage.removeItem('funcionarioSession');
+        st.session = null;
+        st.dados = null;
+        mostrarLogin();
+      };
+
+      window.carregarResumo = async function () {
+        if (!st.session || !st.session.token) return mostrarLogin();
+        document.getElementById('fnMesLabel').textContent = formatarMesLabel(st.mes);
+
+        try {
+          const res = await fetch(`/api/funcionario/resumo?mes=${encodeURIComponent(st.mes)}&_t=${Date.now()}`, {
+            cache: 'no-store',
+            headers: { Authorization: `Bearer ${st.session.token}` }
+          });
+          const data = await res.json();
+          if (res.status === 401 || data.auth_required) {
+            window.fazerLogout();
+            return;
+          }
+          if (!res.ok || !data.success) return;
+          st.dados = data;
+          renderResumo();
+        } catch (_) {}
+      };
+
+      window.mudarMes = function (delta) {
+        const m = st.mes.match(/^(\d{4})-(\d{2})$/);
+        if (!m) return;
+        const dt = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1 + delta, 15));
+        st.mes = `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}`;
+        window.carregarResumo();
+      };
+
+      window.filtrarDiarias = function (status) {
+        st.filtroStatus = status;
+        document.querySelectorAll('.fn-filters .fn-chip').forEach(b => {
+          b.classList.toggle('active', b.dataset.st === status);
+        });
+        renderResumo();
+      };
+
+      function renderResumo() {
+        const d = st.dados;
+        if (!d) return;
+
+        const func = d.funcionario || {};
+        const r = d.resumo || {};
+        document.getElementById('fnHeaderNome').textContent = func.nome || 'Funcionário';
+        document.getElementById('fnHeaderCargo').textContent = func.funcao || 'Equipe Ao Ponto';
+
+        document.getElementById('fnValAReceber').textContent = moeda(r.a_receber_total);
+        document.getElementById('fnSubAReceber').textContent = r.a_receber_qtd > 0
+          ? `${r.a_receber_qtd} diária(s) em aberto`
+          : 'Tudo quitado até o momento';
+        document.getElementById('fnValDiasMes').textContent = String(r.dias_trabalhados_mes || 0);
+        document.getElementById('fnValPagoMes').textContent = moeda(r.pago_mes_total);
+        document.getElementById('fnMesLabel').textContent = formatarMesLabel(d.mes || st.mes);
+
+        const footParts = [`Diária cadastrada: ${moeda(func.valor_diaria)}`];
+        if (func.chave_pix) footParts.push(`PIX: ${func.chave_pix}`);
+        document.getElementById('fnHeroFoot').innerHTML = footParts.map(p => `<span>${esc(p)}</span>`).join('');
+
+        // Escala próxima
+        const escalaEl = document.getElementById('fnEscalaList');
+        const escala = d.proxima_escala || [];
+        if (!escala.length) {
+          escalaEl.innerHTML = '<div class="fn-empty">Nenhum turno lançado na sua escala para os próximos dias.</div>';
+        } else {
+          escalaEl.innerHTML = escala.map(e => {
+            const stCls = e.turno === 'folga' ? 'folga' : (e.status || 'escalado');
+            const stTxt = e.turno === 'folga' ? 'Folga' : (STATUS_ESCALA_PT[e.status] || e.status);
+            return `
+              <div class="fn-row-card">
+                <div>
+                  <div class="fn-row-date">${esc(e.dia_semana)} • ${esc(dataBr(e.data).slice(0, 5))} ${e.is_hoje ? '<span style="color:#fbbf24; font-size:11px;">(Hoje)</span>' : ''}</div>
+                  <div class="fn-row-sub">${e.observacao ? esc(e.observacao) : 'Escala prevista'}</div>
+                </div>
+                <div style="text-align:right;">
+                  <div style="font-size:13px; font-weight:800; color:#f4f4f5;">${esc(TURNOS_PT[e.turno] || e.turno)}</div>
+                  <span class="fn-badge ${esc(stCls)}"><span class="fn-dot"></span>${esc(stTxt)}</span>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+
+        // Diárias
+        const diariasEl = document.getElementById('fnDiariasList');
+        const todas = d.diarias || [];
+        const filtradas = todas.filter(it => st.filtroStatus === 'todos' || it.status === st.filtroStatus);
+
+        if (!filtradas.length) {
+          diariasEl.innerHTML = '<div class="fn-empty">Nenhuma diária registrada neste filtro.</div>';
+        } else {
+          diariasEl.innerHTML = filtradas.map(it => {
+            const isPago = it.status === 'pago';
+            const extras = [];
+            if (it.bonus > 0) extras.push(`+${moeda(it.bonus)}`);
+            if (it.desconto > 0) extras.push(`-${moeda(it.desconto)}`);
+            if (it.observacao) extras.push(it.observacao);
+            if (it.mes_anterior) extras.push('Pendente de mês anterior');
+
+            const pagoData = it.pago_em ? ` em ${dataBr(String(it.pago_em).slice(0, 10)).slice(0, 5)}` : '';
+            const statusLbl = isPago ? `Pago${pagoData}` : 'A receber';
+
+            return `
+              <div class="fn-row-card ${isPago ? 'pago' : ''}">
+                <div>
+                  <div class="fn-row-date">${esc(dataBr(it.data))} (${esc(it.dia_semana)})</div>
+                  <div class="fn-row-sub">Turno: ${esc(TURNOS_PT[it.turno] || it.turno)}${extras.length ? ' • ' + esc(extras.join(' | ')) : ''}</div>
+                </div>
+                <div style="text-align:right;">
+                  <div class="fn-row-val">${esc(moeda(it.valor_total))}</div>
+                  <span class="fn-badge ${isPago ? 'pago' : 'pendente'}"><span class="fn-dot"></span>${esc(statusLbl)}</span>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+        refreshIcons();
+      }
+
+      document.addEventListener('DOMContentLoaded', () => {
+        const saved = localStorage.getItem('funcionarioSession');
+        if (saved) {
+          try {
+            const parsed = JSON.parse(saved);
+            if (parsed && parsed.token) {
+              st.session = parsed;
+              mostrarDash();
+              return;
+            }
+          } catch (_) {}
+        }
+        mostrarLogin();
+      });
+
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/sw.js').catch(() => {});
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
