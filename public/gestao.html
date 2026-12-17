@@ -1660,9 +1660,14 @@
         if (isApiCall) {
           const nextInit = { ...init };
           if (!nextInit.credentials) nextInit.credentials = 'same-origin';
-          if (!isLoginCall && window.state.admin && window.state.admin.token) {
+          const admTok = sessionStorage.getItem('adm_portal_token') || '';
+          const hasAdminTok = !isLoginCall && window.state.admin && window.state.admin.token;
+          if (admTok || hasAdminTok) {
             const headers = new Headers(nextInit.headers || (input instanceof Request ? input.headers : undefined));
-            if (!headers.has('Authorization')) {
+            if (admTok && !headers.has('X-Adm-Token')) {
+              headers.set('X-Adm-Token', admTok);
+            }
+            if (hasAdminTok && !headers.has('Authorization')) {
               headers.set('Authorization', `Bearer ${window.state.admin.token}`);
             }
             nextInit.headers = headers;
@@ -1739,6 +1744,11 @@
 
     function iniciarGestaoAutenticada() {
       const comprasFocado = isModoComprasFocado();
+      const isEmbed = new URLSearchParams(window.location.search).get('embed') === '1';
+      if (isEmbed) {
+        const hdr = document.querySelector('.gestao-header');
+        if (hdr) hdr.style.display = 'none';
+      }
       const lbl = document.getElementById('lblAdminLogado');
       if (lbl && window.state.admin) {
         lbl.textContent = comprasFocado
@@ -1774,6 +1784,27 @@
 
     async function verificarSessaoGestao() {
       const overlay = document.getElementById('adminAuthOverlay');
+      const admTok = sessionStorage.getItem('adm_portal_token') || '';
+      if (admTok) {
+        try {
+          const stRes = await fetch(`/api/adm/status?_t=${Date.now()}`, {
+            headers: { 'X-Adm-Token': admTok },
+            cache: 'no-store'
+          });
+          const stJson = await stRes.json().catch(() => ({}));
+          if (stRes.ok && stJson.authenticated) {
+            window.state.admin = { usuario: 'adm', nome: 'Módulo ADM' };
+            if (overlay) {
+              overlay.style.opacity = '0';
+              overlay.style.visibility = 'hidden';
+              setTimeout(() => { overlay.style.display = 'none'; }, 150);
+            }
+            iniciarGestaoAutenticada();
+            return;
+          }
+        } catch (_) {}
+        sessionStorage.removeItem('adm_portal_token');
+      }
       const sessaoStr = localStorage.getItem('adminSession');
       if (sessaoStr) {
         try {
@@ -1883,6 +1914,6 @@
     });
   </script>
   <script src="/js/compras.js?v=10"></script>
-  <script src="/js/financeiro.js?v=10"></script>
+  <script src="/js/financeiro.js?v=11"></script>
 </body>
 </html>

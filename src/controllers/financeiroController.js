@@ -3,6 +3,7 @@ const config = require('../config/env');
 const { getDb } = require('../database/db');
 const adminController = require('./adminController');
 const { comparePassword } = require('../utils/password');
+const { verificarTokenAdm, verificarSenhaAdm } = require('../utils/admAuth');
 const { parseBoletoCode, hojeBrasilia } = require('../utils/boletoParser');
 const { extrairDadosBoleto } = require('../services/boletoAiService');
 
@@ -139,8 +140,13 @@ async function validarSenhaFinanceiro(req, senhaInformada) {
   const senhaStr = String(senhaInformada || '').trim();
   if (!senhaStr) return false;
 
+  const db = getDb();
+  if (await verificarSenhaAdm(db, senhaStr)) {
+    return true;
+  }
+
   if (typeof adminController.validarSenhaGestaoMotoboys === 'function') {
-    return adminController.validarSenhaGestaoMotoboys(req, senhaStr);
+    if (await adminController.validarSenhaGestaoMotoboys(req, senhaStr)) return true;
   }
 
   const envPass = config.ADMIN_MOTOBOYS_PASSWORD ? String(config.ADMIN_MOTOBOYS_PASSWORD).trim() : '';
@@ -153,7 +159,6 @@ async function validarSenhaFinanceiro(req, senhaInformada) {
     return true;
   }
 
-  const db = getDb();
   const rows = await db.query('SELECT senha FROM usuarios_admin');
   for (const row of rows || []) {
     if (row && row.senha && comparePassword(senhaStr, row.senha)) {
@@ -168,6 +173,10 @@ async function validarSenhaFinanceiro(req, senhaInformada) {
  * IMPORTANTE: responde 403 (nunca 401) quando bloqueado, para não deslogar o Admin no interceptor do front-end.
  */
 async function exigirSenhaFinanceiro(req, res) {
+  if (await verificarTokenAdm(req, getDb())) {
+    return true;
+  }
+
   if (req.auth && req.auth.role !== 'admin') {
     res.json(403, { success: false, message: 'Acesso restrito à administração.' });
     return false;

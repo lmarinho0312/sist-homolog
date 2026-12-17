@@ -262,6 +262,12 @@ CREATE TABLE IF NOT EXISTS insights_memoria_negocio (
     criado_em DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS adm_config (
+    chave TEXT PRIMARY KEY,
+    valor TEXT NOT NULL DEFAULT '',
+    atualizado_em DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE INDEX IF NOT EXISTS idx_pedidos_motoboy_status ON pedidos(motoboy_id, status);
 CREATE INDEX IF NOT EXISTS idx_pedidos_status ON pedidos(status);
 CREATE INDEX IF NOT EXISTS idx_pedidos_grupo_status ON pedidos(grupo, status);

@@ -108,30 +108,55 @@
     }
   }
 
+  function getAdmToken() {
+    return sessionStorage.getItem('adm_portal_token') || '';
+  }
+
+  function isAdmEmbedded() {
+    return new URLSearchParams(window.location.search).get('embed') === '1';
+  }
+
   function getSenha() {
     return sessionStorage.getItem('admin_financeiro_pass') || '';
   }
 
   function isUnlocked() {
-    return sessionStorage.getItem('financeiro_unlocked') === 'true' && Boolean(getSenha());
+    return Boolean(getAdmToken()) || (sessionStorage.getItem('financeiro_unlocked') === 'true' && Boolean(getSenha()));
   }
 
   async function apiInsights(url, options = {}) {
     const headers = new Headers(options.headers || {});
     headers.set('X-Financeiro-Pass', getSenha());
     headers.set('X-Insights-Pass', getSenha());
+    const admTok = getAdmToken();
+    if (admTok) headers.set('X-Adm-Token', admTok);
     const res = await fetch(url, { ...options, headers });
     const data = await res.json().catch(() => ({}));
     if (res.status === 403 && data && data.locked) {
       sessionStorage.removeItem('financeiro_unlocked');
       sessionStorage.removeItem('admin_financeiro_pass');
+      if (admTok) sessionStorage.removeItem('adm_portal_token');
       verificarDesbloqueio();
     }
     return { res, data };
   }
 
+  function aplicarModoEmbed() {
+    if (!isAdmEmbedded()) return;
+    const brand = document.querySelector('.ins-header .ins-brand');
+    const logoutBtn = document.querySelector('.ins-header button[onclick*="logout"]');
+    if (brand) brand.style.display = 'none';
+    if (logoutBtn) logoutBtn.style.display = 'none';
+  }
+
   function verificarSessaoAdmin() {
+    aplicarModoEmbed();
     const overlay = document.getElementById('insAdminAuthOverlay');
+    if (getAdmToken()) {
+      if (overlay) overlay.style.display = 'none';
+      verificarDesbloqueio();
+      return;
+    }
     const sessStr = localStorage.getItem('adminSession');
     if (sessStr) {
       try {

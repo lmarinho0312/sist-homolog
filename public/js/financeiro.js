@@ -40,22 +40,29 @@
     return `${m[3]}/${m[2]}/${m[1]}`;
   }
 
+  function getAdmToken() {
+    return sessionStorage.getItem('adm_portal_token') || '';
+  }
+
   function getSenhaFinanceiro() {
     return sessionStorage.getItem('admin_financeiro_pass') || '';
   }
 
   function isDesbloqueado() {
-    return sessionStorage.getItem('financeiro_unlocked') === 'true' && Boolean(getSenhaFinanceiro());
+    return Boolean(getAdmToken()) || (sessionStorage.getItem('financeiro_unlocked') === 'true' && Boolean(getSenhaFinanceiro()));
   }
 
   async function apiFetchFinanceiro(url, options = {}) {
     const headers = new Headers(options.headers || {});
     headers.set('X-Financeiro-Pass', getSenhaFinanceiro());
+    const admTok = getAdmToken();
+    if (admTok) headers.set('X-Adm-Token', admTok);
     const res = await fetch(url, { ...options, headers });
     const data = await res.json().catch(() => ({}));
     if (res.status === 403 && data && data.locked) {
       sessionStorage.removeItem('financeiro_unlocked');
       sessionStorage.removeItem('admin_financeiro_pass');
+      if (admTok) sessionStorage.removeItem('adm_portal_token');
       verificarAbaDesbloqueada();
     }
     return { res, data };

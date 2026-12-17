@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Ao Ponto — Módulo ADM</title>
+  <meta name="theme-color" content="#0a0b0d">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="ADM Ao Ponto">
+  <link rel="apple-touch-icon" href="/assets/icon-512.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/assets/icon-192.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="/assets/icon-512.png">
+  <link rel="shortcut icon" href="/favicon.ico">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/design-system.css">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: #0a0b0d;
+      color: #f4f4f5;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    .adm-lock-wrap {
+      min-height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background:
+        radial-gradient(ellipse 80% 45% at 50% -10%, rgba(245, 158, 11, 0.12), transparent 65%),
+        #0a0b0d;
+    }
+    .adm-lock-card {
+      width: 100%;
+      max-width: 400px;
+      background: #14161b;
+      border: 1px solid rgba(245, 158, 11, 0.42);
+      border-radius: 18px;
+      padding: 28px 24px;
+      text-align: center;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
+    }
+    .adm-logo { height: 48px; width: auto; object-fit: contain; margin: 0 auto 14px; display: block; }
+    .adm-input {
+      width: 100%;
+      background: #0f1014;
+      color: #f4f4f5;
+      border: 1px solid #2d323e;
+      border-radius: 10px;
+      padding: 11px 13px;
+      font-family: inherit;
+      font-size: 14px;
+      outline: none;
+    }
+    .adm-input:focus { border-color: #f59e0b; }
+
+    .adm-shell {
+      display: none;
+      flex-direction: column;
+      height: 100dvh;
+      width: 100%;
+      overflow: hidden;
+    }
+    .adm-shell.active { display: flex; }
+
+    .adm-header {
+      flex-shrink: 0;
+      background: rgba(15, 16, 20, 0.96);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      padding: max(env(safe-area-inset-top, 8px), 8px) 14px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 50;
+    }
+    .adm-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .adm-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .adm-brand img { height: 30px; width: auto; object-fit: contain; }
+    .adm-brand-title { font-size: 14.5px; font-weight: 800; color: #f4f4f5; line-height: 1.15; }
+    .adm-brand-sub { font-size: 11px; color: #fbbf24; font-weight: 600; }
+
+    .adm-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .adm-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 9px;
+      border: 1px solid #2b2f3a;
+      background: #181b22;
+      color: #e4e4e7;
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.14s ease;
+    }
+    .adm-btn svg { width: 14px; height: 14px; flex-shrink: 0; }
+    .adm-btn:hover { border-color: rgba(245, 158, 11, 0.55); color: #fbbf24; }
+    .adm-btn-danger:hover { border-color: rgba(239, 68, 68, 0.55); color: #f87171; }
+
+    .adm-tabs {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding-bottom: 2px;
+    }
+    .adm-tabs::-webkit-scrollbar { display: none; }
+    .adm-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 13px;
+      border-radius: 10px;
+      border: 1px solid #272b36;
+      background: #14161c;
+      color: #a1a1aa;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: all 0.15s ease;
+    }
+    .adm-tab svg { width: 15px; height: 15px; }
+    .adm-tab:hover { color: #f4f4f5; border-color: #3a4050; }
+    .adm-tab.active {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      color: #0b0c0e;
+      border-color: #f59e0b;
+    }
+
+    .adm-frame-wrap {
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      background: #0a0b0d;
+      position: relative;
+    }
+    .adm-frame {
+      width: 100%;
+      height: 100%;
+      border: none;
+      display: block;
+      background: #0a0b0d;
+    }
+
+    .adm-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: rgba(5, 6, 8, 0.85);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .adm-modal-backdrop.open { display: flex; }
+    .adm-modal {
+      width: 100%;
+      max-width: 390px;
+      background: #14161b;
+      border: 1px solid rgba(245, 158, 11, 0.38);
+      border-radius: 16px;
+      padding: 22px 20px;
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.75);
+    }
+    .adm-field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+    .adm-field label { font-size: 11px; font-weight: 700; color: #9ca3af; text-transform: uppercase; letter-spacing: 0.04em; }
+
+    .adm-toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      background: #1c1f27;
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      color: #f4f4f5;
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 9px 15px;
+      border-radius: 999px;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.2s ease;
+      z-index: 10000;
+    }
+    .adm-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    @media (max-width: 640px) {
+      .adm-brand-sub { display: none; }
+      .adm-btn span { display: none; }
+      .adm-btn { padding: 7px 9px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- TELA DE DESBLOQUEIO ÚNICO DO MÓDULO ADM -->
+  <div id="admLockView" class="adm-lock-wrap">
+    <div class="adm-lock-card">
+      <img src="/assets/logo-dark-theme.png" alt="Ao Ponto" class="adm-logo" onerror="this.src='/assets/logo.png'">
+      <h1 style="font-size:20px; font-weight:800; margin:0 0 4px;">Módulo ADM</h1>
+      <p style="font-size:12.5px; color:#9ca3af; margin:0 0 18px;">Central Executiva Ao Ponto • Financeiro, Compras, Insights e Equipe</p>
+      <form onsubmit="entrarAdm(event)">
+        <div class="adm-field" style="text-align:left;">
+          <label for="admInpSenha">Senha de Acesso ADM</label>
+          <input type="password" id="admInpSenha" class="adm-input" autocomplete="current-password" placeholder="Digite a senha do Módulo ADM" required>
+        </div>
+        <div id="admLockErr" style="display:none; color:#f87171; font-size:12px; font-weight:700; text-align:left; margin-bottom:12px;"></div>
+        <button type="submit" id="admBtnLogin" class="btn btn-gold" style="width:100%; justify-content:center; padding:12px; font-size:13.5px;">
+          DESBLOQUEAR MÓDULO ADM
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- PORTAL UNIFICADO COM TODOS OS MÓDULOS OCULTOS -->
+  <div id="admPortalView" class="adm-shell">
+    <header class="adm-header">
+      <div class="adm-top-row">
+        <div class="adm-brand">
+          <img src="/assets/logo-dark-theme.png" alt="Ao Ponto" onerror="this.src='/assets/logo.png'">
+          <div>
+            <div class="adm-brand-title">Módulo ADM • Ao Ponto</div>
+            <div class="adm-brand-sub">Central Executiva Integrada</div>
+          </div>
+        </div>
+        <div class="adm-actions">
+          <button type="button" class="adm-btn" onclick="copiarLinkFuncionario()" title="Copiar link do App do Funcionário">
+            <i data-lucide="link"></i>
+            <span>Link /funcionario</span>
+          </button>
+          <button type="button" class="adm-btn" onclick="abrirModalSenha()" title="Alterar senha do Módulo ADM">
+            <i data-lucide="key-round"></i>
+            <span>Alterar Senha</span>
+          </button>
+          <button type="button" class="adm-btn adm-btn-danger" onclick="sairAdm()" title="Bloquear e sair">
+            <i data-lucide="log-out"></i>
+            <span>Sair</span>
+          </button>
+        </div>
+      </div>
+
+      <nav class="adm-tabs" aria-label="Módulos Executivos">
+        <button type="button" class="adm-tab" data-tab="insights" onclick="selecionarAba('insights')">
+          <i data-lucide="sparkles"></i>
+          <span>Escritório / Insights</span>
+        </button>
+        <button type="button" class="adm-tab" data-tab="financeiro" onclick="selecionarAba('financeiro')">
+          <i data-lucide="landmark"></i>
+          <span>Financeiro &amp; Boletos</span>
+        </button>
+        <button type="button" class="adm-tab" data-tab="compras" onclick="selecionarAba('compras')">
+          <i data-lucide="shopping-cart"></i>
+          <span>Compras</span>
+        </button>
+        <button type="button" class="adm-tab" data-tab="escala" onclick="selecionarAba('escala')">
+          <i data-lucide="calendar-days"></i>
+          <span>Escala Semanal</span>
+        </button>
+        <button type="button" class="adm-tab" data-tab="fechamento" onclick="selecionarAba('fechamento')">
+          <i data-lucide="users"></i>
+          <span>Fechamento Equipe</span>
+        </button>
+      </nav>
+    </header>
+
+    <div class="adm-frame-wrap">
+      <iframe id="admFrame" class="adm-frame" title="Módulo Executivo Ao Ponto"></iframe>
+    </div>
+  </div>
+
+  <!-- MODAL ALTERAR SENHA -->
+  <div id="admPassModal" class="adm-modal-backdrop" onclick="if(event.target===this) fecharModalSenha()">
+    <div class="adm-modal">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+        <h2 style="margin:0; font-size:16px; font-weight:800;">Alterar Senha ADM</h2>
+        <button type="button" class="adm-btn" style="padding:5px 9px;" onclick="fecharModalSenha()">Fechar</button>
+      </div>
+      <form onsubmit="salvarNovaSenha(event)">
+        <div class="adm-field">
+          <label for="admPassAtual">Senha Atual</label>
+          <input type="password" id="admPassAtual" class="adm-input" autocomplete="current-password" required>
+        </div>
+        <div class="adm-field">
+          <label for="admPassNova">Nova Senha (mín. 4 caracteres)</label>
+          <input type="password" id="admPassNova" class="adm-input" minlength="4" autocomplete="new-password" required>
+        </div>
+        <div class="adm-field">
+          <label for="admPassConf">Confirmar Nova Senha</label>
+          <input type="password" id="admPassConf" class="adm-input" minlength="4" autocomplete="new-password" required>
+        </div>
+        <div id="admPassMsg" style="display:none; font-size:12px; font-weight:700; margin-bottom:12px;"></div>
+        <div style="display:flex; justify-content:flex-end; gap:8px;">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="fecharModalSenha()">Cancelar</button>
+          <button type="submit" id="admBtnSavePass" class="btn btn-gold btn-sm">Salvar Nova Senha</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="admToast" class="adm-toast"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const TOKEN_KEY = 'adm_portal_token';
+      const TAB_KEY = 'adm_active_tab';
+      const ROUTES = {
+        insights: '/insights?embed=1',
+        financeiro: '/gestao?tab=financeiro&embed=1',
+        compras: '/gestao?tab=compras&embed=1',
+        escala: '/escala?embed=1',
+        fechamento: '/fechamento?modo=funcionarios&embed=1'
+      };
+
+      function refreshIcons() {
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          try { window.lucide.createIcons(); } catch (_) {}
+        }
+      }
+
+      function toast(msg) {
+        const el = document.getElementById('admToast');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(el._t);
+        el._t = setTimeout(() => el.classList.remove('show'), 2800);
+      }
+
+      function mostrarPortal() {
+        document.getElementById('admLockView').style.display = 'none';
+        document.getElementById('admPortalView').classList.add('active');
+        const savedTab = sessionStorage.getItem(TAB_KEY);
+        window.selecionarAba(ROUTES[savedTab] ? savedTab : 'insights');
+        refreshIcons();
+      }
+
+      function mostrarBloqueio() {
+        document.getElementById('admPortalView').classList.remove('active');
+        document.getElementById('admLockView').style.display = 'flex';
+        const frame = document.getElementById('admFrame');
+        if (frame) frame.src = 'about:blank';
+        refreshIcons();
+      }
+
+      window.selecionarAba = function (tab) {
+        const alvo = ROUTES[tab] ? tab : 'insights';
+        sessionStorage.setItem(TAB_KEY, alvo);
+        document.querySelectorAll('.adm-tab').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.tab === alvo);
+        });
+        const frame = document.getElementById('admFrame');
+        const targetUrl = ROUTES[alvo];
+        if (frame && !frame.src.endsWith(targetUrl)) {
+          frame.src = targetUrl;
+        }
+      };
+
+      window.entrarAdm = async function (e) {
+        if (e) e.preventDefault();
+        const inp = document.getElementById('admInpSenha');
+        const err = document.getElementById('admLockErr');
+        const btn = document.getElementById('admBtnLogin');
+        const senha = (inp.value || '').trim();
+        if (!senha) return;
+
+        err.style.display = 'none';
+        btn.disabled = true;
+        btn.textContent = 'Verificando...';
+
+        try {
+          const res = await fetch('/api/adm/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ senha })
+          });
+          const data = await res.json();
+          if (res.ok && data.success && data.token) {
+            sessionStorage.setItem(TOKEN_KEY, data.token);
+            inp.value = '';
+            mostrarPortal();
+          } else {
+            err.textContent = data.message || 'Senha incorreta.';
+            err.style.display = 'block';
+          }
+        } catch (_) {
+          err.textContent = 'Erro de conexão com o servidor.';
+          err.style.display = 'block';
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'DESBLOQUEAR MÓDULO ADM';
+        }
+      };
+
+      window.sairAdm = function () {
+        sessionStorage.removeItem(TOKEN_KEY);
+        mostrarBloqueio();
+        toast('Módulo ADM bloqueado.');
+      };
+
+      window.copiarLinkFuncionario = function () {
+        const url = `${window.location.origin}/funcionario`;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(url).then(() => toast('Link /funcionario copiado!')).catch(() => toast(url));
+        } else {
+          toast(url);
+        }
+      };
+
+      window.abrirModalSenha = function () {
+        document.getElementById('admPassAtual').value = '';
+        document.getElementById('admPassNova').value = '';
+        document.getElementById('admPassConf').value = '';
+        const msg = document.getElementById('admPassMsg');
+        msg.style.display = 'none';
+        document.getElementById('admPassModal').classList.add('open');
+      };
+
+      window.fecharModalSenha = function () {
+        document.getElementById('admPassModal').classList.remove('open');
+      };
+
+      window.salvarNovaSenha = async function (e) {
+        if (e) e.preventDefault();
+        const atual = document.getElementById('admPassAtual').value.trim();
+        const nova = document.getElementById('admPassNova').value.trim();
+        const conf = document.getElementById('admPassConf').value.trim();
+        const msg = document.getElementById('admPassMsg');
+        const btn = document.getElementById('admBtnSavePass');
+
+        if (nova !== conf) {
+          msg.style.color = '#f87171';
+          msg.textContent = 'A nova senha e a confirmação não conferem.';
+          msg.style.display = 'block';
+          return;
+        }
+
+        msg.style.display = 'none';
+        btn.disabled = true;
+        btn.textContent = 'Salvando...';
+
+        try {
+          const tok = sessionStorage.getItem(TOKEN_KEY) || '';
+          const res = await fetch('/api/adm/alterar-senha', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Adm-Token': tok
+            },
+            body: JSON.stringify({ senha_atual: atual, nova_senha: nova })
+          });
+          const data = await res.json();
+          if (res.ok && data.success && data.token) {
+            sessionStorage.setItem(TOKEN_KEY, data.token);
+            fecharModalSenha();
+            toast(data.message || 'Senha alterada com sucesso!');
+          } else {
+            msg.style.color = '#f87171';
+            msg.textContent = data.message || 'Não foi possível alterar a senha.';
+            msg.style.display = 'block';
+            if (res.status === 401) {
+              sessionStorage.removeItem(TOKEN_KEY);
+              fecharModalSenha();
+              mostrarBloqueio();
+            }
+          }
+        } catch (_) {
+          msg.style.color = '#f87171';
+          msg.textContent = 'Erro de conexão.';
+          msg.style.display = 'block';
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Salvar Nova Senha';
+        }
+      };
+
+      document.addEventListener('DOMContentLoaded', async () => {
+        refreshIcons();
+        const tok = sessionStorage.getItem(TOKEN_KEY);
+        if (!tok) {
+          mostrarBloqueio();
+          return;
+        }
+        try {
+          const res = await fetch('/api/adm/status?_t=' + Date.now(), {
+            headers: { 'X-Adm-Token': tok },
+            cache: 'no-store'
+          });
+          const data = await res.json();
+          if (res.ok && data.authenticated) {
+            mostrarPortal();
+            return;
+          }
+        } catch (_) {}
+        sessionStorage.removeItem(TOKEN_KEY);
+        mostrarBloqueio();
+      });
+    })();
+  </script>
+</body>
+</html>

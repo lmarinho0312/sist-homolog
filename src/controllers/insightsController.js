@@ -4,6 +4,7 @@ const { getDb } = require('../database/db');
 const adminController = require('./adminController');
 const { ensureFuncionariosTables } = require('./funcionariosController');
 const { comparePassword } = require('../utils/password');
+const { verificarTokenAdm, verificarSenhaAdm } = require('../utils/admAuth');
 const {
   obterDiagnosticoIa,
   coletarMetricasNegocio,
@@ -142,8 +143,13 @@ async function validarSenhaInsights(req, senhaInformada) {
   const senhaStr = String(senhaInformada || '').trim();
   if (!senhaStr) return false;
 
+  const db = getDb();
+  if (await verificarSenhaAdm(db, senhaStr)) {
+    return true;
+  }
+
   if (typeof adminController.validarSenhaGestaoMotoboys === 'function') {
-    return adminController.validarSenhaGestaoMotoboys(req, senhaStr);
+    if (await adminController.validarSenhaGestaoMotoboys(req, senhaStr)) return true;
   }
 
   const envPass = config.ADMIN_MOTOBOYS_PASSWORD ? String(config.ADMIN_MOTOBOYS_PASSWORD).trim() : '';
@@ -156,7 +162,6 @@ async function validarSenhaInsights(req, senhaInformada) {
     return true;
   }
 
-  const db = getDb();
   const rows = await db.query('SELECT senha FROM usuarios_admin');
   for (const row of rows || []) {
     if (row && row.senha && comparePassword(senhaStr, row.senha)) {
@@ -171,6 +176,10 @@ async function validarSenhaInsights(req, senhaInformada) {
  * IMPORTANTE: responde 403 (nunca 401) para não acionar logout global no frontend.
  */
 async function exigirSenhaInsights(req, res) {
+  if (await verificarTokenAdm(req, getDb())) {
+    return true;
+  }
+
   if (req.auth && req.auth.role !== 'admin') {
     res.json(403, { success: false, message: 'Acesso restrito aos sócios e administração.' });
     return false;

@@ -1448,6 +1448,10 @@
     }
 
     // Inicialização
+    if (new URLSearchParams(window.location.search).get('embed') === '1') {
+      const hdrEl = document.querySelector('.app-header');
+      if (hdrEl) hdrEl.style.display = 'none';
+    }
     atualizarDataHoraHeader();
     carregarFechamento();
 

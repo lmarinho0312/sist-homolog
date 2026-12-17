@@ -165,7 +165,12 @@ registerRoute('POST', '/api/funcionario/login', funcionariosController.loginFunc
 registerRoute('GET', '/api/funcionario/resumo', funcionariosController.obterResumoFuncionarioApp);
 registerRoute('POST', '/api/funcionario/confirmar-escala', funcionariosController.confirmarEscalaFuncionarioApp);
 
-// Insights Estratégicos (Portal Oculto / Link Exclusivo dos Sócios)
+// Insights Estratégicos & Módulo ADM Unificado (Link Exclusivo dos Sócios)
+const admController = require('./src/controllers/admController');
+registerRoute('POST', '/api/adm/login', admController.loginAdm);
+registerRoute('GET', '/api/adm/status', admController.statusAdm);
+registerRoute('POST', '/api/adm/alterar-senha', admController.alterarSenhaAdm);
+
 const insightsController = require('./src/controllers/insightsController');
 registerRoute('POST', '/api/admin/insights/verificar-senha', insightsController.verificarSenhaInsights);
 registerRoute('GET', '/api/admin/insights/dashboard', insightsController.obterDashboardInsights);
@@ -250,7 +255,7 @@ async function requestHandler(req, res) {
   // CORS
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-API-KEY, X-Webhook-Token, X-Financeiro-Pass, X-Insights-Pass');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-API-KEY, X-Webhook-Token, X-Financeiro-Pass, X-Insights-Pass, X-Adm-Token');
 
   if (req.method === 'OPTIONS') {
     res.writeHead(204);
@@ -351,6 +356,7 @@ async function requestHandler(req, res) {
     '/insights': 'insights.html',
     '/gestao': 'gestao.html',
     '/compras': 'gestao.html',
+    '/adm': 'adm.html',
     // '/financeiro' redireciona acima para /gestao
     '/motoboy-teste': 'motoboy-teste.html'
   };
