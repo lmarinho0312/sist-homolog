@@ -77,21 +77,23 @@ function normalizarFormaSugerida(val, linha, pix) {
 }
 
 function montarListaModelos() {
-  const principal = String(config.GEMINI_MODEL || 'gemini-3.8-flash').trim();
-  const fallbacks = String(config.GEMINI_FALLBACK_MODELS || 'gemini-3.8-flash,gemini-3.6-flash,gemini-2.5-flash')
+  const principalRaw = String(config.GEMINI_MODEL || 'gemini-2.5-flash').trim();
+  const fallbacksRaw = String(config.GEMINI_FALLBACK_MODELS || 'gemini-2.5-flash,gemini-2.5-flash-lite,gemini-2.0-flash')
     .split(',')
     .map(s => s.trim())
     .filter(Boolean);
 
+  const isModeloLegadoInvalido = (m) => /^gemini-3\.[68]-flash$/i.test(String(m || '').trim());
+  const candidatos = [principalRaw, ...fallbacksRaw, 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
   const vistos = new Set();
   const lista = [];
-  for (const m of [principal, ...fallbacks]) {
-    if (m && !vistos.has(m)) {
+  for (const m of candidatos) {
+    if (m && !isModeloLegadoInvalido(m) && !vistos.has(m)) {
       vistos.add(m);
       lista.push(m);
     }
   }
-  return lista.length ? lista : ['gemini-3.8-flash'];
+  return lista.length ? lista : ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
 }
 
 /**
@@ -229,7 +231,8 @@ async function extrairDadosBoleto({ arquivo_base64, mime_type, nome_arquivo }) {
     return { success: false, message: ultimoErro };
   }
 
-  const rawText = apiJson?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+  const partsOut = apiJson?.candidates?.[0]?.content?.parts || [];
+  const rawText = partsOut.filter(p => p && !p.thought && typeof p.text === 'string').map(p => p.text).join('\n').trim();
   if (!rawText) {
     return { success: false, message: 'Não foi possível extrair texto legível deste documento. Tente uma imagem mais nítida.' };
   }

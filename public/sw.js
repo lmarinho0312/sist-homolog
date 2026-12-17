@@ -1,5 +1,5 @@
 // Service Worker leve para PWA Ao Ponto
-const CACHE_NAME = 'aoponto-cache-v20';
+const CACHE_NAME = 'aoponto-cache-v21';
 const ASSETS_TO_CACHE = [
   '/css/design-system.css',
   '/assets/logo-dark-theme.png',

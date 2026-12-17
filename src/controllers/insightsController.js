@@ -5,6 +5,7 @@ const adminController = require('./adminController');
 const { ensureFuncionariosTables } = require('./funcionariosController');
 const { comparePassword } = require('../utils/password');
 const {
+  obterDiagnosticoIa,
   coletarMetricasNegocio,
   gerarAnaliseEstrategica,
   responderPerguntaEstrategica,
@@ -97,6 +98,30 @@ async function ensureInsightsTables(db) {
     await db.execute(`
       CREATE INDEX IF NOT EXISTS idx_insights_pesquisas_criado ON insights_pesquisas_mercado(contexto, criado_em DESC)
     `);
+    await db.execute(`
+      CREATE TABLE IF NOT EXISTS insights_conversas (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        especialista TEXT NOT NULL DEFAULT 'geral',
+        role TEXT NOT NULL DEFAULT 'user',
+        mensagem TEXT NOT NULL DEFAULT '',
+        meta_json TEXT DEFAULT '{}',
+        criado_em DATETIME DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+    await db.execute(`
+      CREATE INDEX IF NOT EXISTS idx_insights_conv_esp ON insights_conversas(especialista, id DESC)
+    `);
+    await db.execute(`
+      CREATE TABLE IF NOT EXISTS insights_memoria_negocio (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        categoria TEXT NOT NULL DEFAULT 'geral',
+        conteudo TEXT NOT NULL,
+        criado_em DATETIME DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+    await db.execute(`
+      CREATE INDEX IF NOT EXISTS idx_insights_mem_cat ON insights_memoria_negocio(categoria, id DESC)
+    `);
     await ensureFuncionariosTables(db);
   })().catch((err) => {
     tablesReadyPromise = null;
@@ -178,10 +203,61 @@ function formatarRelatorioRow(row) {
     periodo: row.periodo,
     data_inicio: row.data_inicio,
     data_fim: row.data_fim,
+    modelo_utilizado: row.modelo_utilizado || '',
     analise,
     metricas,
     criado_em: row.criado_em
   };
+}
+
+async function carregarMemoriaNegocio(db) {
+  try {
+    const rows = await db.query(
+      `SELECT id, categoria, conteudo, criado_em FROM insights_memoria_negocio ORDER BY id DESC LIMIT 40`
+    );
+    return (rows || []).map(r => ({
+      id: Number(r.id),
+      categoria: r.categoria || 'geral',
+      conteudo: r.conteudo || '',
+      criado_em: r.criado_em || null
+    }));
+  } catch (_) {
+    return [];
+  }
+}
+
+async function carregarConversasAgrupadas(db) {
+  const agrupado = { geral: [], financeiro: [], marketing: [], operacao: [] };
+  const esps = ['geral', 'financeiro', 'marketing', 'operacao'];
+  try {
+    const lists = await Promise.all(esps.map(esp =>
+      db.query(
+        `SELECT id, especialista, role, mensagem, meta_json, criado_em
+         FROM insights_conversas
+         WHERE especialista = ?
+         ORDER BY id DESC
+         LIMIT 20`,
+        [esp]
+      )
+    ));
+    esps.forEach((esp, idx) => {
+      const rows = (lists[idx] || []).slice().reverse();
+      agrupado[esp] = rows.map(r => {
+        let meta = {};
+        try { meta = JSON.parse(r.meta_json || '{}'); } catch (_) {}
+        return {
+          id: Number(r.id),
+          role: r.role === 'user' ? 'user' : 'assistant',
+          text: r.mensagem || '',
+          numeros_base: Array.isArray(meta.numeros_base) ? meta.numeros_base : [],
+          proximos_passos: Array.isArray(meta.proximos_passos) ? meta.proximos_passos : [],
+          texto_pronto: meta.texto_pronto || '',
+          criado_em: r.criado_em || null
+        };
+      });
+    });
+  } catch (_) {}
+  return agrupado;
 }
 
 /**
@@ -225,22 +301,25 @@ async function obterDashboardInsights(req, res) {
 
     const periodo = String((req.query && req.query.periodo) || '30d').toLowerCase();
 
-    const [metricas, ultimoPeriodoRow, ultimoGeralRow, histRows] = await Promise.all([
+    const [metricas, ultimoPeriodoIaRow, ultimoGeralIaRow, ultimoFallbackRow, histRows, conversas, memoriaNegocio] = await Promise.all([
       coletarMetricasNegocio(db, { periodo }),
       db.queryOne(
-        `SELECT * FROM insights_relatorios WHERE periodo = ? ORDER BY id DESC LIMIT 1`,
+        `SELECT * FROM insights_relatorios WHERE periodo = ? AND modelo_utilizado != 'analise-local-estruturada' ORDER BY id DESC LIMIT 1`,
         [periodo]
       ),
+      db.queryOne(`SELECT * FROM insights_relatorios WHERE modelo_utilizado != 'analise-local-estruturada' ORDER BY id DESC LIMIT 1`),
       db.queryOne(`SELECT * FROM insights_relatorios ORDER BY id DESC LIMIT 1`),
       db.query(
         `SELECT id, periodo, data_inicio, data_fim, criado_em, analise_json
          FROM insights_relatorios
          ORDER BY id DESC
          LIMIT 6`
-      )
+      ),
+      carregarConversasAgrupadas(db),
+      carregarMemoriaNegocio(db)
     ]);
 
-    const ultimoRelatorio = formatarRelatorioRow(ultimoPeriodoRow || ultimoGeralRow);
+    const ultimoRelatorio = formatarRelatorioRow(ultimoPeriodoIaRow || ultimoGeralIaRow || ultimoFallbackRow);
 
     const historico = (histRows || []).map(h => {
       let nota = null;
@@ -265,7 +344,10 @@ async function obterDashboardInsights(req, res) {
       success: true,
       metricas,
       ultimo_relatorio: ultimoRelatorio,
-      historico_relatorios: historico
+      historico_relatorios: historico,
+      conversas,
+      memoria_negocio: memoriaNegocio,
+      diagnostico_ia: obterDiagnosticoIa()
     });
   } catch (error) {
     console.error('❌ Erro no dashboard de Insights:', error);
@@ -292,8 +374,20 @@ async function gerarRelatorioInsights(req, res) {
     await ensureInsightsTables(db);
 
     const { periodo = '30d' } = req.body || {};
-    const metricas = await coletarMetricasNegocio(db, { periodo });
-    const { analise, modelo_utilizado } = await gerarAnaliseEstrategica(metricas);
+    const [metricas, memoriaNegocio] = await Promise.all([
+      coletarMetricasNegocio(db, { periodo }),
+      carregarMemoriaNegocio(db)
+    ]);
+    const aiResult = await gerarAnaliseEstrategica(metricas, { memoriaNegocio });
+    if (!aiResult.success || !aiResult.analise) {
+      return res.json(503, {
+        success: false,
+        gerado_por_ia: false,
+        message: 'Não foi possível gerar a análise em tempo real agora. Aguarde alguns instantes e tente novamente.',
+        erro_detalhe: aiResult.erro_detalhe || '',
+        diagnostico_ia: obterDiagnosticoIa()
+      });
+    }
 
     const ins = await db.execute(
       `INSERT INTO insights_relatorios (periodo, data_inicio, data_fim, metricas_json, analise_json, modelo_utilizado)
@@ -303,17 +397,19 @@ async function gerarRelatorioInsights(req, res) {
         metricas.data_inicio,
         metricas.data_fim,
         JSON.stringify(metricas),
-        JSON.stringify(analise),
-        modelo_utilizado || ''
+        JSON.stringify(aiResult.analise),
+        aiResult.modelo_utilizado || ''
       ]
     );
 
     const savedRow = await db.queryOne('SELECT * FROM insights_relatorios WHERE id = ?', [Number(ins.lastInsertRowid)]);
     return res.json(200, {
       success: true,
+      gerado_por_ia: true,
+      modelo_utilizado: aiResult.modelo_utilizado || '',
       metricas,
       relatorio: formatarRelatorioRow(savedRow),
-      message: 'Análise estratégica gerada com os dados atualizados.'
+      message: 'Análise estratégica concluída em tempo real com os dados atualizados.'
     });
   } catch (error) {
     console.error('❌ Erro ao gerar relatório de Insights:', error);
@@ -350,24 +446,55 @@ async function perguntarInsights(req, res) {
     const db = getDb();
     await ensureInsightsTables(db);
 
-    const metricas = await coletarMetricasNegocio(db, { periodo });
-    let pesquisaMercado = null;
-    if (cleanEspecialista === 'marketing') {
-      const ultimaPesquisa = await db.queryOne(
-        `SELECT * FROM insights_pesquisas_mercado WHERE contexto = 'marketing' ORDER BY id DESC LIMIT 1`
-      );
-      pesquisaMercado = ultimaPesquisa ? formatarPesquisaMercadoRow(ultimaPesquisa, true) : null;
-    }
+    const [metricas, convDbRows, memoriaNegocio, ultimaPesquisa] = await Promise.all([
+      coletarMetricasNegocio(db, { periodo }),
+      db.query(
+        `SELECT role, mensagem FROM insights_conversas WHERE especialista = ? ORDER BY id DESC LIMIT 10`,
+        [cleanEspecialista]
+      ),
+      carregarMemoriaNegocio(db),
+      cleanEspecialista === 'marketing'
+        ? db.queryOne(`SELECT * FROM insights_pesquisas_mercado WHERE contexto = 'marketing' ORDER BY id DESC LIMIT 1`)
+        : Promise.resolve(null)
+    ]);
+
+    const histDb = (convDbRows || []).slice().reverse().map(r => ({ role: r.role, text: r.mensagem }));
+    const histCombinado = histDb.length ? histDb : (Array.isArray(historico) ? historico : []);
+    const pesquisaMercado = ultimaPesquisa ? formatarPesquisaMercadoRow(ultimaPesquisa, true) : null;
+
     const resposta = await responderPerguntaEstrategica(metricas, cleanPergunta, {
       especialista: cleanEspecialista,
-      historico,
-      pesquisaMercado
+      historico: histCombinado,
+      pesquisaMercado,
+      memoriaNegocio
     });
+
+    if (resposta.gerado_por_ia) {
+      await db.execute(
+        `INSERT INTO insights_conversas (especialista, role, mensagem, meta_json) VALUES (?, 'user', ?, '{}')`,
+        [cleanEspecialista, cleanPergunta]
+      );
+      await db.execute(
+        `INSERT INTO insights_conversas (especialista, role, mensagem, meta_json) VALUES (?, 'assistant', ?, ?)`,
+        [
+          cleanEspecialista,
+          resposta.resposta_direta || '',
+          JSON.stringify({
+            numeros_base: resposta.numeros_base || [],
+            proximos_passos: resposta.proximos_passos || [],
+            texto_pronto: resposta.texto_pronto || ''
+          })
+        ]
+      );
+    }
 
     return res.json(200, {
       success: true,
       periodo: metricas.periodo,
       especialista: cleanEspecialista,
+      gerado_por_ia: Boolean(resposta.gerado_por_ia),
+      modelo_utilizado: resposta.modelo_utilizado || '',
+      diagnostico_ia: obterDiagnosticoIa(),
       resposta: {
         fala_curta_balao: resposta.fala_curta_balao || '',
         resposta_direta: resposta.resposta_direta || '',
@@ -449,7 +576,10 @@ async function gerarCampanhaTrafego(req, res) {
       forcar_pesquisa = false
     } = req.body || {};
 
-    const metricas = await coletarMetricasNegocio(db, { periodo });
+    const [metricas, memoriaNegocio] = await Promise.all([
+      coletarMetricasNegocio(db, { periodo }),
+      carregarMemoriaNegocio(db)
+    ]);
     const pesquisaMercado = await executarPesquisaMercadoRafael(db, metricas, {
       foco,
       observacao,
@@ -461,7 +591,8 @@ async function gerarCampanhaTrafego(req, res) {
       plataforma,
       duracao_dias,
       observacao,
-      pesquisaMercado
+      pesquisaMercado,
+      memoriaNegocio
     });
 
     const checklist = Array.isArray(plano.checklist_execucao) ? plano.checklist_execucao : [];
@@ -574,7 +705,8 @@ async function gerarPropostaEscalaBruno(req, res) {
     await ensureInsightsTables(db);
 
     const { data_inicio, media_alvo = 3.5, instrucoes = '' } = req.body || {};
-    const proposta = await elaborarEscalaInteligente(db, { data_inicio, media_alvo, instrucoes });
+    const memoriaNegocio = await carregarMemoriaNegocio(db);
+    const proposta = await elaborarEscalaInteligente(db, { data_inicio, media_alvo, instrucoes, memoriaNegocio });
 
     return res.json(200, {
       success: true,
@@ -724,12 +856,112 @@ async function executarPesquisaMercadoEndpoint(req, res) {
   }
 }
 
+/**
+ * POST /api/admin/insights/conversas/limpar
+ */
+async function limparConversaInsights(req, res) {
+  try {
+    if (!(await exigirSenhaInsights(req, res))) return;
+    const db = getDb();
+    await ensureInsightsTables(db);
+    const { especialista } = req.body || {};
+    const valid = new Set(['geral', 'financeiro', 'marketing', 'operacao']);
+    if (especialista && valid.has(String(especialista).toLowerCase())) {
+      await db.execute(`DELETE FROM insights_conversas WHERE especialista = ?`, [String(especialista).toLowerCase()]);
+    } else {
+      await db.execute(`DELETE FROM insights_conversas`);
+    }
+    return res.json(200, { success: true, message: 'Histórico de conversa limpo.' });
+  } catch (error) {
+    return res.json(500, { success: false, message: 'Erro ao limpar conversa.', error: error.message });
+  }
+}
+
+/**
+ * GET /api/admin/insights/memoria
+ */
+async function listarMemoriaNegocio(req, res) {
+  try {
+    if (!(await exigirSenhaInsights(req, res))) return;
+    const db = getDb();
+    await ensureInsightsTables(db);
+    const itens = await carregarMemoriaNegocio(db);
+    return res.json(200, { success: true, memoria: itens });
+  } catch (error) {
+    return res.json(500, { success: false, message: 'Erro ao listar fatos operacionais.', error: error.message });
+  }
+}
+
+/**
+ * POST /api/admin/insights/memoria/salvar
+ */
+async function salvarMemoriaNegocio(req, res) {
+  try {
+    if (!(await exigirSenhaInsights(req, res))) return;
+    const db = getDb();
+    await ensureInsightsTables(db);
+    const { categoria = 'geral', conteudo } = req.body || {};
+    const cleanConteudo = String(conteudo || '').trim().slice(0, 400);
+    if (cleanConteudo.length < 4) {
+      return res.json(400, { success: false, message: 'Descreva o fato ou regra operacional (mín. 4 caracteres).' });
+    }
+    const catsOk = new Set(['geral', 'financeiro', 'marketing', 'operacao']);
+    const cleanCat = catsOk.has(String(categoria).toLowerCase()) ? String(categoria).toLowerCase() : 'geral';
+    await db.execute(
+      `INSERT INTO insights_memoria_negocio (categoria, conteudo) VALUES (?, ?)`,
+      [cleanCat, cleanConteudo]
+    );
+    const itens = await carregarMemoriaNegocio(db);
+    return res.json(200, { success: true, memoria: itens, message: 'Regra/fato operacional salvo para todos os especialistas.' });
+  } catch (error) {
+    return res.json(500, { success: false, message: 'Erro ao salvar fato operacional.', error: error.message });
+  }
+}
+
+/**
+ * POST /api/admin/insights/memoria/excluir
+ */
+async function excluirMemoriaNegocio(req, res) {
+  try {
+    if (!(await exigirSenhaInsights(req, res))) return;
+    const db = getDb();
+    await ensureInsightsTables(db);
+    const { id } = req.body || {};
+    if (!id) return res.json(400, { success: false, message: 'ID é obrigatório.' });
+    await db.execute(`DELETE FROM insights_memoria_negocio WHERE id = ?`, [Number(id)]);
+    const itens = await carregarMemoriaNegocio(db);
+    return res.json(200, { success: true, memoria: itens, message: 'Fato removido.' });
+  } catch (error) {
+    return res.json(500, { success: false, message: 'Erro ao remover fato.', error: error.message });
+  }
+}
+
+/**
+ * GET /api/admin/insights/diagnostico-ia
+ */
+async function obterDiagnosticoIaEndpoint(req, res) {
+  try {
+    if (!(await exigirSenhaInsights(req, res))) return;
+    return res.json(200, {
+      success: true,
+      diagnostico: obterDiagnosticoIa()
+    });
+  } catch (error) {
+    return res.json(500, { success: false, message: 'Erro ao consultar diagnóstico.', error: error.message });
+  }
+}
+
 module.exports = {
   ensureInsightsTables,
   verificarSenhaInsights,
   obterDashboardInsights,
   gerarRelatorioInsights,
   perguntarInsights,
+  limparConversaInsights,
+  listarMemoriaNegocio,
+  salvarMemoriaNegocio,
+  excluirMemoriaNegocio,
+  obterDiagnosticoIaEndpoint,
   obterPesquisaMercadoRafael,
   executarPesquisaMercadoEndpoint,
   listarCampanhasTrafego,

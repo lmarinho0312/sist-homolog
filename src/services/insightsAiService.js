@@ -44,22 +44,57 @@ function obterIntervaloPeriodo(periodo = '30d') {
   return { periodo: '30d', label: 'Últimos 30 dias', data_inicio: somarDiasIso(hoje, -29), data_fim: hoje };
 }
 
+const MODELOS_LEGADOS_INVALIDOS = /^gemini-3\.[68]-flash$/i;
+
+const ultimoDiagnosticoIa = {
+  ultimo_sucesso_em: null,
+  ultimo_modelo_ok: '',
+  ultimo_erro: ''
+};
+
 function montarListaModelos() {
-  const principal = String(config.GEMINI_MODEL || 'gemini-3.8-flash').trim();
-  const fallbacks = String(config.GEMINI_FALLBACK_MODELS || 'gemini-3.8-flash,gemini-3.6-flash,gemini-2.5-flash')
+  const principalRaw = String(config.GEMINI_MODEL || 'gemini-2.5-flash').trim();
+  const fallbacksRaw = String(config.GEMINI_FALLBACK_MODELS || 'gemini-2.5-flash,gemini-2.5-flash-lite,gemini-2.0-flash')
     .split(',')
     .map(s => s.trim())
     .filter(Boolean);
 
+  const candidatos = [
+    principalRaw,
+    ...fallbacksRaw,
+    'gemini-2.5-flash',
+    'gemini-2.5-flash-lite',
+    'gemini-2.0-flash'
+  ];
+
   const vistos = new Set();
   const lista = [];
-  for (const m of [principal, ...fallbacks]) {
-    if (m && !vistos.has(m)) {
+  for (const m of candidatos) {
+    if (m && !MODELOS_LEGADOS_INVALIDOS.test(m) && !vistos.has(m)) {
       vistos.add(m);
       lista.push(m);
     }
   }
-  return lista.length ? lista : ['gemini-3.8-flash'];
+  return lista.length ? lista : ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+}
+
+function obterDiagnosticoIa() {
+  return {
+    chave_configurada: Boolean(String(config.GEMINI_API_KEY || '').trim()),
+    modelos_ativos: montarListaModelos(),
+    ultimo_modelo_ok: ultimoDiagnosticoIa.ultimo_modelo_ok || '',
+    ultimo_sucesso_em: ultimoDiagnosticoIa.ultimo_sucesso_em || null,
+    ultimo_erro: ultimoDiagnosticoIa.ultimo_erro || ''
+  };
+}
+
+function extrairTextoRespostaGemini(bodyJson) {
+  const parts = bodyJson?.candidates?.[0]?.content?.parts || [];
+  return parts
+    .filter(p => p && !p.thought && typeof p.text === 'string')
+    .map(p => p.text)
+    .join('\n')
+    .trim();
 }
 
 function parseJsonRespostaGemini(text) {
@@ -69,7 +104,16 @@ function parseJsonRespostaGemini(text) {
     .replace(/^```\s*/i, '')
     .replace(/```\s*$/i, '')
     .trim();
-  return JSON.parse(cleaned);
+  try {
+    return JSON.parse(cleaned);
+  } catch (err) {
+    const firstBrace = cleaned.indexOf('{');
+    const lastBrace = cleaned.lastIndexOf('}');
+    if (firstBrace >= 0 && lastBrace > firstBrace) {
+      return JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
+    }
+    throw err;
+  }
 }
 
 function round2(n) {
@@ -577,23 +621,31 @@ async function coletarMetricasNegocio(db, { periodo = '30d' } = {}) {
 /**
  * Executa chamada segura ao Gemini REST API usando a cadeia gratuita configurada.
  */
-async function chamarGeminiJson({ prompt, temperature = 0.35, timeoutMs = 24000 }) {
+async function chamarGeminiJson({ prompt, temperature = 0.35, timeoutMs = 16000, thinkingBudget = 0 }) {
   const apiKey = String(config.GEMINI_API_KEY || '').trim();
   if (!apiKey) {
-    return { success: false, ai_not_configured: true };
+    ultimoDiagnosticoIa.ultimo_erro = 'Chave GEMINI_API_KEY ausente no ambiente';
+    return { success: false, ai_not_configured: true, erro_detalhe: 'GEMINI_API_KEY não configurada no servidor', tentativas: [] };
   }
 
   const modelos = montarListaModelos();
-  const payload = JSON.stringify({
-    contents: [{ role: 'user', parts: [{ text: String(prompt) }] }],
-    generationConfig: {
-      temperature,
-      responseMimeType: 'application/json'
-    }
-  });
+  const tentativas = [];
 
   for (let i = 0; i < modelos.length; i++) {
     const model = modelos[i];
+    const generationConfig = {
+      temperature,
+      responseMimeType: 'application/json'
+    };
+    if (/^gemini-2\.5-/i.test(model) && thinkingBudget !== null && thinkingBudget !== undefined) {
+      generationConfig.thinkingConfig = { thinkingBudget: Number(thinkingBudget) };
+    }
+
+    const payload = JSON.stringify({
+      contents: [{ role: 'user', parts: [{ text: String(prompt) }] }],
+      generationConfig
+    });
+
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -612,43 +664,72 @@ async function chamarGeminiJson({ prompt, temperature = 0.35, timeoutMs = 24000 
       clearTimeout(timer);
 
       if (res.ok) {
-        const rawText = bodyJson?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        const rawText = extrairTextoRespostaGemini(bodyJson);
         if (rawText) {
-          const parsed = parseJsonRespostaGemini(rawText);
-          return { success: true, data: parsed, modelo_utilizado: model };
+          try {
+            const parsed = parseJsonRespostaGemini(rawText);
+            ultimoDiagnosticoIa.ultimo_sucesso_em = new Date().toISOString();
+            ultimoDiagnosticoIa.ultimo_modelo_ok = model;
+            ultimoDiagnosticoIa.ultimo_erro = '';
+            return { success: true, data: parsed, modelo_utilizado: model, tentativas };
+          } catch (parseErr) {
+            const msgParse = `JSON inválido (${parseErr.message})`;
+            tentativas.push({ model, status: res.status, erro: msgParse });
+            console.warn(`[InsightsAI] ${model} retornou JSON inválido:`, msgParse);
+            continue;
+          }
         }
+        tentativas.push({ model, status: res.status, erro: 'Resposta vazia' });
+        console.warn(`[InsightsAI] ${model} retornou resposta vazia`);
+        continue;
       }
 
-      if (res.status === 400 || res.status === 401 || res.status === 403) {
+      const apiMsg = String(bodyJson?.error?.message || `HTTP ${res.status}`).slice(0, 180);
+      tentativas.push({ model, status: res.status, erro: apiMsg });
+      console.warn(`[InsightsAI] ${model} falhou (HTTP ${res.status}): ${apiMsg}`);
+
+      if (res.status === 401 || res.status === 403) {
         break;
       }
-    } catch (_) {
+    } catch (err) {
       clearTimeout(timer);
+      const errTxt = err && err.name === 'AbortError' ? `Timeout (${timeoutMs}ms)` : String((err && err.message) || 'Erro de rede').slice(0, 150);
+      tentativas.push({ model, status: 0, erro: errTxt });
+      console.warn(`[InsightsAI] ${model} exceção:`, errTxt);
     }
   }
 
-  return { success: false };
+  const erroResumo = tentativas.map(t => `${t.model}: ${t.erro}`).join(' | ') || 'Falha desconhecida ao consultar modelo';
+  ultimoDiagnosticoIa.ultimo_erro = erroResumo.slice(0, 320);
+  return { success: false, erro_detalhe: erroResumo, tentativas };
 }
 
 /**
  * Executa chamada ao Gemini REST API com Google Search Grounding em tempo real.
  * Nota: a API v1beta rejeita responseMimeType='application/json' junto com tools=[{ google_search: {} }].
  */
-async function chamarGeminiPesquisaWeb({ prompt, temperature = 0.25, timeoutMs = 28000 }) {
+async function chamarGeminiPesquisaWeb({ prompt, temperature = 0.25, timeoutMs = 20000 }) {
   const apiKey = String(config.GEMINI_API_KEY || '').trim();
   if (!apiKey) {
-    return { success: false, ai_not_configured: true, fontes: [], consultas: [], pesquisa_web_ativa: false };
+    return { success: false, ai_not_configured: true, fontes: [], consultas: [], pesquisa_web_ativa: false, tentativas: [] };
   }
 
   const modelos = montarListaModelos();
-  const payload = JSON.stringify({
-    contents: [{ role: 'user', parts: [{ text: String(prompt) }] }],
-    tools: [{ google_search: {} }],
-    generationConfig: { temperature }
-  });
+  const tentativas = [];
 
   for (let i = 0; i < modelos.length; i++) {
     const model = modelos[i];
+    const generationConfig = { temperature };
+    if (/^gemini-2\.5-/i.test(model)) {
+      generationConfig.thinkingConfig = { thinkingBudget: 0 };
+    }
+
+    const payload = JSON.stringify({
+      contents: [{ role: 'user', parts: [{ text: String(prompt) }] }],
+      tools: [{ google_search: {} }],
+      generationConfig
+    });
+
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -668,8 +749,7 @@ async function chamarGeminiPesquisaWeb({ prompt, temperature = 0.25, timeoutMs =
 
       if (res.ok) {
         const candidate = bodyJson?.candidates?.[0] || {};
-        const parts = candidate?.content?.parts || [];
-        const rawText = parts.map(p => (p && p.text) || '').join('\n').trim();
+        const rawText = extrairTextoRespostaGemini(bodyJson);
         const gm = candidate?.groundingMetadata || {};
         const consultas = Array.isArray(gm.webSearchQueries)
           ? gm.webSearchQueries.map(q => String(q || '').trim()).filter(Boolean).slice(0, 8)
@@ -692,28 +772,40 @@ async function chamarGeminiPesquisaWeb({ prompt, temperature = 0.25, timeoutMs =
             parsed = null;
           }
           if (parsed && typeof parsed === 'object') {
+            ultimoDiagnosticoIa.ultimo_sucesso_em = new Date().toISOString();
+            ultimoDiagnosticoIa.ultimo_modelo_ok = model;
             return {
               success: true,
               data: parsed,
               fontes,
               consultas,
               pesquisa_web_ativa: fontes.length > 0 || consultas.length > 0,
-              modelo_utilizado: model
+              modelo_utilizado: model,
+              tentativas
             };
           }
         }
+        tentativas.push({ model, status: res.status, erro: 'JSON ausente/inválido na pesquisa' });
+        continue;
       }
+
+      const apiMsg = String(bodyJson?.error?.message || `HTTP ${res.status}`).slice(0, 160);
+      tentativas.push({ model, status: res.status, erro: apiMsg });
+      console.warn(`[InsightsSearch] ${model} falhou (HTTP ${res.status}): ${apiMsg}`);
 
       if (res.status === 401 || res.status === 403) {
         break;
       }
       // Para 400/404 em modelo específico com google_search, continua tentando o próximo modelo da cadeia
-    } catch (_) {
+    } catch (err) {
       clearTimeout(timer);
+      const errTxt = err && err.name === 'AbortError' ? `Timeout (${timeoutMs}ms)` : String((err && err.message) || 'Erro de rede').slice(0, 140);
+      tentativas.push({ model, status: 0, erro: errTxt });
+      console.warn(`[InsightsSearch] ${model} exceção:`, errTxt);
     }
   }
 
-  return { success: false, fontes: [], consultas: [], pesquisa_web_ativa: false };
+  return { success: false, fontes: [], consultas: [], pesquisa_web_ativa: false, tentativas };
 }
 
 function formatarPesquisaMercadoRow(row, reaproveitada = false) {
@@ -1023,7 +1115,19 @@ function gerarAnaliseFallback(metricas) {
 /**
  * Gera análise executiva dividida em Visão Geral, Financeiro, Marketing e Operação/Equipe.
  */
-async function gerarAnaliseEstrategica(metricas) {
+function formatarMemoriaBloco(memoriaNegocio) {
+  if (!Array.isArray(memoriaNegocio) || !memoriaNegocio.length) return '';
+  const itens = memoriaNegocio
+    .slice(0, 30)
+    .map(m => `- [${String(m.categoria || 'geral').toUpperCase()}] ${String(m.conteudo || '').trim()}`)
+    .filter(s => s.length > 8);
+  return itens.length
+    ? `\n\nMEMÓRIA OPERACIONAL E REGRAS FIXAS INFORMADAS PELOS SÓCIOS:\n${itens.join('\n')}`
+    : '';
+}
+
+async function gerarAnaliseEstrategica(metricas, { memoriaNegocio = [] } = {}) {
+  const memBloco = formatarMemoriaBloco(memoriaNegocio);
   const prompt = `Você é o Diretor Estratégico e CFO de uma churrascaria/steakhouse com operação forte de delivery ("Ao Ponto Carnes", Teresópolis/RJ).
 Analise EXCLUSIVAMENTE os dados reais consolidados abaixo e gere um diagnóstico prático, direto, acionável e focado em LUCRATIVIDADE, MARKETING e GESTÃO EFICIENTE para os sócios.
 
@@ -1070,7 +1174,7 @@ Regras rigorosas:
         "objetivo": "Meta clara",
         "quando_rodar": "Dia e horário recomendados",
         "oferta": "Mecânica da promoção sem destruir margem",
-        "texto_pronto_whatsapp_insta": "Texto pronto em português natural para copiar e postar"
+        "texto_pronto_whatsapp_insta": "Resumo objetivo do anúncio ou recomendação tática"
       }
     ]
   },
@@ -1083,11 +1187,13 @@ Regras rigorosas:
 }
 
 DADOS REAIS CONSOLIDADOS DO PERÍODO (${metricas.periodo_label}: ${metricas.data_inicio} a ${metricas.data_fim}):
-${JSON.stringify(metricas)}`;
+${JSON.stringify(metricas)}${memBloco}`;
 
-  const aiRes = await chamarGeminiJson({ prompt, temperature: 0.35, timeoutMs: 24000 });
+  const aiRes = await chamarGeminiJson({ prompt, temperature: 0.35, timeoutMs: 22000, thinkingBudget: 512 });
   if (aiRes.success && aiRes.data && aiRes.data.saude_geral) {
     return {
+      success: true,
+      gerado_por_ia: true,
       analise: {
         gerado_por_ia: true,
         ...aiRes.data
@@ -1097,8 +1203,10 @@ ${JSON.stringify(metricas)}`;
   }
 
   return {
-    analise: gerarAnaliseFallback(metricas),
-    modelo_utilizado: 'analise-local-estruturada'
+    success: false,
+    gerado_por_ia: false,
+    erro_detalhe: aiRes.erro_detalhe || 'Modelo em tempo real indisponível no momento.',
+    tentativas: aiRes.tentativas || []
   };
 }
 
@@ -1132,10 +1240,10 @@ const ESPECIALISTAS_CONFIG = {
 function limparHistoricoChat(historico) {
   if (!Array.isArray(historico)) return [];
   return historico
-    .slice(-6)
+    .slice(-10)
     .map(m => ({
       role: m && m.role === 'user' ? 'Sócio' : 'Especialista',
-      text: String((m && m.text) || '').trim().slice(0, 600)
+      text: String((m && (m.text || m.mensagem)) || '').trim().slice(0, 700)
     }))
     .filter(m => m.text.length > 0);
 }
@@ -1143,39 +1251,41 @@ function limparHistoricoChat(historico) {
 /**
  * Responde pergunta livre ou conversa em múltiplos turnos com o especialista do Escritório Virtual.
  */
-async function responderPerguntaEstrategica(metricas, pergunta, { especialista = 'geral', historico = [], pesquisaMercado = null } = {}) {
+async function responderPerguntaEstrategica(metricas, pergunta, { especialista = 'geral', historico = [], pesquisaMercado = null, memoriaNegocio = [] } = {}) {
   const cleanPergunta = String(pergunta || '').trim();
   const cleanEsp = ESPECIALISTAS_CONFIG[especialista] ? especialista : 'geral';
   const persona = ESPECIALISTAS_CONFIG[cleanEsp];
   const hist = limparHistoricoChat(historico);
+  const memBloco = formatarMemoriaBloco(memoriaNegocio);
 
   const histBloco = hist.length
-    ? `\nHISTÓRICO RECENTE DA CONVERSA NO ESCRITÓRIO:\n${hist.map(h => `- ${h.role}: ${h.text}`).join('\n')}\n`
+    ? `\nHISTÓRICO CONTÍNUO DA CONVERSA NO ESCRITÓRIO (mantenha consistência com o que já foi tratado):\n${hist.map(h => `- ${h.role}: ${h.text}`).join('\n')}\n`
     : '';
 
   const prompt = `Você é ${persona.nome}, ${persona.cargo} da churrascaria e steakhouse Ao Ponto Carnes (Teresópolis/RJ).
-Estamos em uma reunião prática no escritório com os donos. Responda diretamente como ${persona.nome}, focando especialmente em: ${persona.foco}.
-Baseie-se EXCLUSIVAMENTE nos dados reais fornecidos abaixo. Seja direto, prático, humano, natural, focado em resultado e NÃO use emojis.
+Estamos em uma reunião prática no escritório com os donos. Responda diretamente e de forma específica à PERGUNTA ATUAL DO SÓCIO como ${persona.nome}, focando especialmente em: ${persona.foco}.
+Baseie-se EXCLUSIVAMENTE nos dados reais, na memória fixa e no histórico abaixo. NÃO dê respostas genéricas repetitivas — vá direto ao ponto da pergunta atual. Não use emojis.
 NUNCA invente números, custos, pratos, bairros ou estatísticas fora do JSON abaixo. Se um dado estiver zerado ou não existir no sistema, diga claramente ao sócio o que falta registrar ou informar.
 
 Retorne APENAS JSON válido neste formato exato:
 {
   "fala_curta_balao": "Frase bem curta (máx 75 caracteres) resumindo sua conclusão para aparecer no balão do personagem.",
-  "resposta_direta": "Resposta clara, direta e conversacional como um especialista na frente do sócio, citando valores reais em R$ e % (1 a 3 parágrafos curtos).",
+  "resposta_direta": "Resposta clara, direta, consciente do histórico e específica para a pergunta do sócio, citando valores reais em R$ e % (1 a 3 parágrafos curtos).",
   "numeros_base": ["dado real 1 citado", "dado real 2 citado"],
   "proximos_passos": ["ação prática 1", "ação prática 2"],
   "texto_pronto": "Opcional: somente se o sócio pedir um aviso/briefing pronto (ex: comunicado interno de escala ou resumo de campanha); para Rafael, NÃO entregue textinho solto de WhatsApp — priorize estrutura de tráfego pago; caso contrário, retorne string vazia"
 }
-${histBloco}
+${histBloco}${memBloco}
 PERGUNTA ATUAL DO SÓCIO:
 "${cleanPergunta}"
 
 DADOS REAIS DO NEGÓCIO (${metricas.periodo_label}):
 ${JSON.stringify(metricas)}${cleanEsp === 'marketing' && pesquisaMercado ? `\n\nPESQUISA DE MERCADO RECENTE (MODO WEB: ${pesquisaMercado.pesquisa_web_ativa ? 'ATIVA' : 'DADOS INTERNOS'}):\n${JSON.stringify({ resumo: pesquisaMercado.resumo, descobertas: pesquisaMercado.descobertas, oportunidades_campanha: pesquisaMercado.oportunidades_campanha, consultas: pesquisaMercado.consultas })}` : ''}`;
 
-  const aiRes = await chamarGeminiJson({ prompt, temperature: 0.35, timeoutMs: 22000 });
+  const aiRes = await chamarGeminiJson({ prompt, temperature: 0.35, timeoutMs: 16000, thinkingBudget: 0 });
   if (aiRes.success && aiRes.data && aiRes.data.resposta_direta) {
     return {
+      gerado_por_ia: true,
       fala_curta_balao: String(aiRes.data.fala_curta_balao || '').trim().slice(0, 90),
       resposta_direta: String(aiRes.data.resposta_direta || '').trim(),
       numeros_base: Array.isArray(aiRes.data.numeros_base) ? aiRes.data.numeros_base : [],
@@ -1185,84 +1295,29 @@ ${JSON.stringify(metricas)}${cleanEsp === 'marketing' && pesquisaMercado ? `\n\n
     };
   }
 
-  // Fallback estruturado por especialista com dados reais
+  // Transparência honesta: nunca simular resposta genérica como se fosse raciocínio ao vivo
   const v = metricas.vendas || {};
   const f = metricas.financeiro || {};
   const luc = metricas.lucratividade || {};
   const eq = metricas.equipe || {};
-  const comp = metricas.compras || {};
   const escSem = eq.escala_semana_atual || {};
-
-  if (cleanEsp === 'financeiro') {
-    return {
-      fala_curta_balao: f.atrasado_qtd > 0
-        ? `${f.atrasado_qtd} conta(s) atrasada(s): ${formatBrl(f.atrasado_total)}`
-        : `Resultado est.: ${formatBrl(luc.resultado_operacional_estimado)}`,
-      resposta_direta: `Pelos dados lançados no sistema em ${metricas.periodo_label}: o faturamento mapeado é de ${formatBrl(v.faturamento_bruto)} contra ${formatBrl(luc.custo_total_mapeado)} em custos registrados (boletos ${formatBrl(luc.custo_boletos_fornecedores)}, motoboys ${formatBrl(luc.custo_entregas_motoboys)} e diárias ${formatBrl(luc.custo_equipe_diarias)}). Se houver custos fixos pagos fora dos boletos (como aluguel, retirada de sócios ou CMV avulso em dinheiro), me informe o valor para eu fechar a margem líquida exata.`,
-      numeros_base: [
-        `Resultado operacional est.: ${formatBrl(luc.resultado_operacional_estimado)}`,
-        `Boletos em atraso: ${formatBrl(f.atrasado_total)} (${f.atrasado_qtd || 0})`,
-        `Vencendo em 7 dias: ${formatBrl(f.vencendo_7d_total)}`,
-        `A pagar à equipe (diárias pendentes): ${formatBrl(eq.a_pagar_geral_equipe)}`
-      ],
-      proximos_passos: [
-        'Conferir se todos os boletos de insumos e contas fixas estão lançados no /gestao.',
-        'Garantir reserva de caixa para a folha da semana atual (' + formatBrl(escSem.custo_previsto_semana || 0) + ').'
-      ],
-      texto_pronto: ''
-    };
-  }
-
-  if (cleanEsp === 'marketing') {
-    const diasOrd = [...(v.por_dia_semana || [])].sort((a, b) => a.pedidos - b.pedidos);
-    const diaFraco = diasOrd[0] || { dia: 'Terça', pedidos: 0 };
-    return {
-      fala_curta_balao: `Tráfego pago focado em ${diaFraco.dia} e CardápioWeb!`,
-      resposta_direta: `Em ${metricas.periodo_label}, tivemos ${v.total_pedidos} pedidos (ticket médio ${formatBrl(v.ticket_medio)}) com comissão estimada de ${formatBrl(v.comissao_marketplaces_estimada)} paga aos apps. Em vez de depender só de disparo manual, devemos rodar uma campanha de Tráfego Pago local em Teresópolis focada em ${diaFraco.dia} (${diaFraco.pedidos} pedidos) levando direto para o CardápioWeb. Você pode gerar e acompanhar essa campanha completa aqui ao lado na Pasta da Mesa.`,
-      numeros_base: [
-        `Ticket médio: ${formatBrl(v.ticket_medio)}`,
-        `Comissão estimada iFood/99: ${formatBrl(v.comissao_marketplaces_estimada)}`,
-        `Dia mais fraco para acelerar: ${diaFraco.dia} (${diaFraco.pedidos} pedidos)`
-      ],
-      proximos_passos: [
-        'Acionar o Subagente de Tráfego na Pasta da Mesa ao lado para gerar o plano com criativos e segmentação.',
-        'Configurar anúncio para rodar apenas na janela de 16h30 às 21h30 nos bairros de maior giro.'
-      ],
-      texto_pronto: ''
-    };
-  }
-
-  if (cleanEsp === 'operacao') {
-    return {
-      fala_curta_balao: `Semana: ${escSem.total_alocacoes || 0} turnos | ${escSem.func_confirmados || 0} conf. func.`,
-      resposta_direta: `Na escala atual (${escSem.data_inicio || ''} a ${escSem.data_fim || ''}), temos ${escSem.total_alocacoes || 0} alocações (média ${escSem.media_por_turno || 0}/turno, custo previsto de ${formatBrl(escSem.custo_previsto_semana || 0)}). Sobre a confirmação da equipe no app /funcionario: ${escSem.func_confirmados || 0} turno(s) confirmados, ${escSem.func_aguardando || 0} aguardando resposta e ${escSem.func_recusados || 0} recusa(s). Você pode usar o botão "Bruno, Elaborar Escala" ao lado para montar e publicar a próxima semana para todos confirmarem.`,
-      numeros_base: [
-        `Escala atual: ${formatBrl(escSem.custo_previsto_semana || 0)} (${escSem.turnos_pagos || 0} turnos pagos)`,
-        `Confirmações equipe: ${escSem.func_confirmados || 0} ok • ${escSem.func_recusados || 0} recusa(s)`,
-        `Insumos em falta: ${comp.itens_em_falta_qtd || 0}`
-      ],
-      proximos_passos: [
-        'Usar "Bruno, Elaborar Escala" na Pasta da Mesa para montar a semana seguinte e publicar no /funcionario.',
-        comp.itens_em_falta_qtd > 0 ? `Repor com urgência: ${comp.itens_em_falta.slice(0, 4).join(', ')}.` : 'Acompanhar recusas de escala em tempo real para cobrir buracos de turno.'
-      ],
-      texto_pronto: ''
-    };
-  }
+  const motivoCurto = aiRes.ai_not_configured
+    ? 'chave da API não configurada no servidor'
+    : 'serviço de raciocínio temporariamente ocupado ou fora do ar';
 
   return {
-    fala_curta_balao: `Faturamento ${formatBrl(v.faturamento_bruto)} | Escala sem.: ${formatBrl(escSem.custo_previsto_semana || 0)}`,
-    resposta_direta: `Consolidando ${metricas.periodo_label}: faturamento mapeado de ${formatBrl(v.faturamento_bruto)} (${v.total_pedidos} pedidos, ticket médio ${formatBrl(v.ticket_medio)}), resultado operacional estimado em ${formatBrl(luc.resultado_operacional_estimado)}, boletos em atraso em ${formatBrl(f.atrasado_total)} e escala semanal prevista em ${formatBrl(escSem.custo_previsto_semana || 0)}. A prioridade número um é proteger margem migrando pedidos para o canal próprio e manter presenças e compras sempre em dia.`,
+    gerado_por_ia: false,
+    erro_ia: aiRes.erro_detalhe || motivoCurto,
+    fala_curta_balao: 'Conexão em tempo real indisponível agora',
+    resposta_direta: `Não foi possível concluir o raciocínio em tempo real com ${persona.nome} agora (${motivoCurto}). Tente enviar novamente em alguns segundos.`,
     numeros_base: [
-      `Faturamento mapeado: ${formatBrl(v.faturamento_bruto)} (${v.total_pedidos} pedidos)`,
-      `Resultado operacional est.: ${formatBrl(luc.resultado_operacional_estimado)}`,
-      `Comissão estimada iFood/99: ${formatBrl(v.comissao_marketplaces_estimada)}`,
+      `Faturamento (${metricas.periodo_label}): ${formatBrl(v.faturamento_bruto)} (${v.total_pedidos || 0} pedidos)`,
+      `Resultado est.: ${formatBrl(luc.resultado_operacional_estimado)} • Boletos atrasados: ${formatBrl(f.atrasado_total)}`,
       `Escala semana atual: ${formatBrl(escSem.custo_previsto_semana || 0)}`
     ],
-    proximos_passos: [
-      'Acionar o Subagente de Tráfego do Rafael para campanha local focada no canal próprio.',
-      'Publicar a próxima escala pelo Bruno para a equipe confirmar no /funcionario.'
-    ],
-    texto_pronto: ''
+    proximos_passos: [],
+    texto_pronto: '',
+    modelo_utilizado: ''
   };
 }
 
@@ -1385,9 +1440,10 @@ function gerarCampanhaTrafegoFallback(metricas, { foco, orcamento_diario, plataf
   };
 }
 
-async function gerarCampanhaTrafegoSubagente(metricas, { foco = 'dia_fraco', orcamento_diario = 35, plataforma = 'Meta Ads (Instagram & Facebook)', duracao_dias = 7, observacao = '', pesquisaMercado = null } = {}) {
+async function gerarCampanhaTrafegoSubagente(metricas, { foco = 'dia_fraco', orcamento_diario = 35, plataforma = 'Meta Ads (Instagram & Facebook)', duracao_dias = 7, observacao = '', pesquisaMercado = null, memoriaNegocio = [] } = {}) {
   const orcDia = Math.max(10, Number(orcamento_diario || 35));
   const dias = Math.max(1, Math.min(30, Number(duracao_dias || 7)));
+  const memBloco = formatarMemoriaBloco(memoriaNegocio);
 
   const prompt = `Você é um Subagente Especialista em Tráfego Pago Local para Restaurantes e Steakhouses (delegado por Rafael, CMO do Ao Ponto Carnes em Teresópolis/RJ).
 Seu objetivo é entregar uma campanha PRONTA PARA EXECUTAR DO PONTO A AO PONTO B na plataforma escolhida, usando EXCLUSIVAMENTE os dados reais internos e a PESQUISA DE MERCADO EM TEMPO REAL abaixo. Não use emojis.
@@ -1448,7 +1504,7 @@ ${JSON.stringify(pesquisaMercado ? {
   descobertas: pesquisaMercado.descobertas || [],
   oportunidades_campanha: pesquisaMercado.oportunidades_campanha || [],
   consultas: pesquisaMercado.consultas || []
-} : { pesquisa_web_ativa: false, resumo: 'Nenhuma pesquisa anexada.' })}
+} : { pesquisa_web_ativa: false, resumo: 'Nenhuma pesquisa anexada.' })}${memBloco}
 
 DADOS REAIS DO NEGÓCIO:
 ${JSON.stringify({
@@ -1465,7 +1521,7 @@ ${JSON.stringify({
   compras_pendentes_urgentes: metricas.compras?.itens_urgentes || []
 })}`;
 
-  const aiRes = await chamarGeminiJson({ prompt, temperature: 0.35, timeoutMs: 22000 });
+  const aiRes = await chamarGeminiJson({ prompt, temperature: 0.35, timeoutMs: 18000, thinkingBudget: 0 });
   if (aiRes.success && aiRes.data && aiRes.data.nome_campanha && Array.isArray(aiRes.data.criativos)) {
     const plan = aiRes.data;
     if (!Array.isArray(plan.checklist_execucao) || !plan.checklist_execucao.length) {
@@ -1552,7 +1608,7 @@ function gerarEscalaDeterministica(diasSemana, funcs, prevTendencyMap, mediaAlvo
   return alocacoes;
 }
 
-async function elaborarEscalaInteligente(db, { data_inicio, media_alvo = 3.5, instrucoes = '' } = {}) {
+async function elaborarEscalaInteligente(db, { data_inicio, media_alvo = 3.5, instrucoes = '', memoriaNegocio = [] } = {}) {
   const hoje = hojeBrasilia();
   const segAtual = obterInicioSemanaSegunda(hoje);
   const segDestino = /^\d{4}-\d{2}-\d{2}$/.test(String(data_inicio || '').trim())
@@ -1660,9 +1716,9 @@ DEMANDA REAL DE PEDIDOS POR DIA DA SEMANA (ÚLTIMOS 30 DIAS):
 ${JSON.stringify(demandaPorDia)}
 
 RECUSAS RECENTES DE FUNCIONÁRIOS (ÚLTIMOS 14 DIAS):
-${JSON.stringify(recusasRows || [])}`;
+${JSON.stringify(recusasRows || [])}${formatarMemoriaBloco(memoriaNegocio)}`;
 
-    const aiRes = await chamarGeminiJson({ prompt, temperature: 0.25, timeoutMs: 24000 });
+    const aiRes = await chamarGeminiJson({ prompt, temperature: 0.25, timeoutMs: 18000, thinkingBudget: 0 });
     if (aiRes.success && aiRes.data && Array.isArray(aiRes.data.alocacoes)) {
       const vistos = new Set();
       for (const a of aiRes.data.alocacoes) {
@@ -1762,6 +1818,9 @@ ${JSON.stringify(recusasRows || [])}`;
 }
 
 module.exports = {
+  montarListaModelos,
+  obterDiagnosticoIa,
+  parseJsonRespostaGemini,
   coletarMetricasNegocio,
   gerarAnaliseEstrategica,
   responderPerguntaEstrategica,

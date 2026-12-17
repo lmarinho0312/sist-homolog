@@ -60,6 +60,7 @@
     trafegoGerando: false,
     pesquisaMercado: null,
     pesquisaRodando: false,
+    memoriaNegocio: [],
     propostaEscalaBruno: null,
     brunoGerando: false,
     brunoPublicando: false,
@@ -345,6 +346,7 @@
 
     state.metricas = data.metricas;
     state.relatorio = data.ultimo_relatorio || null;
+    state.memoriaNegocio = Array.isArray(data.memoria_negocio) ? data.memoria_negocio : [];
 
     await carregarCampanhasTrafego();
 
@@ -360,9 +362,13 @@
         : 'Números reais atualizados — escolha um especialista para conversar';
     }
 
-    // Recriar saudação inicial se chat do especialista ainda estiver vazio
+    // Hidratar conversas persistidas no banco ou criar saudação inicial quando vazia
+    const convBanco = data.conversas || {};
     Object.keys(DESKS).forEach(k => {
-      if (!state.chats[k].length) {
+      const listaDb = Array.isArray(convBanco[k]) ? convBanco[k] : [];
+      if (listaDb.length) {
+        state.chats[k] = listaDb;
+      } else if (!state.chats[k].length) {
         const g = construirSaudacaoInicial(k);
         if (g) state.chats[k].push(g);
       }
@@ -391,7 +397,7 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ periodo: state.periodo })
       });
-      if (res.ok && data.success) {
+      if (res.ok && data.success && data.gerado_por_ia !== false) {
         state.metricas = data.metricas;
         state.relatorio = data.relatorio;
         // Atualiza a mensagem de abertura de cada especialista com o novo diagnóstico
@@ -404,7 +410,7 @@
         renderDeskSwitcher();
         renderActiveDesk();
       } else {
-        toast(data.message || 'Erro ao gerar análise.');
+        toast(data.message || 'Serviço de análise temporariamente indisponível. Tente novamente em instantes.');
       }
     } catch (_) {
       toast('Falha de comunicação ao gerar análise.');
@@ -609,6 +615,35 @@
     logEl.scrollTop = logEl.scrollHeight;
   }
 
+  function renderMemoriaSection(espContext) {
+    const lista = Array.isArray(state.memoriaNegocio) ? state.memoriaNegocio : [];
+    const CAT_LBL = { geral: 'Geral', financeiro: 'Financeiro', marketing: 'Marketing', operacao: 'Operação' };
+    return `
+      <div class="ins-folder-section">
+        <div class="ins-folder-title"><i data-lucide="bookmark"></i><span>Fatos &amp; Regras da Operação (${lista.length})</span></div>
+        <p style="font-size:11.5px; color:#9ca3af; margin:0 0 8px;">Dados fixos salvos aqui (aluguel, CMV, meta ou regras) ficam gravados para toda a diretoria.</p>
+        <form onsubmit="window.InsightsModule.salvarMemoriaUi(event)" style="display:flex; gap:6px; margin-bottom:8px;">
+          <input type="hidden" id="insMemCat" value="${esc(espContext || 'geral')}">
+          <input type="text" id="insMemInput" class="ins-qa-input" style="flex:1; padding:6px 9px; font-size:12px;" maxlength="360" placeholder="Ex: Aluguel da loja R$ 4.800/mês | CMV carne ~38%">
+          <button type="submit" class="btn btn-gold btn-sm" style="padding:6px 10px;">Salvar</button>
+        </form>
+        ${lista.length ? `
+          <div style="display:flex; flex-direction:column; gap:5px; max-height:170px; overflow-y:auto;">
+            ${lista.map(it => `
+              <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px; background:#101218; border:1px solid #262934; border-radius:8px; padding:6px 8px; font-size:11.5px;">
+                <div>
+                  <span style="font-size:10px; font-weight:800; color:#fbbf24; text-transform:uppercase;">${esc(CAT_LBL[it.categoria] || it.categoria)}</span>
+                  <div style="color:#e4e4e7;">${esc(it.conteudo)}</div>
+                </div>
+                <button type="button" class="btn btn-secondary btn-sm" style="padding:2px 6px; font-size:10.5px; color:#f87171;" onclick="window.InsightsModule.excluirMemoriaUi(${it.id})">Remover</button>
+              </div>
+            `).join('')}
+          </div>
+        ` : '<div style="font-size:11.5px; color:#71717a;">Nenhum fato fixo cadastrado ainda.</div>'}
+      </div>
+    `;
+  }
+
   function renderDeskFolder() {
     const folder = document.getElementById('insDeskFolder');
     const m = state.metricas;
@@ -644,6 +679,7 @@
             </div>
           `).join('') : '<p style="font-size:12px; color:#71717a; margin:0;">Sem boletos registrados no período.</p>'}
         </div>
+        ${renderMemoriaSection('financeiro')}
         ${finAi && finAi.acoes_lucratividade && finAi.acoes_lucratividade.length ? `
           <div class="ins-folder-section">
             <div class="ins-folder-title"><i data-lucide="trending-up"></i><span>Ações de Lucro</span></div>
@@ -920,6 +956,7 @@
             `).join('')}
           </div>
         ` : ''}
+        ${renderMemoriaSection('geral')}
         <div class="ins-folder-section">
           <div class="ins-folder-title"><i data-lucide="bar-chart-3"></i><span>Volume por Dia da Semana</span></div>
           ${dias.map(d => `
@@ -976,6 +1013,9 @@
       });
       if (res.ok && data.success && data.resposta) {
         const r = data.resposta;
+        if (data.gerado_por_ia === false) {
+          toast('Serviço em tempo real indisponível no momento.');
+        }
         if (r.fala_curta_balao) state.bubbles[esp] = r.fala_curta_balao;
         state.chats[esp].push({
           role: 'assistant',
@@ -1000,6 +1040,60 @@
       if (state.office) state.office.setThinking(null);
       if (btn) btn.disabled = false;
       renderActiveDesk();
+    }
+  }
+
+  async function limparConversaAtualUi() {
+    const esp = state.especialista;
+    if (!confirm('Limpar o histórico de conversa deste especialista?')) return;
+    const { res, data } = await apiInsights('/api/admin/insights/conversas/limpar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ especialista: esp })
+    });
+    if (res.ok && data.success) {
+      state.chats[esp] = [];
+      const g = construirSaudacaoInicial(esp);
+      if (g) state.chats[esp].push(g);
+      renderActiveDesk();
+      toast('Conversa limpa.');
+    }
+  }
+
+  async function salvarMemoriaUi(e) {
+    if (e) e.preventDefault();
+    const inp = document.getElementById('insMemInput');
+    const cat = document.getElementById('insMemCat')?.value || 'geral';
+    const conteudo = (inp ? inp.value : '').trim();
+    if (conteudo.length < 4) {
+      toast('Escreva um fato ou regra operacional.');
+      return;
+    }
+    const { res, data } = await apiInsights('/api/admin/insights/memoria/salvar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ categoria: cat, conteudo })
+    });
+    if (res.ok && data.success) {
+      state.memoriaNegocio = data.memoria || [];
+      if (inp) inp.value = '';
+      renderDeskFolder();
+      toast(data.message || 'Fato salvo!');
+    } else {
+      toast(data.message || 'Erro ao salvar fato.');
+    }
+  }
+
+  async function excluirMemoriaUi(id) {
+    const { res, data } = await apiInsights('/api/admin/insights/memoria/excluir', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id })
+    });
+    if (res.ok && data.success) {
+      state.memoriaNegocio = data.memoria || [];
+      renderDeskFolder();
+      toast('Fato removido.');
     }
   }
 
@@ -1265,6 +1359,9 @@
     gerarAnalise,
     enviarChip,
     enviarPergunta,
+    limparConversaAtualUi,
+    salvarMemoriaUi,
+    excluirMemoriaUi,
     copiarTextoPronto,
     pesquisarMercadoRafaelUi,
     gerarCampanhaTrafegoUi,

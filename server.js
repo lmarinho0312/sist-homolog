@@ -171,6 +171,11 @@ registerRoute('POST', '/api/admin/insights/verificar-senha', insightsController.
 registerRoute('GET', '/api/admin/insights/dashboard', insightsController.obterDashboardInsights);
 registerRoute('POST', '/api/admin/insights/gerar', insightsController.gerarRelatorioInsights);
 registerRoute('POST', '/api/admin/insights/perguntar', insightsController.perguntarInsights);
+registerRoute('POST', '/api/admin/insights/conversas/limpar', insightsController.limparConversaInsights);
+registerRoute('GET', '/api/admin/insights/memoria', insightsController.listarMemoriaNegocio);
+registerRoute('POST', '/api/admin/insights/memoria/salvar', insightsController.salvarMemoriaNegocio);
+registerRoute('POST', '/api/admin/insights/memoria/excluir', insightsController.excluirMemoriaNegocio);
+registerRoute('GET', '/api/admin/insights/diagnostico-ia', insightsController.obterDiagnosticoIaEndpoint);
 registerRoute('GET', '/api/admin/insights/rafael/pesquisa', insightsController.obterPesquisaMercadoRafael);
 registerRoute('POST', '/api/admin/insights/rafael/pesquisar', insightsController.executarPesquisaMercadoEndpoint);
 registerRoute('GET', '/api/admin/insights/trafego/campanhas', insightsController.listarCampanhasTrafego);
