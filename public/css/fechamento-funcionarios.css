@@ -473,6 +473,87 @@
 .feq-shift-sub { font-size: 10px; font-weight: 700; color: #a1a1aa; }
 .feq-cell-empty-lbl { font-size: 11px; color: #52525b; font-weight: 600; }
 
+.feq-escala-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 108px;
+}
+.feq-shift-chip {
+  border-radius: 8px;
+  border: 1px solid rgba(59, 130, 246, 0.42);
+  background: rgba(59, 130, 246, 0.11);
+  padding: 5px 6px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  transition: all 0.14s ease;
+}
+.feq-shift-chip:hover {
+  border-color: rgba(245, 158, 11, 0.65);
+  background: rgba(245, 158, 11, 0.12);
+}
+.feq-shift-chip.is-confirmado {
+  border-color: rgba(16, 185, 129, 0.48);
+  background: rgba(16, 185, 129, 0.13);
+}
+.feq-shift-chip.is-folga {
+  border-color: rgba(113, 113, 122, 0.35);
+  background: rgba(113, 113, 122, 0.13);
+}
+.feq-shift-chip.is-falta {
+  border-color: rgba(239, 68, 68, 0.45);
+  background: rgba(239, 68, 68, 0.13);
+}
+.feq-shift-obs {
+  font-size: 9.5px;
+  color: #fbbf24;
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.feq-add-turno-mini {
+  border: 1px dashed #2e3340;
+  background: transparent;
+  color: #71717a;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  border-radius: 6px;
+  padding: 3px 6px;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.feq-add-turno-mini:hover {
+  border-color: rgba(245, 158, 11, 0.55);
+  color: #fbbf24;
+}
+.feq-day-cost-badge {
+  display: inline-block;
+  margin-top: 2px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.14);
+  color: #fbbf24;
+  font-size: 10px;
+  font-weight: 800;
+}
+.feq-mob-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 4px 4px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #fbbf24;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
 .feq-avail-mini {
   display: flex;
   gap: 3px;

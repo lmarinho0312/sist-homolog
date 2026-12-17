@@ -319,7 +319,7 @@ CREATE TABLE IF NOT EXISTS funcionarios_escala (
     observacao TEXT DEFAULT '',
     criado_em DATETIME DEFAULT CURRENT_TIMESTAMP,
     atualizado_em DATETIME DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE(funcionario_id, data),
+    UNIQUE(funcionario_id, data, turno),
     FOREIGN KEY (funcionario_id) REFERENCES funcionarios(id) ON DELETE CASCADE
 );
 

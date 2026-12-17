@@ -979,20 +979,33 @@
     const funcs = data.funcionarios || [];
     const alocacoes = data.alocacoes || [];
     const resumoDia = data.resumo_por_dia || {};
+    const rs = data.resumo_semana || {
+      total_alocacoes_ativas: 0,
+      total_turnos_pagos: 0,
+      total_confirmados: 0,
+      total_pendentes_escala: 0,
+      media_pessoas_por_turno: 0,
+      custo_previsto_semana: 0,
+      custo_confirmado_semana: 0
+    };
 
-    const mapaAloc = new Map();
+    // Agrupa lista de alocações por (funcionario_id, data) para suportar Manhã + Noite no mesmo dia
+    const mapaAlocLista = new Map();
     for (const a of alocacoes) {
-      mapaAloc.set(`${a.funcionario_id}:${a.data}`, a);
+      const k = `${a.funcionario_id}:${a.data}`;
+      if (!mapaAlocLista.has(k)) mapaAlocLista.set(k, []);
+      mapaAlocLista.get(k).push(a);
     }
 
     const weekLbl = `${dataBr(data.data_inicio).slice(0, 5)} – ${dataBr(data.data_fim).slice(0, 5)}`;
 
     const thDiasHtml = dias.map(d => {
-      const stats = resumoDia[d.data] || { escalados: 0, confirmados: 0 };
+      const stats = resumoDia[d.data] || { manha_qtd: 0, noite_qtd: 0, escalados: 0, custo_previsto: 0 };
       return `
         <th class="${d.is_hoje ? 'is-hoje' : ''}">
           <div>${esc(d.label_curto)} ${esc(d.label_data)}</div>
-          <div style="font-size:10px; color:#9ca3af; font-weight:600; margin-top:2px;">${stats.escalados} escalado(s)</div>
+          <div style="font-size:10px; color:#9ca3af; font-weight:600; margin-top:2px;">M: ${stats.manha_qtd || 0} • N: ${stats.noite_qtd || 0}</div>
+          <div class="feq-day-cost-badge">${esc(moeda(stats.custo_previsto || 0))}</div>
         </th>
       `;
     }).join('');
@@ -1003,11 +1016,13 @@
           const availPills = DIAS_SEMANA_CHAVES.map(k =>
             `<span class="feq-avail-chip ${dispSet.has(k) ? 'on' : ''}">${DIAS_SEMANA_SINGLE[k]}</span>`
           ).join('');
+          const diariaLbl = f.valor_diaria > 0 ? moeda(f.valor_diaria) + '/turno' : 'Sem diária (sócio)';
 
           const cells = dias.map(d => {
-            const al = mapaAloc.get(`${f.id}:${d.data}`);
+            const lista = mapaAlocLista.get(`${f.id}:${d.data}`) || [];
             const dispOk = dispSet.has(d.dia_semana);
-            if (!al) {
+
+            if (!lista.length) {
               return `
                 <td>
                   <div class="feq-escala-cell ${dispOk ? '' : 'unavail'}" onclick="window.FechamentoEquipeModule.abrirModalEscalaCelula(${f.id}, '${d.data}')">
@@ -1017,25 +1032,43 @@
               `;
             }
 
-            let cls = 'has-shift';
-            if (al.turno === 'folga' || al.status === 'folga') cls = 'is-folga';
-            else if (al.status === 'falta') cls = 'is-falta';
-            else if (al.status === 'confirmado') cls = 'is-confirmado';
+            const badgesHtml = lista.map(al => {
+              let cls = '';
+              if (al.turno === 'folga' || al.status === 'folga') cls = 'is-folga';
+              else if (al.status === 'falta') cls = 'is-falta';
+              else if (al.status === 'confirmado') cls = 'is-confirmado';
 
-            const subStatus = al.diaria_gerada
-              ? `Diária ${moeda(al.diaria_gerada.valor_total)}`
-              : (STATUS_ESCALA_LABEL[al.status] || al.status);
+              let subStatus = STATUS_ESCALA_LABEL[al.status] || al.status;
+              if (al.diaria_gerada) subStatus = moeda(al.diaria_gerada.valor_total);
+              else if (al.status === 'confirmado' && f.valor_diaria <= 0) subStatus = 'Confirmado';
 
-            const quickConfirm = (al.turno !== 'folga' && al.status !== 'confirmado' && al.status !== 'falta')
-              ? `<button class="feq-btn feq-btn-green feq-btn-sm" style="padding:2px 6px; font-size:10px; margin-top:2px;" onclick="event.stopPropagation(); window.FechamentoEquipeModule.confirmarPresencaRapida(${f.id}, '${d.data}', '${esc(al.turno)}')" title="Confirmar presença e gerar diária">Confirmar</button>`
+              const quickConfirm = (al.turno !== 'folga' && al.status !== 'confirmado' && al.status !== 'falta')
+                ? `<button class="feq-btn feq-btn-green feq-btn-sm" style="padding:2px 6px; font-size:9.5px; margin-top:2px;" onclick="event.stopPropagation(); window.FechamentoEquipeModule.confirmarPresencaRapida(${f.id}, '${d.data}', '${esc(al.turno)}', ${al.id})" title="Confirmar presença e gerar diária">Confirmar</button>`
+                : '';
+              const obsHtml = al.observacao
+                ? `<span class="feq-shift-obs" title="${esc(al.observacao)}">${esc(al.observacao)}</span>`
+                : '';
+
+              return `
+                <div class="feq-shift-chip ${cls}" onclick="window.FechamentoEquipeModule.abrirModalEscalaCelula(${f.id}, '${d.data}', ${al.id})">
+                  <span class="feq-shift-title">${esc(TURNOS_LABEL[al.turno] || al.turno)}</span>
+                  <span class="feq-shift-sub">${esc(subStatus)}</span>
+                  ${obsHtml}
+                  ${quickConfirm}
+                </div>
+              `;
+            }).join('');
+
+            const nextTurno = lista.some(x => x.turno === 'manha') ? 'noite' : 'manha';
+            const addBtn = lista.length < 2 && !lista.some(x => x.turno === 'folga' || x.turno === 'integral')
+              ? `<button type="button" class="feq-add-turno-mini" onclick="window.FechamentoEquipeModule.abrirModalEscalaCelula(${f.id}, '${d.data}', null, '${nextTurno}')">+ ${TURNOS_LABEL[nextTurno]}</button>`
               : '';
 
             return `
               <td>
-                <div class="feq-escala-cell ${cls}" onclick="window.FechamentoEquipeModule.abrirModalEscalaCelula(${f.id}, '${d.data}')">
-                  <span class="feq-shift-title">${esc(TURNOS_LABEL[al.turno] || al.turno)}</span>
-                  <span class="feq-shift-sub">${esc(subStatus)}</span>
-                  ${quickConfirm}
+                <div class="feq-escala-stack">
+                  ${badgesHtml}
+                  ${addBtn}
                 </div>
               </td>
             `;
@@ -1045,7 +1078,7 @@
             <tr>
               <td>
                 <div style="font-weight:800; color:#f4f4f5;">${esc(f.nome)}</div>
-                <div style="font-size:11px; color:#9ca3af;">${esc(f.funcao)} • ${esc(moeda(f.valor_diaria))}</div>
+                <div style="font-size:11px; color:#9ca3af;">${esc(f.funcao)} • ${esc(diariaLbl)}</div>
                 <div class="feq-avail-mini">${availPills}</div>
               </td>
               ${cells}
@@ -1054,49 +1087,89 @@
         }).join('')
       : `<tr><td colspan="${dias.length + 1}" class="feq-empty">Nenhum funcionário ativo.</td></tr>`;
 
-    // Mobile day-by-day view
+    // Visão Mobile organizada por Turno Manhã e Turno Noite
     const diaMob = dias.find(d => d.data === state.escalaDiaMobileAtivo) || dias[0];
     const mobDayStripHtml = dias.map(d => {
-      const stats = resumoDia[d.data] || { escalados: 0 };
+      const stats = resumoDia[d.data] || { escalados: 0, custo_previsto: 0 };
       return `
         <button class="feq-day-pill ${d.data === diaMob.data ? 'active' : ''}" onclick="window.FechamentoEquipeModule.selecionarDiaMobile('${d.data}')">
           <span style="font-size:11px; font-weight:800;">${esc(d.label_curto)}</span>
           <span style="font-size:11px;">${esc(d.label_data)}</span>
-          <span style="font-size:10px; opacity:0.8;">${stats.escalados} eq.</span>
+          <span style="font-size:10px; opacity:0.85;">${stats.escalados} eq. • ${esc(moeda(stats.custo_previsto || 0))}</span>
         </button>
       `;
     }).join('');
 
-    const mobRowsHtml = diaMob ? funcs.map(f => {
-      const al = mapaAloc.get(`${f.id}:${diaMob.data}`);
-      const dispOk = (f.dias_disponiveis || []).includes(diaMob.dia_semana);
-      let badge = '<span class="feq-status-pill feq-st-folga"><span class="feq-dot"></span>Sem turno</span>';
-      if (al) {
-        const cls = al.status === 'confirmado'
-          ? 'feq-st-confirmado'
-          : (al.status === 'falta' ? 'feq-st-falta' : (al.turno === 'folga' ? 'feq-st-folga' : 'feq-st-escalado'));
-        badge = `<span class="feq-status-pill ${cls}"><span class="feq-dot"></span>${esc(TURNOS_LABEL[al.turno] || al.turno)} • ${esc(STATUS_ESCALA_LABEL[al.status] || al.status)}</span>`;
-      }
-      return `
-        <div class="feq-mobile-row">
-          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
-            <div>
-              <div style="font-weight:800; font-size:14px;">${esc(f.nome)}</div>
-              <div style="font-size:11.5px; color:#9ca3af;">${esc(f.funcao)} • ${dispOk ? 'Disponível' : 'Fora da disponibilidade'}</div>
-            </div>
-            ${badge}
+    let mobRosterHtml = '';
+    if (diaMob) {
+      const alocDia = alocacoes.filter(a => a.data === diaMob.data);
+      const renderMobTurnoGroup = (turnoKey, tituloGrupo) => {
+        const doTurno = alocDia.filter(a => a.turno === turnoKey);
+        const cards = doTurno.length
+          ? doTurno.map(al => {
+              const cls = al.status === 'confirmado'
+                ? 'feq-st-confirmado'
+                : (al.status === 'falta' ? 'feq-st-falta' : 'feq-st-escalado');
+              const valTxt = al.valor_diaria > 0 ? moeda(al.valor_diaria) : 'Sem diária';
+              return `
+                <div class="feq-mobile-row">
+                  <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+                    <div>
+                      <div style="font-weight:800; font-size:14px;">${esc(al.funcionario_nome)}</div>
+                      <div style="font-size:11.5px; color:#9ca3af;">${esc(valTxt)}${al.observacao ? ' • ' + esc(al.observacao) : ''}</div>
+                    </div>
+                    <span class="feq-status-pill ${cls}"><span class="feq-dot"></span>${esc(STATUS_ESCALA_LABEL[al.status] || al.status)}</span>
+                  </div>
+                  <div style="display:flex; gap:6px; justify-content:flex-end; flex-wrap:wrap;">
+                    ${al.status !== 'confirmado' && al.status !== 'falta'
+                      ? `<button class="feq-btn feq-btn-green feq-btn-sm" onclick="window.FechamentoEquipeModule.confirmarPresencaRapida(${al.funcionario_id}, '${diaMob.data}', '${esc(al.turno)}', ${al.id})">Confirmar Presença</button>`
+                      : ''}
+                    <button class="feq-btn feq-btn-sm" onclick="window.FechamentoEquipeModule.abrirModalEscalaCelula(${al.funcionario_id}, '${diaMob.data}', ${al.id})">Editar</button>
+                  </div>
+                </div>
+              `;
+            }).join('')
+          : `<div style="font-size:12px; color:#71717a; padding:6px 4px;">Ninguém escalado para este turno.</div>`;
+
+        return `
+          <div class="feq-mob-group-head">
+            <span>${esc(tituloGrupo)} (${doTurno.length})</span>
           </div>
-          <div style="display:flex; gap:6px; justify-content:flex-end; flex-wrap:wrap;">
-            ${al && al.turno !== 'folga' && al.status !== 'confirmado'
-              ? `<button class="feq-btn feq-btn-green feq-btn-sm" onclick="window.FechamentoEquipeModule.confirmarPresencaRapida(${f.id}, '${diaMob.data}', '${esc(al.turno)}')">Confirmar Presença</button>`
-              : ''}
-            <button class="feq-btn feq-btn-sm" onclick="window.FechamentoEquipeModule.abrirModalEscalaCelula(${f.id}, '${diaMob.data}')">
-              ${al ? 'Editar Turno' : '+ Escalar'}
-            </button>
+          ${cards}
+        `;
+      };
+
+      const outros = alocDia.filter(a => a.turno !== 'manha' && a.turno !== 'noite');
+      const semTurno = funcs.filter(f => !alocDia.some(a => Number(a.funcionario_id) === Number(f.id)));
+
+      mobRosterHtml = `
+        ${renderMobTurnoGroup('manha', 'Turno Manhã')}
+        ${renderMobTurnoGroup('noite', 'Turno Noite')}
+        ${outros.length ? renderMobTurnoGroup(outros[0].turno, 'Outros Turnos / Folga') : ''}
+        ${semTurno.length ? `
+          <div class="feq-mob-group-head" style="color:#9ca3af;">
+            <span>Disponíveis para Escalar (${semTurno.length})</span>
           </div>
-        </div>
+          ${semTurno.map(f => {
+            const dispOk = (f.dias_disponiveis || []).includes(diaMob.dia_semana);
+            return `
+              <div class="feq-mobile-row" style="opacity:0.88;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                  <div>
+                    <div style="font-weight:700; font-size:13.5px;">${esc(f.nome)}</div>
+                    <div style="font-size:11px; color:#9ca3af;">${esc(f.funcao)} • ${dispOk ? 'Disponível' : 'Fora da disponibilidade'}</div>
+                  </div>
+                  <div style="display:flex; gap:6px;">
+                    <button class="feq-btn feq-btn-sm" onclick="window.FechamentoEquipeModule.abrirModalEscalaCelula(${f.id}, '${diaMob.data}', null, 'manha')">+ Manhã</button>
+                    <button class="feq-btn feq-btn-sm" onclick="window.FechamentoEquipeModule.abrirModalEscalaCelula(${f.id}, '${diaMob.data}', null, 'noite')">+ Noite</button>
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        ` : ''}
       `;
-    }).join('') : '';
+    }
 
     root.innerHTML = `
       <div class="feq-toolbar">
@@ -1123,10 +1196,33 @@
         </div>
       </div>
 
+      <div class="feq-kpi-grid">
+        <div class="feq-kpi-card gold">
+          <div class="feq-kpi-label">Custo Previsto na Semana</div>
+          <div class="feq-kpi-value">${esc(moeda(rs.custo_previsto_semana))}</div>
+          <div class="feq-kpi-sub">${Number(rs.total_turnos_pagos || 0)} turno(s) remunerado(s)</div>
+        </div>
+        <div class="feq-kpi-card green">
+          <div class="feq-kpi-label">Confirmado no Fechamento</div>
+          <div class="feq-kpi-value">${esc(moeda(rs.custo_confirmado_semana))}</div>
+          <div class="feq-kpi-sub">${Number(rs.total_confirmados || 0)} presença(s) confirmada(s)</div>
+        </div>
+        <div class="feq-kpi-card">
+          <div class="feq-kpi-label">Média por Turno</div>
+          <div class="feq-kpi-value">${Number(rs.media_pessoas_por_turno || 0).toFixed(2).replace('.', ',')}</div>
+          <div class="feq-kpi-sub">${Number(rs.total_alocacoes_ativas || 0)} alocação(ões) na semana</div>
+        </div>
+        <div class="feq-kpi-card">
+          <div class="feq-kpi-label">A Confirmar na Escala</div>
+          <div class="feq-kpi-value">${Number(rs.total_pendentes_escala || 0)}</div>
+          <div class="feq-kpi-sub">Turnos ainda em aberto</div>
+        </div>
+      </div>
+
       <div class="feq-panel">
         <div class="feq-panel-head">
           <div class="feq-panel-title"><i data-lucide="calendar-days"></i><span>Escala Semanal (${esc(funcs.length)} ativos)</span></div>
-          <div style="font-size:11.5px; color:#9ca3af;">Clique em qualquer célula para escalar ou confirmar presença (gera diária automática).</div>
+          <div style="font-size:11.5px; color:#9ca3af;">Suporte a Manhã + Noite no mesmo dia. Clique no turno para editar ou confirmar presença.</div>
         </div>
 
         <div class="feq-escala-desktop">
@@ -1143,7 +1239,7 @@
 
         <div class="feq-escala-mobile">
           <div class="feq-day-strip">${mobDayStripHtml}</div>
-          <div class="feq-mobile-roster">${mobRowsHtml}</div>
+          <div class="feq-mobile-roster">${mobRosterHtml}</div>
         </div>
       </div>
     `;
@@ -1155,24 +1251,32 @@
     renderEscala();
   }
 
-  function abrirModalEscalaCelula(funcId, dataIso) {
+  function abrirModalEscalaCelula(funcId, dataIso, escalaId = null, prefillTurno = 'noite') {
     ensureModalsPortal();
     const funcs = state.funcionariosTodos || [];
     const f = funcs.find(x => Number(x.id) === Number(funcId));
-    const al = (state.escalaData && state.escalaData.alocacoes || []).find(
-      a => Number(a.funcionario_id) === Number(funcId) && a.data === dataIso
-    );
+    const lista = state.escalaData && state.escalaData.alocacoes ? state.escalaData.alocacoes : [];
+    const al = escalaId
+      ? lista.find(a => Number(a.id) === Number(escalaId))
+      : null;
     const diaInfo = (state.escalaData && state.escalaData.dias || []).find(d => d.data === dataIso);
 
-    state.escalaModalData = { funcionario_id: Number(funcId), data: dataIso, existing: al || null };
+    state.escalaModalData = {
+      escala_id: al ? Number(al.id) : null,
+      funcionario_id: Number(funcId),
+      data: dataIso,
+      turno_anterior: al ? al.turno : null,
+      existing: al || null
+    };
     document.getElementById('feqEscalaCelTitulo').textContent = f ? f.nome : 'Escala';
+    const diariaTxt = f && f.valor_diaria > 0 ? moeda(f.valor_diaria) + '/turno' : 'Sem diária (sócio)';
     document.getElementById('feqEscalaCelSub').textContent =
-      `${diaInfo ? diaInfo.label_curto + ' • ' : ''}${dataBr(dataIso)} — Diária padrão: ${moeda(f ? f.valor_diaria : 0)}`;
+      `${diaInfo ? diaInfo.label_curto + ' • ' : ''}${dataBr(dataIso)} — ${diariaTxt}`;
 
     const dispOk = f && diaInfo ? (f.dias_disponiveis || []).includes(diaInfo.dia_semana) : true;
     document.getElementById('feqEscalaAvisoDisp').style.display = dispOk ? 'none' : 'block';
 
-    document.getElementById('feqEscalaCelTurno').value = al ? al.turno : 'noite';
+    document.getElementById('feqEscalaCelTurno').value = al ? al.turno : (prefillTurno || 'noite');
     document.getElementById('feqEscalaCelStatus').value = al ? al.status : 'escalado';
     document.getElementById('feqEscalaCelObs').value = al ? (al.observacao || '') : '';
     document.getElementById('feqBtnRemoverEscalaCel').style.display = al ? 'inline-flex' : 'none';
@@ -1182,7 +1286,7 @@
 
   async function salvarEscalaCelulaModal() {
     if (!state.escalaModalData) return;
-    const { funcionario_id, data } = state.escalaModalData;
+    const { escala_id, funcionario_id, data, turno_anterior } = state.escalaModalData;
     const turno = document.getElementById('feqEscalaCelTurno').value;
     const status = document.getElementById('feqEscalaCelStatus').value;
     const observacao = document.getElementById('feqEscalaCelObs').value.trim();
@@ -1195,7 +1299,7 @@
     const res = await fetch('/api/admin/escala/salvar', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ funcionario_id, data, turno, status, observacao })
+      body: JSON.stringify({ escala_id, funcionario_id, data, turno, turno_anterior, status, observacao })
     });
     const out = await res.json();
     if (res.ok && out.success) {
@@ -1209,17 +1313,24 @@
 
   async function confirmarPresencaEscalaModal() {
     if (!state.escalaModalData) return;
-    const { funcionario_id, data } = state.escalaModalData;
+    const { escala_id, funcionario_id, data } = state.escalaModalData;
     const turno = document.getElementById('feqEscalaCelTurno').value;
     const observacao = document.getElementById('feqEscalaCelObs').value.trim();
     const res = await fetch('/api/admin/escala/confirmar-presenca', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ funcionario_id, data, turno: turno === 'folga' ? 'noite' : turno, status: 'confirmado', observacao })
+      body: JSON.stringify({
+        escala_id,
+        funcionario_id,
+        data,
+        turno: turno === 'folga' ? 'noite' : turno,
+        status: 'confirmado',
+        observacao
+      })
     });
     const out = await res.json();
     if (res.ok && out.success) {
-      toast(out.message || 'Presença confirmada e diária gerada!', 'success');
+      toast(out.message || 'Presença confirmada!', 'success');
       fecharModal('feqModalEscalaCelula');
       carregarEscala();
     } else {
@@ -1227,15 +1338,15 @@
     }
   }
 
-  async function confirmarPresencaRapida(funcionario_id, data, turno) {
+  async function confirmarPresencaRapida(funcionario_id, data, turno, escala_id = null) {
     const res = await fetch('/api/admin/escala/confirmar-presenca', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ funcionario_id, data, turno, status: 'confirmado' })
+      body: JSON.stringify({ escala_id, funcionario_id, data, turno, status: 'confirmado' })
     });
     const out = await res.json();
     if (res.ok && out.success) {
-      toast(out.message || 'Presença confirmada e diária gerada!', 'success');
+      toast(out.message || 'Presença confirmada!', 'success');
       carregarEscala();
     } else {
       toast(out.message || 'Erro ao confirmar presença.', 'error');
@@ -1244,11 +1355,12 @@
 
   async function removerEscalaCelulaModal() {
     if (!state.escalaModalData) return;
-    const { funcionario_id, data } = state.escalaModalData;
+    const { escala_id, funcionario_id, data, turno_anterior } = state.escalaModalData;
+    const turno = turno_anterior || document.getElementById('feqEscalaCelTurno').value;
     const res = await fetch('/api/admin/escala/salvar', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ funcionario_id, data, remover: true })
+      body: JSON.stringify({ escala_id, funcionario_id, data, turno, remover: true })
     });
     const out = await res.json();
     if (res.ok && out.success) {

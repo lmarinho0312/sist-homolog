@@ -178,7 +178,7 @@ async function ensureFuncionariosTables(db) {
         observacao TEXT DEFAULT '',
         criado_em DATETIME DEFAULT CURRENT_TIMESTAMP,
         atualizado_em DATETIME DEFAULT CURRENT_TIMESTAMP,
-        UNIQUE(funcionario_id, data),
+        UNIQUE(funcionario_id, data, turno),
         FOREIGN KEY (funcionario_id) REFERENCES funcionarios(id) ON DELETE CASCADE
       )`,
       `CREATE TABLE IF NOT EXISTS funcionarios_diarias (
@@ -209,6 +209,42 @@ async function ensureFuncionariosTables(db) {
 
     for (const sql of statements) {
       await db.execute(sql);
+    }
+
+    // Migração idempotente para permitir 2 turnos no mesmo dia (Manhã + Noite): UNIQUE(funcionario_id, data, turno)
+    const escMeta = await db.queryOne(
+      `SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'funcionarios_escala'`
+    );
+    if (
+      escMeta &&
+      escMeta.sql &&
+      /UNIQUE\s*\(\s*funcionario_id\s*,\s*data\s*\)/i.test(escMeta.sql) &&
+      !/funcionario_id\s*,\s*data\s*,\s*turno/i.test(escMeta.sql)
+    ) {
+      await db.execute(`DROP TABLE IF EXISTS funcionarios_escala_v2`);
+      await db.execute(`
+        CREATE TABLE funcionarios_escala_v2 (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          funcionario_id INTEGER NOT NULL,
+          data TEXT NOT NULL,
+          turno TEXT NOT NULL DEFAULT 'noite',
+          status TEXT NOT NULL DEFAULT 'escalado',
+          observacao TEXT DEFAULT '',
+          criado_em DATETIME DEFAULT CURRENT_TIMESTAMP,
+          atualizado_em DATETIME DEFAULT CURRENT_TIMESTAMP,
+          UNIQUE(funcionario_id, data, turno),
+          FOREIGN KEY (funcionario_id) REFERENCES funcionarios(id) ON DELETE CASCADE
+        )
+      `);
+      await db.execute(`
+        INSERT OR IGNORE INTO funcionarios_escala_v2 (id, funcionario_id, data, turno, status, observacao, criado_em, atualizado_em)
+        SELECT id, funcionario_id, data, turno, status, observacao, criado_em, atualizado_em
+        FROM funcionarios_escala
+      `);
+      await db.execute(`DROP TABLE funcionarios_escala`);
+      await db.execute(`ALTER TABLE funcionarios_escala_v2 RENAME TO funcionarios_escala`);
+      await db.execute(`CREATE INDEX IF NOT EXISTS idx_func_escala_data ON funcionarios_escala(data)`);
+      await db.execute(`CREATE INDEX IF NOT EXISTS idx_func_escala_func_data ON funcionarios_escala(funcionario_id, data)`);
     }
 
     // Seed idempotente dos 7 funcionários iniciais apenas no primeiro bootstrap
@@ -588,11 +624,16 @@ async function obterEscala(req, res) {
     const [funcsRows, escalaRows, diariasRows] = await Promise.all([
       db.query(`SELECT * FROM funcionarios WHERE ativo = 1 ORDER BY nome ASC`),
       db.query(
-        `SELECT e.*, f.nome as funcionario_nome
+        `SELECT e.*,
+                f.nome as funcionario_nome,
+                f.funcao as funcionario_funcao,
+                f.valor_diaria as funcionario_valor_diaria
          FROM funcionarios_escala e
          JOIN funcionarios f ON e.funcionario_id = f.id
          WHERE e.data BETWEEN ? AND ?
-         ORDER BY e.data ASC`,
+         ORDER BY e.data ASC,
+                  CASE e.turno WHEN 'manha' THEN 1 WHEN 'tarde' THEN 2 WHEN 'noite' THEN 3 WHEN 'integral' THEN 4 ELSE 5 END ASC,
+                  f.nome ASC`,
         [dtInicio, dtFim]
       ),
       db.query(
@@ -606,7 +647,7 @@ async function obterEscala(req, res) {
     const funcionarios = (funcsRows || []).map(r => formatarFuncionarioRow(r));
     const diariasMap = new Map();
     for (const d of diariasRows || []) {
-      const key = `${d.funcionario_id}:${d.data}`;
+      const key = `${d.funcionario_id}:${d.data}:${d.turno}`;
       diariasMap.set(key, {
         id: Number(d.id),
         turno: d.turno,
@@ -616,11 +657,14 @@ async function obterEscala(req, res) {
     }
 
     const alocacoes = (escalaRows || []).map(e => {
-      const diariaRef = diariasMap.get(`${e.funcionario_id}:${e.data}`) || null;
+      const diariaRef = diariasMap.get(`${e.funcionario_id}:${e.data}:${e.turno}`) || null;
+      const valDiaria = Number(Number(e.funcionario_valor_diaria || 0).toFixed(2));
       return {
         id: Number(e.id),
         funcionario_id: Number(e.funcionario_id),
         funcionario_nome: e.funcionario_nome,
+        funcionario_funcao: e.funcionario_funcao || 'Equipe',
+        valor_diaria: valDiaria,
         data: e.data,
         turno: e.turno,
         status: e.status,
@@ -631,22 +675,90 @@ async function obterEscala(req, res) {
 
     const resumoPorDia = {};
     for (const d of dias) {
-      resumoPorDia[d.data] = { escalados: 0, confirmados: 0, folgas: 0, faltas: 0 };
+      resumoPorDia[d.data] = {
+        manha_qtd: 0,
+        noite_qtd: 0,
+        escalados: 0,
+        confirmados: 0,
+        pagos_qtd: 0,
+        folgas: 0,
+        faltas: 0,
+        custo_previsto: 0,
+        custo_confirmado: 0
+      };
     }
+
+    const porFuncSemanaMap = new Map();
+    for (const f of funcionarios) {
+      porFuncSemanaMap.set(f.id, {
+        funcionario_id: f.id,
+        nome: f.nome,
+        funcao: f.funcao,
+        valor_diaria: f.valor_diaria,
+        turnos_escalados: 0,
+        turnos_confirmados: 0,
+        custo_previsto: 0,
+        custo_confirmado: 0
+      });
+    }
+
+    let totalAlocacoesAtivas = 0;
+    let totalTurnosPagos = 0;
+    let totalConfirmados = 0;
+    let totalPendentesEscala = 0;
+    let custoPrevistoSemana = 0;
+    let custoConfirmadoSemana = 0;
+    const paresTurnoAtivos = new Set();
+
     for (const a of alocacoes) {
       const bucket = resumoPorDia[a.data];
       if (!bucket) continue;
+
       if (a.turno === 'folga' || a.status === 'folga') {
         bucket.folgas += 1;
-      } else if (a.status === 'falta') {
+        continue;
+      }
+      if (a.status === 'falta') {
         bucket.faltas += 1;
-      } else if (a.status === 'confirmado') {
+        continue;
+      }
+
+      totalAlocacoesAtivas += 1;
+      bucket.escalados += 1;
+      paresTurnoAtivos.add(`${a.data}:${a.turno}`);
+      if (a.turno === 'manha') bucket.manha_qtd += 1;
+      else if (a.turno === 'noite') bucket.noite_qtd += 1;
+
+      const fAgg = porFuncSemanaMap.get(a.funcionario_id);
+      if (fAgg) fAgg.turnos_escalados += 1;
+
+      const valPrev = a.valor_diaria > 0 ? a.valor_diaria : 0;
+      if (valPrev > 0) {
+        totalTurnosPagos += 1;
+        bucket.pagos_qtd += 1;
+        bucket.custo_previsto = Number((bucket.custo_previsto + valPrev).toFixed(2));
+        custoPrevistoSemana = Number((custoPrevistoSemana + valPrev).toFixed(2));
+        if (fAgg) fAgg.custo_previsto = Number((fAgg.custo_previsto + valPrev).toFixed(2));
+      }
+
+      if (a.status === 'confirmado') {
+        totalConfirmados += 1;
         bucket.confirmados += 1;
-        bucket.escalados += 1;
+        const valConf = a.diaria_gerada ? Number(a.diaria_gerada.valor_total || 0) : 0;
+        bucket.custo_confirmado = Number((bucket.custo_confirmado + valConf).toFixed(2));
+        custoConfirmadoSemana = Number((custoConfirmadoSemana + valConf).toFixed(2));
+        if (fAgg) {
+          fAgg.turnos_confirmados += 1;
+          fAgg.custo_confirmado = Number((fAgg.custo_confirmado + valConf).toFixed(2));
+        }
       } else {
-        bucket.escalados += 1;
+        totalPendentesEscala += 1;
       }
     }
+
+    const mediaPessoasPorTurno = dias.length > 0
+      ? Number((totalAlocacoesAtivas / (dias.length * 2)).toFixed(2))
+      : 0;
 
     return res.json(200, {
       success: true,
@@ -656,7 +768,18 @@ async function obterEscala(req, res) {
       dias,
       funcionarios,
       alocacoes,
-      resumo_por_dia: resumoPorDia
+      resumo_por_dia: resumoPorDia,
+      resumo_semana: {
+        total_alocacoes_ativas: totalAlocacoesAtivas,
+        total_turnos_pagos: totalTurnosPagos,
+        total_confirmados: totalConfirmados,
+        total_pendentes_escala: totalPendentesEscala,
+        turnos_com_escala: paresTurnoAtivos.size,
+        media_pessoas_por_turno: mediaPessoasPorTurno,
+        custo_previsto_semana: custoPrevistoSemana,
+        custo_confirmado_semana: custoConfirmadoSemana,
+        por_funcionario_semana: Array.from(porFuncSemanaMap.values())
+      }
     });
   } catch (error) {
     console.error('❌ Erro ao carregar escala:', error);
@@ -673,21 +796,41 @@ async function salvarEscalaItem(req, res) {
     const db = getDb();
     await ensureFuncionariosTables(db);
 
-    const { funcionario_id, data, turno, status, observacao, remover } = req.body || {};
+    const { escala_id, funcionario_id, data, turno, turno_anterior, status, observacao, remover } = req.body || {};
     const funcId = Number(funcionario_id);
     const dataIso = normalizarDataIsoEstrita(data);
 
-    if (!funcId || !dataIso) {
+    if (!funcId && !escala_id) {
       return res.json(400, { success: false, message: 'Funcionário e data válida (YYYY-MM-DD) são obrigatórios.' });
     }
 
-    const func = await db.queryOne('SELECT * FROM funcionarios WHERE id = ?', [funcId]);
+    let existingById = null;
+    if (escala_id) {
+      existingById = await db.queryOne('SELECT * FROM funcionarios_escala WHERE id = ?', [Number(escala_id)]);
+    }
+
+    const effFuncId = funcId || (existingById && Number(existingById.funcionario_id));
+    const effDataIso = dataIso || (existingById && existingById.data);
+    if (!effFuncId || !effDataIso) {
+      return res.json(400, { success: false, message: 'Funcionário e data válida (YYYY-MM-DD) são obrigatórios.' });
+    }
+
+    const func = await db.queryOne('SELECT * FROM funcionarios WHERE id = ?', [effFuncId]);
     if (!func) {
       return res.json(404, { success: false, message: 'Funcionário não encontrado.' });
     }
 
     if (remover === true || turno === null || turno === '') {
-      await db.execute('DELETE FROM funcionarios_escala WHERE funcionario_id = ? AND data = ?', [funcId, dataIso]);
+      if (escala_id) {
+        await db.execute('DELETE FROM funcionarios_escala WHERE id = ?', [Number(escala_id)]);
+      } else if (turno) {
+        await db.execute(
+          'DELETE FROM funcionarios_escala WHERE funcionario_id = ? AND data = ? AND turno = ?',
+          [effFuncId, effDataIso, String(turno).trim().toLowerCase()]
+        );
+      } else {
+        await db.execute('DELETE FROM funcionarios_escala WHERE funcionario_id = ? AND data = ?', [effFuncId, effDataIso]);
+      }
       return res.json(200, {
         success: true,
         removido: true,
@@ -706,24 +849,39 @@ async function salvarEscalaItem(req, res) {
 
     const cleanObs = String(observacao || '').trim();
 
-    await db.execute(
-      `INSERT INTO funcionarios_escala (funcionario_id, data, turno, status, observacao)
-       VALUES (?, ?, ?, ?, ?)
-       ON CONFLICT(funcionario_id, data) DO UPDATE SET
-         turno = excluded.turno,
-         status = excluded.status,
-         observacao = excluded.observacao,
-         atualizado_em = CURRENT_TIMESTAMP`,
-      [funcId, dataIso, cleanTurno, cleanStatus, cleanObs]
-    );
+    if (existingById && (existingById.turno !== cleanTurno || (turno_anterior && turno_anterior !== cleanTurno))) {
+      try {
+        await db.execute(
+          `UPDATE funcionarios_escala
+           SET funcionario_id = ?, data = ?, turno = ?, status = ?, observacao = ?, atualizado_em = CURRENT_TIMESTAMP
+           WHERE id = ?`,
+          [effFuncId, effDataIso, cleanTurno, cleanStatus, cleanObs, Number(existingById.id)]
+        );
+      } catch (err) {
+        if (err && err.message && err.message.includes('UNIQUE')) {
+          return res.json(409, { success: false, message: 'Este funcionário já está escalado neste turno e data.' });
+        }
+        throw err;
+      }
+    } else {
+      await db.execute(
+        `INSERT INTO funcionarios_escala (funcionario_id, data, turno, status, observacao)
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(funcionario_id, data, turno) DO UPDATE SET
+           status = excluded.status,
+           observacao = excluded.observacao,
+           atualizado_em = CURRENT_TIMESTAMP`,
+        [effFuncId, effDataIso, cleanTurno, cleanStatus, cleanObs]
+      );
+    }
 
     const row = await db.queryOne(
-      'SELECT * FROM funcionarios_escala WHERE funcionario_id = ? AND data = ?',
-      [funcId, dataIso]
+      'SELECT * FROM funcionarios_escala WHERE funcionario_id = ? AND data = ? AND turno = ?',
+      [effFuncId, effDataIso, cleanTurno]
     );
 
     const diasDisp = parseDiasDisponiveis(func.dias_disponiveis, true);
-    const diaChave = obterDiaSemanaChave(dataIso);
+    const diaChave = obterDiaSemanaChave(effDataIso);
     const foraDisponibilidade = cleanTurno !== 'folga' && !diasDisp.includes(diaChave);
 
     return res.json(200, {
@@ -838,20 +996,28 @@ async function confirmarPresencaEscala(req, res) {
 
     const obsFinal = observacao !== undefined ? String(observacao).trim() : ((escalaRow && escalaRow.observacao) || '');
 
-    await db.execute(
-      `INSERT INTO funcionarios_escala (funcionario_id, data, turno, status, observacao)
-       VALUES (?, ?, ?, ?, ?)
-       ON CONFLICT(funcionario_id, data) DO UPDATE SET
-         turno = CASE WHEN excluded.turno = 'folga' THEN funcionarios_escala.turno ELSE excluded.turno END,
-         status = excluded.status,
-         observacao = excluded.observacao,
-         atualizado_em = CURRENT_TIMESTAMP`,
-      [funcId, dataIso, cleanTurno, statusFinal, obsFinal]
-    );
+    if (escalaRow && escalaRow.turno === cleanTurno) {
+      await db.execute(
+        `UPDATE funcionarios_escala
+         SET status = ?, observacao = ?, atualizado_em = CURRENT_TIMESTAMP
+         WHERE id = ?`,
+        [statusFinal, obsFinal, Number(escalaRow.id)]
+      );
+    } else {
+      await db.execute(
+        `INSERT INTO funcionarios_escala (funcionario_id, data, turno, status, observacao)
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(funcionario_id, data, turno) DO UPDATE SET
+           status = excluded.status,
+           observacao = excluded.observacao,
+           atualizado_em = CURRENT_TIMESTAMP`,
+        [funcId, dataIso, cleanTurno, statusFinal, obsFinal]
+      );
+    }
 
     escalaRow = await db.queryOne(
-      'SELECT * FROM funcionarios_escala WHERE funcionario_id = ? AND data = ?',
-      [funcId, dataIso]
+      'SELECT * FROM funcionarios_escala WHERE funcionario_id = ? AND data = ? AND turno = ?',
+      [funcId, dataIso, cleanTurno]
     );
 
     if (statusFinal === 'falta') {
@@ -869,6 +1035,17 @@ async function confirmarPresencaEscala(req, res) {
     const bonusVal = normalizarNumeroNaoNegativo(bonus, 0);
     const descontoVal = normalizarNumeroNaoNegativo(desconto, 0);
     const totalVal = Number(Math.max(0, baseVal + bonusVal - descontoVal).toFixed(2));
+
+    // Sócios ou colaboradores sem valor de diária configurada confirmam presença sem gerar lançamento de R$ 0,00
+    if (totalVal <= 0) {
+      return res.json(200, {
+        success: true,
+        escala: escalaRow,
+        diaria_gerada: null,
+        sem_custo_diaria: true,
+        message: `Presença confirmada para ${func.nome} (sem diária remunerada).`
+      });
+    }
 
     const existente = await db.queryOne(
       'SELECT * FROM funcionarios_diarias WHERE funcionario_id = ? AND data = ? AND turno = ?',
@@ -1460,7 +1637,8 @@ async function obterResumoFuncionarioApp(req, res) {
       db.query(
         `SELECT * FROM funcionarios_escala
          WHERE funcionario_id = ? AND data BETWEEN ? AND ?
-         ORDER BY data ASC`,
+         ORDER BY data ASC,
+                  CASE turno WHEN 'manha' THEN 1 WHEN 'tarde' THEN 2 WHEN 'noite' THEN 3 WHEN 'integral' THEN 4 ELSE 5 END ASC`,
         [tokenData.fid, hoje, dataFimEscala]
       )
     ]);
