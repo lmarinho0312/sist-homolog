@@ -202,7 +202,8 @@ async function coletarMetricasNegocio(db, { periodo = '30d' } = {}) {
     diariasPeriodoRows,
     diariasPendentesGeral,
     escalaProximaRows,
-    escalaSemanaAtualRows
+    escalaSemanaAtualRows,
+    avisosCozinhaRows
   ] = await Promise.all([
     safeQuery(db, `
       SELECT id, numero_pedido, status, origem, grupo, bairro, taxa_entrega, texto_bruto, data_inicio, data_fim, criado_em
@@ -255,7 +256,14 @@ async function coletarMetricasNegocio(db, { periodo = '30d' } = {}) {
       FROM funcionarios_escala e
       JOIN funcionarios f ON e.funcionario_id = f.id
       WHERE f.ativo = 1 AND e.data BETWEEN ? AND ?
-    `, [inicioSemanaAtual, fimSemanaAtual])
+    `, [inicioSemanaAtual, fimSemanaAtual]),
+    safeQuery(db, `
+      SELECT id, funcionario_nome, tipo, item_nome, urgencia, mensagem, status, criado_em
+      FROM cozinha_avisos
+      WHERE status != 'resolvido'
+      ORDER BY id DESC
+      LIMIT 10
+    `)
   ]);
 
   // ── 1. ANÁLISE DE PEDIDOS & VENDAS ──────────────────────────────────────────
@@ -594,6 +602,18 @@ async function coletarMetricasNegocio(db, { periodo = '30d' } = {}) {
       itens_em_falta_qtd: emFaltaNomes.length,
       itens_em_falta: emFaltaNomes.slice(0, 12),
       gasto_registrado_periodo: round2(totalGastoComprasPeriodo),
+      avisos_cozinha_abertos: {
+        total: (avisosCozinhaRows || []).length,
+        itens: (avisosCozinhaRows || []).map(a => ({
+          id: Number(a.id),
+          funcionario_nome: a.funcionario_nome || '',
+          tipo: a.tipo || 'falta_insumo',
+          item_nome: a.item_nome || '',
+          urgencia: a.urgencia || 'normal',
+          mensagem: a.mensagem || '',
+          criado_em: a.criado_em || null
+        }))
+      },
       top_insumos_recorrentes: (insumosTopRows || []).map(i => ({
         nome: i.nome,
         categoria: i.categoria,

@@ -164,6 +164,11 @@ registerRoute('POST', '/api/funcionario/registrar', funcionariosController.regis
 registerRoute('POST', '/api/funcionario/login', funcionariosController.loginFuncionarioApp);
 registerRoute('GET', '/api/funcionario/resumo', funcionariosController.obterResumoFuncionarioApp);
 registerRoute('POST', '/api/funcionario/confirmar-escala', funcionariosController.confirmarEscalaFuncionarioApp);
+registerRoute('GET', '/api/funcionario/avisos', funcionariosController.listarMeusAvisosCozinhaApp);
+registerRoute('POST', '/api/funcionario/avisos', funcionariosController.criarAvisoCozinhaApp);
+registerRoute('GET', '/api/admin/cozinha/avisos', funcionariosController.listarAvisosCozinhaAdmin);
+registerRoute('POST', '/api/admin/cozinha/avisos/atualizar', funcionariosController.atualizarAvisoCozinhaAdmin);
+registerRoute('POST', '/api/admin/cozinha/avisos/excluir', funcionariosController.excluirAvisoCozinhaAdmin);
 
 // Insights Estratégicos & Módulo ADM Unificado (Link Exclusivo dos Sócios)
 const admController = require('./src/controllers/admController');

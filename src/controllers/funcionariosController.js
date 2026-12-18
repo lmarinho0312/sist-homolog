@@ -3,6 +3,8 @@ const config = require('../config/env');
 const { getDb } = require('../database/db');
 const { hojeBrasilia } = require('../utils/boletoParser');
 const { hashPassword, comparePassword } = require('../utils/password');
+const { ensureComprasTables, registrarFaltaInsumoDaCozinha } = require('./comprasController');
+const { verificarTokenAdm, verificarSenhaAdm } = require('../utils/admAuth');
 
 const DIAS_SEMANA_ORDEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sab'];
 const DIAS_SEMANA_LABELS = {
@@ -314,6 +316,32 @@ async function ensureFuncionariosTables(db) {
         await db.execute(`ALTER TABLE funcionarios ADD COLUMN ${colName} ${colDef}`);
       }
     }
+
+    await ensureComprasTables(db);
+
+    await db.execute(`
+      CREATE TABLE IF NOT EXISTS cozinha_avisos (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        funcionario_id INTEGER NOT NULL,
+        funcionario_nome TEXT NOT NULL,
+        tipo TEXT NOT NULL DEFAULT 'falta_insumo',
+        item_nome TEXT DEFAULT '',
+        quantidade TEXT DEFAULT '1',
+        unidade TEXT DEFAULT 'un',
+        categoria TEXT DEFAULT 'Geral',
+        urgencia TEXT NOT NULL DEFAULT 'normal',
+        mensagem TEXT DEFAULT '',
+        compra_item_id INTEGER NULL,
+        status TEXT NOT NULL DEFAULT 'novo',
+        resposta_admin TEXT DEFAULT '',
+        criado_em DATETIME DEFAULT CURRENT_TIMESTAMP,
+        atualizado_em DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (funcionario_id) REFERENCES funcionarios(id) ON DELETE CASCADE,
+        FOREIGN KEY (compra_item_id) REFERENCES compras_lista(id) ON DELETE SET NULL
+      )
+    `);
+    await db.execute(`CREATE INDEX IF NOT EXISTS idx_cozinha_avisos_status ON cozinha_avisos(status, id DESC)`);
+    await db.execute(`CREATE INDEX IF NOT EXISTS idx_cozinha_avisos_func ON cozinha_avisos(funcionario_id, id DESC)`);
 
     // Seed idempotente dos 7 funcionários iniciais apenas no primeiro bootstrap (sem senha padrão no código)
     const seedFlag = await db.queryOne(
@@ -1972,7 +2000,16 @@ async function obterResumoFuncionarioApp(req, res) {
         confirmacao_funcionario: e.confirmacao_funcionario || 'pendente',
         confirmacao_funcionario_obs: e.confirmacao_funcionario_obs || '',
         confirmacao_funcionario_em: e.confirmacao_funcionario_em || null
-      }))
+      })),
+      meus_avisos: (await db.query(
+        `SELECT a.*, c.status AS compra_status
+         FROM cozinha_avisos a
+         LEFT JOIN compras_lista c ON c.id = a.compra_item_id
+         WHERE a.funcionario_id = ?
+         ORDER BY a.id DESC
+         LIMIT 10`,
+        [tokenData.fid]
+      ) || []).map(formatarAvisoCozinha)
     });
   } catch (error) {
     console.error('❌ Erro ao obter resumo do funcionário:', error);
@@ -2055,6 +2092,407 @@ async function confirmarEscalaFuncionarioApp(req, res) {
   }
 }
 
+// ── Canal Cozinha -> Administração & Compras ─────────────────────────────────
+
+const TIPOS_AVISO_VALIDOS = new Set(['falta_insumo', 'sugestao', 'problema']);
+const STATUS_AVISO_VALIDOS = new Set(['novo', 'lido', 'resolvido']);
+
+function formatarAvisoCozinha(row) {
+  if (!row) return null;
+  return {
+    id: Number(row.id),
+    funcionario_id: Number(row.funcionario_id),
+    funcionario_nome: String(row.funcionario_nome || ''),
+    tipo: String(row.tipo || 'falta_insumo'),
+    item_nome: String(row.item_nome || ''),
+    quantidade: String(row.quantidade || '1'),
+    unidade: String(row.unidade || 'un'),
+    categoria: String(row.categoria || 'Geral'),
+    urgencia: String(row.urgencia || 'normal'),
+    mensagem: String(row.mensagem || ''),
+    compra_item_id: row.compra_item_id ? Number(row.compra_item_id) : null,
+    compra_status: row.compra_status ? String(row.compra_status) : null,
+    status: String(row.status || 'novo'),
+    resposta_admin: String(row.resposta_admin || ''),
+    criado_em: row.criado_em || null,
+    atualizado_em: row.atualizado_em || null
+  };
+}
+
+/**
+ * Exige autenticação explícita do Módulo ADM (token HMAC, senha ADM ou JWT admin).
+ * Nunca libera acesso anônimo quando req.auth está ausente.
+ */
+async function exigirAcessoAdmCozinha(req, res, db) {
+  if (req && req.auth && req.auth.role === 'admin') {
+    return true;
+  }
+  if (await verificarTokenAdm(req, db)) {
+    return true;
+  }
+  const hdrs = (req && req.headers) || {};
+  const senhaHeader = String(
+    hdrs['x-adm-pass'] || hdrs['x-insights-pass'] || hdrs['x-financeiro-pass'] || ''
+  ).trim();
+  if (senhaHeader && (await verificarSenhaAdm(db, senhaHeader))) {
+    return true;
+  }
+  res.json(403, {
+    success: false,
+    locked: true,
+    message: 'Acesso restrito ao Módulo ADM. Desbloqueie com sua senha administrativa.'
+  });
+  return false;
+}
+
+function extrairListaInsumosTexto(rawText) {
+  const partes = String(rawText || '')
+    .split(/[\n,;]+/)
+    .map(s => s.trim().slice(0, 120))
+    .filter(Boolean);
+  const vistos = new Set();
+  const unicos = [];
+  for (const nome of partes) {
+    const chave = nome.toLowerCase();
+    if (!vistos.has(chave)) {
+      vistos.add(chave);
+      unicos.push(nome);
+      if (unicos.length >= 5) break;
+    }
+  }
+  return unicos;
+}
+
+/**
+ * GET /api/funcionario/avisos
+ * Retorna os últimos avisos e solicitações de compra enviados pelo funcionário autenticado.
+ */
+async function listarMeusAvisosCozinhaApp(req, res) {
+  try {
+    const tokenData = verificarTokenFuncionario(req);
+    if (!tokenData) {
+      return res.json(401, {
+        success: false,
+        auth_required: true,
+        message: 'Sessão expirada ou não autenticada. Entre com seu telefone e senha.'
+      });
+    }
+
+    const db = getDb();
+    await ensureFuncionariosTables(db);
+    await ensureComprasTables(db);
+
+    const rows = await db.query(
+      `SELECT a.*, c.status AS compra_status
+       FROM cozinha_avisos a
+       LEFT JOIN compras_lista c ON c.id = a.compra_item_id
+       WHERE a.funcionario_id = ?
+       ORDER BY a.id DESC
+       LIMIT 12`,
+      [tokenData.fid]
+    );
+
+    return res.json(200, {
+      success: true,
+      avisos: (rows || []).map(formatarAvisoCozinha)
+    });
+  } catch (error) {
+    console.error('Erro ao listar avisos do funcionário:', error);
+    return res.json(500, { success: false, message: 'Erro ao carregar envios.', error: error.message });
+  }
+}
+
+/**
+ * POST /api/funcionario/avisos
+ * Recebe faltas de insumos (com criação automática na Lista de Compras + Catálogo)
+ * ou sugestões/alertas operacionais enviados pela cozinha.
+ */
+async function criarAvisoCozinhaApp(req, res) {
+  try {
+    const tokenData = verificarTokenFuncionario(req);
+    if (!tokenData) {
+      return res.json(401, {
+        success: false,
+        auth_required: true,
+        message: 'Sessão expirada ou não autenticada. Entre com seu telefone e senha.'
+      });
+    }
+
+    const db = getDb();
+    await ensureFuncionariosTables(db);
+    await ensureComprasTables(db);
+
+    const func = await db.queryOne(
+      'SELECT id, nome, ativo, status_acesso FROM funcionarios WHERE id = ?',
+      [tokenData.fid]
+    );
+    if (!func || Number(func.ativo) === 0 || String(func.status_acesso || 'aprovado') !== 'aprovado') {
+      return res.json(401, {
+        success: false,
+        auth_required: true,
+        message: 'Cadastro inativo ou aguardando liberação administrativa.'
+      });
+    }
+
+    const body = req.body || {};
+    const tipoRaw = String(body.tipo || 'falta_insumo').trim().toLowerCase();
+    const tipo = TIPOS_AVISO_VALIDOS.has(tipoRaw) ? tipoRaw : '';
+    if (!tipo) {
+      return res.json(400, { success: false, message: 'Tipo de comunicação inválido.' });
+    }
+
+    const urgencia = String(body.urgencia || 'normal').trim().toLowerCase() === 'urgente'
+      ? 'urgente'
+      : 'normal';
+    const quantidade = String(body.quantidade || '1').trim().slice(0, 30) || '1';
+    const unidade = String(body.unidade || 'un').trim().slice(0, 20) || 'un';
+    const categoria = String(body.categoria || 'Geral').trim().slice(0, 60) || 'Geral';
+    const mensagem = String(body.mensagem || '').trim().slice(0, 500);
+    const rawItemInput = String(body.item_nome || body.nome_insumo || '').trim();
+
+    if (tipo === 'falta_insumo') {
+      const itens = extrairListaInsumosTexto(rawItemInput);
+      if (!itens.length) {
+        return res.json(400, {
+          success: false,
+          message: 'Informe o nome do insumo ou ingrediente que está faltando.'
+        });
+      }
+
+      const criados = [];
+      for (const nomeInsumo of itens) {
+        const reg = await registrarFaltaInsumoDaCozinha(db, {
+          nome_insumo: nomeInsumo,
+          quantidade,
+          unidade,
+          categoria,
+          urgencia,
+          observacao: mensagem,
+          funcionario_nome: func.nome
+        });
+        const compraItemId = reg && reg.item && reg.item.id ? Number(reg.item.id) : null;
+        const inserted = await db.execute(
+          `INSERT INTO cozinha_avisos
+             (funcionario_id, funcionario_nome, tipo, item_nome, quantidade, unidade, categoria, urgencia, mensagem, compra_item_id, status)
+           VALUES (?, ?, 'falta_insumo', ?, ?, ?, ?, ?, ?, ?, 'novo')`,
+          [func.id, func.nome, nomeInsumo, quantidade, unidade, categoria, urgencia, mensagem, compraItemId]
+        );
+        const row = await db.queryOne(
+          `SELECT a.*, c.status AS compra_status
+           FROM cozinha_avisos a
+           LEFT JOIN compras_lista c ON c.id = a.compra_item_id
+           WHERE a.id = ?`,
+          [inserted.lastInsertRowid]
+        );
+        if (row) criados.push(formatarAvisoCozinha(row));
+      }
+
+      return res.json(201, {
+        success: true,
+        total_itens: criados.length,
+        avisos: criados,
+        message: criados.length > 1
+          ? `${criados.length} itens enviados para a Lista de Compras e Administração.`
+          : 'Falta registrada! Já aparece na Lista de Compras e para a Administração.'
+      });
+    }
+
+    if (!mensagem && !rawItemInput) {
+      return res.json(400, {
+        success: false,
+        message: 'Escreva sua sugestão ou aviso antes de enviar.'
+      });
+    }
+
+    const inserted = await db.execute(
+      `INSERT INTO cozinha_avisos
+         (funcionario_id, funcionario_nome, tipo, item_nome, quantidade, unidade, categoria, urgencia, mensagem, compra_item_id, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 'novo')`,
+      [func.id, func.nome, tipo, rawItemInput.slice(0, 120), quantidade, unidade, categoria, urgencia, mensagem || rawItemInput]
+    );
+    const created = await db.queryOne(
+      `SELECT a.*, NULL AS compra_status FROM cozinha_avisos a WHERE a.id = ?`,
+      [inserted.lastInsertRowid]
+    );
+
+    return res.json(201, {
+      success: true,
+      total_itens: 1,
+      avisos: created ? [formatarAvisoCozinha(created)] : [],
+      message: 'Comunicação enviada diretamente para a Administração.'
+    });
+  } catch (error) {
+    console.error('Erro ao registrar aviso da cozinha:', error);
+    return res.json(500, { success: false, message: 'Erro ao enviar comunicação.', error: error.message });
+  }
+}
+
+/**
+ * GET /api/admin/cozinha/avisos
+ * Lista avisos da cozinha e contadores para o Módulo ADM.
+ */
+async function listarAvisosCozinhaAdmin(req, res) {
+  try {
+    const db = getDb();
+    await ensureFuncionariosTables(db);
+    await ensureComprasTables(db);
+    if (!(await exigirAcessoAdmCozinha(req, res, db))) return;
+
+    const rows = await db.query(
+      `SELECT a.*, c.status AS compra_status
+       FROM cozinha_avisos a
+       LEFT JOIN compras_lista c ON c.id = a.compra_item_id
+       ORDER BY
+         CASE WHEN a.status = 'novo' THEN 0 WHEN a.status = 'lido' THEN 1 ELSE 2 END ASC,
+         CASE WHEN a.urgencia = 'urgente' THEN 0 ELSE 1 END ASC,
+         a.id DESC
+       LIMIT 150`
+    );
+
+    const statsRow = await db.queryOne(
+      `SELECT
+         COALESCE(SUM(CASE WHEN status = 'novo' THEN 1 ELSE 0 END), 0) AS novos,
+         COALESCE(SUM(CASE WHEN status != 'resolvido' AND tipo = 'falta_insumo' THEN 1 ELSE 0 END), 0) AS faltas_abertas,
+         COALESCE(SUM(CASE WHEN status != 'resolvido' AND tipo != 'falta_insumo' THEN 1 ELSE 0 END), 0) AS sugestoes_abertas,
+         COALESCE(SUM(CASE WHEN status = 'resolvido' THEN 1 ELSE 0 END), 0) AS resolvidos
+       FROM cozinha_avisos`
+    );
+
+    return res.json(200, {
+      success: true,
+      avisos: (rows || []).map(formatarAvisoCozinha),
+      resumo: {
+        novos: Number((statsRow && statsRow.novos) || 0),
+        faltas_abertas: Number((statsRow && statsRow.faltas_abertas) || 0),
+        sugestoes_abertas: Number((statsRow && statsRow.sugestoes_abertas) || 0),
+        resolvidos: Number((statsRow && statsRow.resolvidos) || 0)
+      }
+    });
+  } catch (error) {
+    console.error('Erro ao listar avisos da cozinha (ADM):', error);
+    return res.json(500, { success: false, message: 'Erro ao consultar recados da cozinha.', error: error.message });
+  }
+}
+
+/**
+ * POST /api/admin/cozinha/avisos/atualizar
+ * Atualiza status, grava resposta administrativa ou encaminha sugestão para a Lista de Compras.
+ */
+async function atualizarAvisoCozinhaAdmin(req, res) {
+  try {
+    const db = getDb();
+    await ensureFuncionariosTables(db);
+    await ensureComprasTables(db);
+    if (!(await exigirAcessoAdmCozinha(req, res, db))) return;
+
+    const body = req.body || {};
+    const avisoId = Number(body.id || 0);
+    if (!avisoId) {
+      return res.json(400, { success: false, message: 'ID do aviso inválido.' });
+    }
+
+    const existing = await db.queryOne('SELECT * FROM cozinha_avisos WHERE id = ?', [avisoId]);
+    if (!existing) {
+      return res.json(404, { success: false, message: 'Aviso não encontrado.' });
+    }
+
+    let nextStatus = String(existing.status || 'novo');
+    if (body.status !== undefined && body.status !== null && body.status !== '') {
+      const candidate = String(body.status).trim().toLowerCase();
+      if (!STATUS_AVISO_VALIDOS.has(candidate)) {
+        return res.json(400, { success: false, message: 'Status inválido.' });
+      }
+      nextStatus = candidate;
+    }
+
+    const nextResposta = body.resposta_admin !== undefined
+      ? String(body.resposta_admin || '').trim().slice(0, 500)
+      : String(existing.resposta_admin || '');
+
+    let compraItemId = existing.compra_item_id ? Number(existing.compra_item_id) : null;
+    let itemNome = String(existing.item_nome || '');
+    let compraAdicionada = false;
+
+    if (body.enviar_para_compras === true && !compraItemId) {
+      const nomeParaCompra = String(body.item_nome || itemNome || existing.mensagem || '').trim().slice(0, 120);
+      if (!nomeParaCompra) {
+        return res.json(400, { success: false, message: 'Informe o nome do produto para incluir em Compras.' });
+      }
+      const reg = await registrarFaltaInsumoDaCozinha(db, {
+        nome_insumo: nomeParaCompra,
+        quantidade: body.quantidade || existing.quantidade || '1',
+        unidade: body.unidade || existing.unidade || 'un',
+        categoria: body.categoria || existing.categoria || 'Geral',
+        urgencia: existing.urgencia || 'normal',
+        observacao: existing.mensagem || '',
+        funcionario_nome: existing.funcionario_nome || 'Cozinha'
+      });
+      if (reg && reg.item && reg.item.id) {
+        compraItemId = Number(reg.item.id);
+        compraAdicionada = true;
+      }
+      if (!itemNome) {
+        itemNome = nomeParaCompra;
+      }
+    }
+
+    await db.execute(
+      `UPDATE cozinha_avisos
+       SET status = ?, resposta_admin = ?, compra_item_id = ?, item_nome = ?, atualizado_em = CURRENT_TIMESTAMP
+       WHERE id = ?`,
+      [nextStatus, nextResposta, compraItemId, itemNome, avisoId]
+    );
+
+    const updated = await db.queryOne(
+      `SELECT a.*, c.status AS compra_status
+       FROM cozinha_avisos a
+       LEFT JOIN compras_lista c ON c.id = a.compra_item_id
+       WHERE a.id = ?`,
+      [avisoId]
+    );
+
+    return res.json(200, {
+      success: true,
+      aviso: formatarAvisoCozinha(updated),
+      compra_adicionada: compraAdicionada,
+      message: compraAdicionada
+        ? 'Item adicionado na Lista de Compras e aviso atualizado!'
+        : 'Aviso atualizado com sucesso!'
+    });
+  } catch (error) {
+    console.error('Erro ao atualizar aviso da cozinha (ADM):', error);
+    return res.json(500, { success: false, message: 'Erro ao atualizar aviso.', error: error.message });
+  }
+}
+
+/**
+ * POST /api/admin/cozinha/avisos/excluir
+ * Remove um aviso da caixa da administração.
+ */
+async function excluirAvisoCozinhaAdmin(req, res) {
+  try {
+    const db = getDb();
+    await ensureFuncionariosTables(db);
+    if (!(await exigirAcessoAdmCozinha(req, res, db))) return;
+
+    const avisoId = Number((req.body && req.body.id) || 0);
+    if (!avisoId) {
+      return res.json(400, { success: false, message: 'ID do aviso inválido.' });
+    }
+
+    const existing = await db.queryOne('SELECT id FROM cozinha_avisos WHERE id = ?', [avisoId]);
+    if (!existing) {
+      return res.json(404, { success: false, message: 'Aviso não encontrado.' });
+    }
+
+    await db.execute('DELETE FROM cozinha_avisos WHERE id = ?', [avisoId]);
+    return res.json(200, { success: true, message: 'Registro removido com sucesso.' });
+  } catch (error) {
+    console.error('Erro ao excluir aviso da cozinha (ADM):', error);
+    return res.json(500, { success: false, message: 'Erro ao excluir aviso.', error: error.message });
+  }
+}
+
 module.exports = {
   SEED_FUNCIONARIOS_INICIAIS,
   ensureFuncionariosTables,
@@ -2074,5 +2512,10 @@ module.exports = {
   registrarFuncionarioApp,
   loginFuncionarioApp,
   obterResumoFuncionarioApp,
-  confirmarEscalaFuncionarioApp
+  confirmarEscalaFuncionarioApp,
+  listarMeusAvisosCozinhaApp,
+  criarAvisoCozinhaApp,
+  listarAvisosCozinhaAdmin,
+  atualizarAvisoCozinhaAdmin,
+  excluirAvisoCozinhaAdmin
 };

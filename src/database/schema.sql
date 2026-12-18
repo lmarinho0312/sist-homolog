@@ -254,6 +254,26 @@ CREATE TABLE IF NOT EXISTS adm_config (
     atualizado_em DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS cozinha_avisos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    funcionario_id INTEGER NOT NULL,
+    funcionario_nome TEXT NOT NULL,
+    tipo TEXT NOT NULL DEFAULT 'falta_insumo',
+    item_nome TEXT DEFAULT '',
+    quantidade TEXT DEFAULT '1',
+    unidade TEXT DEFAULT 'un',
+    categoria TEXT DEFAULT 'Geral',
+    urgencia TEXT NOT NULL DEFAULT 'normal',
+    mensagem TEXT DEFAULT '',
+    compra_item_id INTEGER NULL,
+    status TEXT NOT NULL DEFAULT 'novo',
+    resposta_admin TEXT DEFAULT '',
+    criado_em DATETIME DEFAULT CURRENT_TIMESTAMP,
+    atualizado_em DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (funcionario_id) REFERENCES funcionarios(id) ON DELETE CASCADE,
+    FOREIGN KEY (compra_item_id) REFERENCES compras_lista(id) ON DELETE SET NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_pedidos_motoboy_status ON pedidos(motoboy_id, status);
 CREATE INDEX IF NOT EXISTS idx_pedidos_status ON pedidos(status);
 CREATE INDEX IF NOT EXISTS idx_pedidos_origem_id ON pedidos(origem, pedido_id_origem);
@@ -275,3 +295,5 @@ CREATE INDEX IF NOT EXISTS idx_campanhas_trafego_status ON campanhas_trafego(sta
 CREATE INDEX IF NOT EXISTS idx_insights_pesquisas_criado ON insights_pesquisas_mercado(contexto, criado_em DESC);
 CREATE INDEX IF NOT EXISTS idx_insights_conv_esp ON insights_conversas(especialista, id DESC);
 CREATE INDEX IF NOT EXISTS idx_insights_mem_cat ON insights_memoria_negocio(categoria, id DESC);
+CREATE INDEX IF NOT EXISTS idx_cozinha_avisos_status ON cozinha_avisos(status, id DESC);
+CREATE INDEX IF NOT EXISTS idx_cozinha_avisos_func ON cozinha_avisos(funcionario_id, id DESC);

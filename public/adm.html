@@ -216,10 +216,223 @@
     }
     .adm-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
+    .adm-badge-count {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 19px;
+      height: 19px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: #ef4444;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 800;
+      line-height: 1;
+    }
+    .adm-tab.active .adm-badge-count {
+      background: #0b0c0e;
+      color: #fbbf24;
+    }
+
+    .adm-coz-view {
+      display: none;
+      position: absolute;
+      inset: 0;
+      overflow-y: auto;
+      background: #0a0b0d;
+      padding: 18px 16px 38px;
+      box-sizing: border-box;
+    }
+    .adm-coz-view.active { display: block; }
+    .adm-coz-wrap {
+      max-width: 1040px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .adm-coz-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .adm-coz-kpis {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .adm-coz-kpi {
+      background: #14161c;
+      border: 1px solid #262a35;
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .adm-coz-kpi-lbl {
+      font-size: 11px;
+      font-weight: 700;
+      color: #9ca3af;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .adm-coz-kpi-val {
+      font-size: 22px;
+      font-weight: 800;
+      color: #f4f4f5;
+      margin-top: 4px;
+    }
+    .adm-coz-filters {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .adm-coz-chip {
+      border: 1px solid #272b36;
+      background: #14161c;
+      color: #a1a1aa;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .adm-coz-chip:hover { color: #f4f4f5; border-color: #3f4656; }
+    .adm-coz-chip.active {
+      background: rgba(245, 158, 11, 0.18);
+      border-color: rgba(245, 158, 11, 0.5);
+      color: #fbbf24;
+    }
+    .adm-coz-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .adm-coz-card {
+      background: #14161c;
+      border: 1px solid #272b36;
+      border-left: 4px solid #f59e0b;
+      border-radius: 13px;
+      padding: 14px 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .adm-coz-card.is-urgente { border-left-color: #ef4444; }
+    .adm-coz-card.is-lido { border-left-color: #3b82f6; }
+    .adm-coz-card.is-resolvido { border-left-color: #10b981; opacity: 0.86; }
+    .adm-coz-card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .adm-coz-pills {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .adm-coz-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid #2e3340;
+      background: #1b1e27;
+      color: #d4d4d8;
+    }
+    .adm-coz-pill.urgente {
+      background: rgba(239, 68, 68, 0.16);
+      border-color: rgba(239, 68, 68, 0.42);
+      color: #fca5a5;
+    }
+    .adm-coz-pill.compras {
+      background: rgba(245, 158, 11, 0.15);
+      border-color: rgba(245, 158, 11, 0.4);
+      color: #fbbf24;
+    }
+    .adm-coz-pill.resolvido {
+      background: rgba(16, 185, 129, 0.15);
+      border-color: rgba(16, 185, 129, 0.4);
+      color: #6ee7b7;
+    }
+    .adm-coz-reply-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      padding-top: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .adm-coz-reply-inp {
+      flex: 1;
+      min-width: 210px;
+      background: #0e1015;
+      border: 1px solid #2b303c;
+      color: #f4f4f5;
+      border-radius: 9px;
+      padding: 8px 10px;
+      font-family: inherit;
+      font-size: 12.5px;
+      outline: none;
+    }
+    .adm-coz-reply-inp:focus { border-color: #f59e0b; }
+    .adm-coz-act {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 7px 11px;
+      border-radius: 8px;
+      border: 1px solid #2d3240;
+      background: #1b1e26;
+      color: #e4e4e7;
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .adm-coz-act svg { width: 13px; height: 13px; }
+    .adm-coz-act:hover { border-color: #4b5563; }
+    .adm-coz-act.primary {
+      background: rgba(16, 185, 129, 0.18);
+      border-color: rgba(16, 185, 129, 0.45);
+      color: #6ee7b7;
+    }
+    .adm-coz-act.amber {
+      background: rgba(245, 158, 11, 0.16);
+      border-color: rgba(245, 158, 11, 0.45);
+      color: #fbbf24;
+    }
+    .adm-coz-act.danger {
+      background: rgba(239, 68, 68, 0.12);
+      border-color: rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+    }
+    .adm-coz-empty {
+      background: #14161c;
+      border: 1px dashed #2d3240;
+      border-radius: 13px;
+      padding: 32px 16px;
+      text-align: center;
+      color: #71717a;
+      font-size: 13px;
+    }
+
     @media (max-width: 640px) {
       .adm-brand-sub { display: none; }
       .adm-btn span { display: none; }
       .adm-btn { padding: 7px 9px; }
+      .adm-coz-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
   </style>
 </head>
@@ -284,6 +497,11 @@
           <i data-lucide="shopping-cart"></i>
           <span>Compras</span>
         </button>
+        <button type="button" class="adm-tab" data-tab="cozinha" onclick="selecionarAba('cozinha')">
+          <i data-lucide="bell-ring"></i>
+          <span>Recados Cozinha</span>
+          <span id="admBadgeCozinha" class="adm-badge-count" style="display:none;">0</span>
+        </button>
         <button type="button" class="adm-tab" data-tab="escala" onclick="selecionarAba('escala')">
           <i data-lucide="calendar-days"></i>
           <span>Escala Semanal</span>
@@ -297,6 +515,46 @@
 
     <div class="adm-frame-wrap">
       <iframe id="admFrame" class="adm-frame" title="Módulo Executivo Ao Ponto"></iframe>
+
+      <section id="admCozinhaView" class="adm-coz-view" aria-label="Recados da Cozinha">
+        <div class="adm-coz-wrap">
+          <div class="adm-coz-head">
+            <div>
+              <h2 style="margin:0; font-size:18px; font-weight:800; color:#f4f4f5;">Recados e Faltas da Cozinha</h2>
+              <p style="margin:3px 0 0; font-size:12px; color:#9ca3af;">Faltas de ingredientes entram direto na Lista de Compras; resolva e responda aqui para a equipe.</p>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button type="button" class="adm-coz-act" onclick="carregarAvisosCozinha(true)">
+                <i data-lucide="refresh-cw"></i>
+                <span>Atualizar</span>
+              </button>
+              <button type="button" class="adm-coz-act amber" onclick="irParaListaCompras()">
+                <i data-lucide="shopping-cart"></i>
+                <span>Abrir Lista de Compras</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="admCozKpis" class="adm-coz-kpis">
+            <div class="adm-coz-kpi"><div class="adm-coz-kpi-lbl">Novos Recados</div><div class="adm-coz-kpi-val">0</div></div>
+            <div class="adm-coz-kpi"><div class="adm-coz-kpi-lbl">Faltas Abertas</div><div class="adm-coz-kpi-val">0</div></div>
+            <div class="adm-coz-kpi"><div class="adm-coz-kpi-lbl">Sugestões Abertas</div><div class="adm-coz-kpi-val">0</div></div>
+            <div class="adm-coz-kpi"><div class="adm-coz-kpi-lbl">Resolvidos</div><div class="adm-coz-kpi-val">0</div></div>
+          </div>
+
+          <div id="admCozFilters" class="adm-coz-filters">
+            <button type="button" class="adm-coz-chip active" data-flt="pendentes" onclick="filtrarCozinha('pendentes')">Pendentes</button>
+            <button type="button" class="adm-coz-chip" data-flt="falta_insumo" onclick="filtrarCozinha('falta_insumo')">Falta de Insumo</button>
+            <button type="button" class="adm-coz-chip" data-flt="sugestoes" onclick="filtrarCozinha('sugestoes')">Sugestões</button>
+            <button type="button" class="adm-coz-chip" data-flt="resolvidos" onclick="filtrarCozinha('resolvidos')">Resolvidos</button>
+            <button type="button" class="adm-coz-chip" data-flt="todos" onclick="filtrarCozinha('todos')">Todos</button>
+          </div>
+
+          <div id="admCozList" class="adm-coz-list">
+            <div class="adm-coz-empty">Carregando recados da cozinha...</div>
+          </div>
+        </div>
+      </section>
     </div>
   </div>
 
@@ -360,32 +618,303 @@
         el._t = setTimeout(() => el.classList.remove('show'), 2800);
       }
 
+      const NATIVE_TABS = new Set(['cozinha']);
+      const cozState = {
+        avisos: [],
+        resumo: { novos: 0, faltas_abertas: 0, sugestoes_abertas: 0, resolvidos: 0 },
+        filtro: 'pendentes',
+        pollTimer: null,
+        dirtyCompras: false
+      };
+
+      function escHtml(v) {
+        return String(v ?? '')
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      }
+
+      function formatarDataCozinha(raw) {
+        if (!raw) return '';
+        const txt = String(raw).trim();
+        const dt = /^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}/.test(txt)
+          ? new Date(txt.replace(' ', 'T') + 'Z')
+          : new Date(txt);
+        if (Number.isNaN(dt.getTime())) return txt.slice(0, 16);
+        try {
+          return new Intl.DateTimeFormat('pt-BR', {
+            timeZone: 'America/Sao_Paulo',
+            day: '2-digit',
+            month: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit'
+          }).format(dt);
+        } catch (_) {
+          return txt.slice(0, 16);
+        }
+      }
+
+      function atualizarBadgeCozinha() {
+        const badge = document.getElementById('admBadgeCozinha');
+        if (!badge) return;
+        const abertos = Number(cozState.resumo.faltas_abertas || 0) + Number(cozState.resumo.sugestoes_abertas || 0);
+        if (abertos > 0) {
+          badge.textContent = abertos > 99 ? '99+' : String(abertos);
+          badge.style.display = 'inline-flex';
+        } else {
+          badge.style.display = 'none';
+        }
+      }
+
+      function renderCozinhaPanel() {
+        const kpisEl = document.getElementById('admCozKpis');
+        const listEl = document.getElementById('admCozList');
+        const r = cozState.resumo || {};
+        if (kpisEl) {
+          kpisEl.innerHTML = `
+            <div class="adm-coz-kpi"><div class="adm-coz-kpi-lbl">Novos Recados</div><div class="adm-coz-kpi-val" style="color:#fbbf24;">${Number(r.novos || 0)}</div></div>
+            <div class="adm-coz-kpi"><div class="adm-coz-kpi-lbl">Faltas Abertas</div><div class="adm-coz-kpi-val" style="color:#f87171;">${Number(r.faltas_abertas || 0)}</div></div>
+            <div class="adm-coz-kpi"><div class="adm-coz-kpi-lbl">Sugestões Abertas</div><div class="adm-coz-kpi-val" style="color:#93c5fd;">${Number(r.sugestoes_abertas || 0)}</div></div>
+            <div class="adm-coz-kpi"><div class="adm-coz-kpi-lbl">Resolvidos</div><div class="adm-coz-kpi-val" style="color:#6ee7b7;">${Number(r.resolvidos || 0)}</div></div>
+          `;
+        }
+        atualizarBadgeCozinha();
+        if (!listEl) return;
+
+        const filtrados = (cozState.avisos || []).filter(a => {
+          if (cozState.filtro === 'pendentes') return a.status !== 'resolvido';
+          if (cozState.filtro === 'falta_insumo') return a.tipo === 'falta_insumo';
+          if (cozState.filtro === 'sugestoes') return a.tipo !== 'falta_insumo';
+          if (cozState.filtro === 'resolvidos') return a.status === 'resolvido';
+          return true;
+        });
+
+        if (!filtrados.length) {
+          listEl.innerHTML = '<div class="adm-coz-empty">Nenhum recado ou falta encontrado neste filtro.</div>';
+          refreshIcons();
+          return;
+        }
+
+        listEl.innerHTML = filtrados.map(a => {
+          const isFalta = a.tipo === 'falta_insumo';
+          const isResolvido = a.status === 'resolvido' || a.compra_status === 'comprado';
+          const cardCls = isResolvido
+            ? 'is-resolvido'
+            : (a.urgencia === 'urgente' ? 'is-urgente' : (a.status === 'lido' ? 'is-lido' : ''));
+          const stTxt = isResolvido
+            ? (a.compra_status === 'comprado' ? 'Comprado / Resolvido' : 'Resolvido')
+            : (a.status === 'lido' ? 'Lido pela ADM' : 'Novo');
+          const stCls = isResolvido ? 'resolvido' : (a.urgencia === 'urgente' ? 'urgente' : '');
+          const titulo = isFalta
+            ? `${a.item_nome}${a.quantidade || a.unidade ? ' (' + a.quantidade + ' ' + a.unidade + ')' : ''}`
+            : (a.item_nome || 'Sugestão / Aviso da Cozinha');
+          const compraPill = a.compra_item_id
+            ? `<span class="adm-coz-pill ${a.compra_status === 'comprado' ? 'resolvido' : 'compras'}">${a.compra_status === 'comprado' ? 'Comprado em Compras' : 'Na Lista de Compras'}</span>`
+            : '';
+
+          return `
+            <div class="adm-coz-card ${cardCls}">
+              <div class="adm-coz-card-top">
+                <div style="min-width:0;">
+                  <div style="font-size:15px; font-weight:800; color:#f4f4f5; word-break:break-word;">${escHtml(titulo)}</div>
+                  <div style="font-size:12px; color:#9ca3af; margin-top:2px;">
+                    Enviado por <strong style="color:#e4e4e7;">${escHtml(a.funcionario_nome || 'Cozinha')}</strong>
+                    ${a.categoria && isFalta ? ' • Setor: ' + escHtml(a.categoria) : ''}
+                    ${a.criado_em ? ' • ' + escHtml(formatarDataCozinha(a.criado_em)) : ''}
+                  </div>
+                </div>
+                <div class="adm-coz-pills">
+                  <span class="adm-coz-pill">${escHtml(isFalta ? 'Falta de Insumo' : 'Sugestão / Aviso')}</span>
+                  ${a.urgencia === 'urgente' && !isResolvido ? '<span class="adm-coz-pill urgente">Urgente</span>' : ''}
+                  ${compraPill}
+                  <span class="adm-coz-pill ${stCls}">${escHtml(stTxt)}</span>
+                </div>
+              </div>
+
+              ${a.mensagem ? `<div style="font-size:13px; color:#e4e4e7; line-height:1.45; background:#0f1116; border:1px solid #232733; border-radius:9px; padding:9px 11px;">${escHtml(a.mensagem)}</div>` : ''}
+
+              ${a.resposta_admin ? `<div style="font-size:12px; color:#a7f3d0;"><strong>Resposta enviada:</strong> ${escHtml(a.resposta_admin)}</div>` : ''}
+
+              <div class="adm-coz-reply-row">
+                <input type="text" id="admCozResp_${a.id}" class="adm-coz-reply-inp" maxlength="500" value="${escHtml(a.resposta_admin || '')}" placeholder="Escreva uma resposta para o funcionário (ex: Já comprado, chega hoje)...">
+                ${a.status === 'novo' ? `<button type="button" class="adm-coz-act" onclick="atualizarAvisoCozinha(${a.id}, { status: 'lido' })"><i data-lucide="eye"></i><span>Marcar Lido</span></button>` : ''}
+                ${!isResolvido ? `<button type="button" class="adm-coz-act primary" onclick="responderResolverCozinha(${a.id})"><i data-lucide="check-circle-2"></i><span>Responder &amp; Resolver</span></button>` : ''}
+                ${!a.compra_item_id ? `<button type="button" class="adm-coz-act amber" onclick="enviarAvisoParaCompras(${a.id})"><i data-lucide="shopping-cart"></i><span>+ Compras</span></button>` : ''}
+                <button type="button" class="adm-coz-act danger" data-confirm="0" onclick="excluirAvisoCozinha(${a.id}, this)"><i data-lucide="trash-2"></i><span>Excluir</span></button>
+              </div>
+            </div>
+          `;
+        }).join('');
+        refreshIcons();
+      }
+
+      window.carregarAvisosCozinha = async function (showErrToast) {
+        const tok = sessionStorage.getItem(TOKEN_KEY) || '';
+        if (!tok) return;
+        try {
+          const res = await fetch('/api/admin/cozinha/avisos?_t=' + Date.now(), {
+            headers: { 'X-Adm-Token': tok },
+            cache: 'no-store'
+          });
+          const data = await res.json();
+          if (res.status === 401 || res.status === 403) {
+            if (data && data.locked) return;
+          }
+          if (!res.ok || !data.success) {
+            if (showErrToast) toast(data.message || 'Erro ao carregar recados.');
+            return;
+          }
+          cozState.avisos = data.avisos || [];
+          cozState.resumo = data.resumo || {};
+          renderCozinhaPanel();
+        } catch (_) {
+          if (showErrToast) toast('Erro de conexão ao buscar recados.');
+        }
+      };
+
+      window.filtrarCozinha = function (filtro) {
+        cozState.filtro = filtro;
+        document.querySelectorAll('.adm-coz-chip').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.flt === filtro);
+        });
+        renderCozinhaPanel();
+      };
+
+      window.atualizarAvisoCozinha = async function (id, payload) {
+        const tok = sessionStorage.getItem(TOKEN_KEY) || '';
+        if (!tok) return;
+        try {
+          const res = await fetch('/api/admin/cozinha/avisos/atualizar', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Adm-Token': tok },
+            body: JSON.stringify(Object.assign({ id }, payload || {}))
+          });
+          const data = await res.json();
+          if (!res.ok || !data.success) {
+            toast(data.message || 'Não foi possível atualizar o aviso.');
+            return;
+          }
+          if (data.compra_adicionada) {
+            cozState.dirtyCompras = true;
+          }
+          toast(data.message || 'Atualizado!');
+          await window.carregarAvisosCozinha(false);
+        } catch (_) {
+          toast('Erro de conexão ao atualizar recado.');
+        }
+      };
+
+      window.responderResolverCozinha = function (id) {
+        const inp = document.getElementById('admCozResp_' + id);
+        const resposta = inp ? inp.value.trim() : '';
+        window.atualizarAvisoCozinha(id, { status: 'resolvido', resposta_admin: resposta });
+      };
+
+      window.enviarAvisoParaCompras = function (id) {
+        window.atualizarAvisoCozinha(id, { enviar_para_compras: true, status: 'lido' });
+      };
+
+      window.excluirAvisoCozinha = async function (id, btnEl) {
+        if (btnEl && btnEl.dataset.confirm !== '1') {
+          btnEl.dataset.confirm = '1';
+          const lbl = btnEl.querySelector('span');
+          if (lbl) lbl.textContent = 'Confirmar?';
+          setTimeout(() => {
+            if (btnEl && btnEl.isConnected && btnEl.dataset.confirm === '1') {
+              btnEl.dataset.confirm = '0';
+              if (lbl) lbl.textContent = 'Excluir';
+            }
+          }, 3500);
+          return;
+        }
+        const tok = sessionStorage.getItem(TOKEN_KEY) || '';
+        if (!tok) return;
+        try {
+          const res = await fetch('/api/admin/cozinha/avisos/excluir', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Adm-Token': tok },
+            body: JSON.stringify({ id })
+          });
+          const data = await res.json();
+          if (!res.ok || !data.success) {
+            toast(data.message || 'Erro ao excluir.');
+            return;
+          }
+          toast('Recado excluído.');
+          await window.carregarAvisosCozinha(false);
+        } catch (_) {
+          toast('Erro de conexão ao excluir recado.');
+        }
+      };
+
+      window.irParaListaCompras = function () {
+        cozState.dirtyCompras = true;
+        window.selecionarAba('compras');
+      };
+
+      function pararPollingCozinha() {
+        if (cozState.pollTimer) {
+          clearInterval(cozState.pollTimer);
+          cozState.pollTimer = null;
+        }
+      }
+
+      function iniciarPollingCozinha() {
+        pararPollingCozinha();
+        window.carregarAvisosCozinha(false);
+        cozState.pollTimer = setInterval(() => {
+          window.carregarAvisosCozinha(false);
+        }, 25000);
+      }
+
       function mostrarPortal() {
         document.getElementById('admLockView').style.display = 'none';
         document.getElementById('admPortalView').classList.add('active');
         const savedTab = sessionStorage.getItem(TAB_KEY);
-        window.selecionarAba(ROUTES[savedTab] ? savedTab : 'insights');
+        const tabInicial = (ROUTES[savedTab] || NATIVE_TABS.has(savedTab)) ? savedTab : 'insights';
+        window.selecionarAba(tabInicial);
+        iniciarPollingCozinha();
         refreshIcons();
       }
 
       function mostrarBloqueio() {
+        pararPollingCozinha();
         document.getElementById('admPortalView').classList.remove('active');
         document.getElementById('admLockView').style.display = 'flex';
         const frame = document.getElementById('admFrame');
         if (frame) frame.src = 'about:blank';
+        const cozView = document.getElementById('admCozinhaView');
+        if (cozView) cozView.classList.remove('active');
         refreshIcons();
       }
 
       window.selecionarAba = function (tab) {
-        const alvo = ROUTES[tab] ? tab : 'insights';
+        const isNative = NATIVE_TABS.has(tab);
+        const alvo = (isNative || ROUTES[tab]) ? tab : 'insights';
         sessionStorage.setItem(TAB_KEY, alvo);
         document.querySelectorAll('.adm-tab').forEach(btn => {
           btn.classList.toggle('active', btn.dataset.tab === alvo);
         });
         const frame = document.getElementById('admFrame');
-        const targetUrl = ROUTES[alvo];
-        if (frame && !frame.src.endsWith(targetUrl)) {
-          frame.src = targetUrl;
+        const cozView = document.getElementById('admCozinhaView');
+
+        if (alvo === 'cozinha') {
+          if (frame) frame.style.display = 'none';
+          if (cozView) cozView.classList.add('active');
+          window.carregarAvisosCozinha(false);
+          refreshIcons();
+          return;
+        }
+
+        if (cozView) cozView.classList.remove('active');
+        if (frame) {
+          frame.style.display = 'block';
+          const targetUrl = ROUTES[alvo];
+          if (alvo === 'compras' && cozState.dirtyCompras) {
+            cozState.dirtyCompras = false;
+            frame.src = `${targetUrl}&_t=${Date.now()}`;
+          } else if (!frame.src.endsWith(targetUrl)) {
+            frame.src = targetUrl;
+          }
         }
       };
 

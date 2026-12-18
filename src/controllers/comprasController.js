@@ -128,6 +128,101 @@ async function listarCompras(req, res) {
 }
 
 /**
+ * Registra falta de insumo informada pela cozinha diretamente no catálogo e na lista de compras ativa.
+ * Evita duplicar itens já ativos ('pendente' ou 'em_falta') na lista, apenas elevando urgência/observação.
+ */
+async function registrarFaltaInsumoDaCozinha(db, {
+  nome_insumo,
+  quantidade = '1',
+  unidade = 'un',
+  categoria = 'Geral',
+  urgencia = 'normal',
+  observacao = '',
+  funcionario_nome = 'Cozinha'
+}) {
+  await ensureComprasTables(db);
+
+  const cleanNome = String(nome_insumo || '').trim().slice(0, 120);
+  if (!cleanNome) {
+    throw new Error('Nome do insumo é obrigatório.');
+  }
+
+  const cleanQtd = String(quantidade || '1').trim().slice(0, 30) || '1';
+  const cleanUn = String(unidade || 'un').trim().slice(0, 20) || 'un';
+  const cleanCat = String(categoria || 'Geral').trim().slice(0, 50) || 'Geral';
+  const isUrgente = String(urgencia || '').toLowerCase() === 'urgente';
+  const prioridadeFinal = isUrgente ? 'urgente' : 'normal';
+  const statusFinal = isUrgente ? 'em_falta' : 'pendente';
+  const cleanObsTxt = String(observacao || '').trim().slice(0, 180);
+  const tagOrigem = `[Cozinha • ${String(funcionario_nome || 'Equipe').trim()}]`;
+  const obsFinal = cleanObsTxt ? `${tagOrigem} ${cleanObsTxt}` : tagOrigem;
+
+  let insumo = await db.queryOne(
+    'SELECT * FROM insumos_catalogo WHERE LOWER(TRIM(nome)) = LOWER(TRIM(?))',
+    [cleanNome]
+  );
+
+  let insumoId = insumo ? Number(insumo.id) : null;
+  if (!insumoId) {
+    const insCat = await db.execute(
+      `INSERT INTO insumos_catalogo (nome, categoria, unidade_padrao) VALUES (?, ?, ?)`,
+      [cleanNome, cleanCat, cleanUn]
+    );
+    insumoId = Number(insCat.lastInsertRowid);
+  } else if (
+    (cleanUn !== 'un' && insumo.unidade_padrao === 'un') ||
+    (cleanCat !== 'Geral' && insumo.categoria === 'Geral')
+  ) {
+    await db.execute(
+      `UPDATE insumos_catalogo SET categoria = ?, unidade_padrao = ? WHERE id = ?`,
+      [cleanCat !== 'Geral' ? cleanCat : insumo.categoria, cleanUn !== 'un' ? cleanUn : insumo.unidade_padrao, insumoId]
+    );
+  }
+
+  const existenteAtivo = await db.queryOne(
+    `SELECT * FROM compras_lista
+     WHERE arquivado = 0 AND status IN ('pendente', 'em_falta') AND LOWER(TRIM(nome_insumo)) = LOWER(TRIM(?))
+     ORDER BY id DESC LIMIT 1`,
+    [insumo ? insumo.nome : cleanNome]
+  );
+
+  if (existenteAtivo) {
+    const nextPrioridade = isUrgente ? 'urgente' : existenteAtivo.prioridade;
+    const nextStatus = isUrgente ? 'em_falta' : existenteAtivo.status;
+    let nextObs = String(existenteAtivo.observacao || '').trim();
+    if (!nextObs.includes(tagOrigem)) {
+      nextObs = nextObs ? `${nextObs} | ${obsFinal}` : obsFinal;
+    }
+    await db.execute(
+      `UPDATE compras_lista
+       SET prioridade = ?, status = ?, observacao = ?, atualizado_em = CURRENT_TIMESTAMP
+       WHERE id = ?`,
+      [nextPrioridade, nextStatus, nextObs.slice(0, 260), Number(existenteAtivo.id)]
+    );
+    const updated = await db.queryOne('SELECT * FROM compras_lista WHERE id = ?', [Number(existenteAtivo.id)]);
+    return { item: updated, duplicado_atualizado: true };
+  }
+
+  const insItem = await db.execute(
+    `INSERT INTO compras_lista (insumo_id, nome_insumo, categoria, quantidade, unidade, prioridade, status, observacao)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      insumoId,
+      insumo ? insumo.nome : cleanNome,
+      cleanCat !== 'Geral' ? cleanCat : (insumo ? insumo.categoria : cleanCat),
+      cleanQtd,
+      cleanUn !== 'un' ? cleanUn : (insumo ? insumo.unidade_padrao : cleanUn),
+      prioridadeFinal,
+      statusFinal,
+      obsFinal.slice(0, 260)
+    ]
+  );
+
+  const item = await db.queryOne('SELECT * FROM compras_lista WHERE id = ?', [Number(insItem.lastInsertRowid)]);
+  return { item, duplicado_atualizado: false };
+}
+
+/**
  * POST /api/admin/compras/adicionar
  */
 async function adicionarItemCompra(req, res) {
@@ -256,6 +351,18 @@ async function marcarItemCompra(req, res) {
           );
         }
       }
+
+      // Fechar automaticamente avisos da cozinha vinculados a este item de compra
+      try {
+        await db.execute(
+          `UPDATE cozinha_avisos
+           SET status = 'resolvido',
+               resposta_admin = CASE WHEN TRIM(COALESCE(resposta_admin, '')) = '' THEN 'Insumo comprado pela administração.' ELSE resposta_admin END,
+               atualizado_em = CURRENT_TIMESTAMP
+           WHERE compra_item_id = ? AND status != 'resolvido'`,
+          [id]
+        );
+      } catch (_) {}
     } else {
       await db.execute(
         `UPDATE compras_lista
@@ -448,6 +555,8 @@ async function excluirCatalogoInsumo(req, res) {
 }
 
 module.exports = {
+  ensureComprasTables,
+  registrarFaltaInsumoDaCozinha,
   obterResumoCompras,
   listarCompras,
   adicionarItemCompra,

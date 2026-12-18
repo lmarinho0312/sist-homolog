@@ -448,6 +448,208 @@
       font-size: 12.5px;
       color: #71717a;
     }
+
+    .fn-comm-card {
+      background: #181a20;
+      border: 1px solid #262a34;
+      border-radius: 13px;
+      padding: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+    .fn-comm-modes {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+      background: #101217;
+      border: 1px solid #262934;
+      border-radius: 10px;
+      padding: 4px;
+    }
+    .fn-comm-mode {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: none;
+      background: transparent;
+      color: #9ca3af;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 8px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .fn-comm-mode svg { width: 14px; height: 14px; flex-shrink: 0; }
+    .fn-comm-mode.active {
+      background: #f59e0b;
+      color: #0b0c0e;
+    }
+    .fn-comm-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 70px 84px;
+      gap: 8px;
+    }
+    .fn-comm-field-label {
+      display: block;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #9ca3af;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 4px;
+    }
+    .fn-comm-input,
+    .fn-comm-select,
+    .fn-comm-textarea {
+      width: 100%;
+      box-sizing: border-box;
+      background: #111318;
+      border: 1px solid #2b2f3b;
+      color: #f4f4f5;
+      border-radius: 9px;
+      padding: 9px 10px;
+      font-family: inherit;
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.14s ease;
+    }
+    .fn-comm-input:focus,
+    .fn-comm-select:focus,
+    .fn-comm-textarea:focus {
+      border-color: #f59e0b;
+    }
+    .fn-comm-textarea {
+      resize: vertical;
+      min-height: 70px;
+    }
+    .fn-comm-row2 {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 8px;
+      align-items: end;
+    }
+    .fn-urgent-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      height: 38px;
+      padding: 0 11px;
+      border-radius: 9px;
+      border: 1px solid #2b2f3b;
+      background: #111318;
+      color: #e4e4e7;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+    }
+    .fn-urgent-label input { accent-color: #ef4444; cursor: pointer; }
+    .fn-btn-comm-send {
+      width: 100%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 11px 14px;
+      border-radius: 10px;
+      border: none;
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      color: #0b0c0e;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: opacity 0.14s ease;
+    }
+    .fn-btn-comm-send:disabled { opacity: 0.55; cursor: not-allowed; }
+    .fn-btn-comm-send svg { width: 15px; height: 15px; }
+    .fn-aviso-subhead {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #9ca3af;
+      margin-top: 2px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .fn-aviso-item {
+      background: #13151b;
+      border: 1px solid #262a35;
+      border-left: 3px solid #f59e0b;
+      border-radius: 10px;
+      padding: 10px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .fn-aviso-item.st-resolvido { border-left-color: #10b981; }
+    .fn-aviso-item.st-urgente { border-left-color: #ef4444; }
+    .fn-aviso-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .fn-aviso-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #f4f4f5;
+      word-break: break-word;
+    }
+    .fn-aviso-tags {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+    .fn-aviso-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      border: 1px solid #2d3240;
+      background: #1b1e27;
+      color: #d4d4d8;
+    }
+    .fn-aviso-pill.compras {
+      background: rgba(245, 158, 11, 0.14);
+      border-color: rgba(245, 158, 11, 0.35);
+      color: #fbbf24;
+    }
+    .fn-aviso-pill.resolvido {
+      background: rgba(16, 185, 129, 0.15);
+      border-color: rgba(16, 185, 129, 0.38);
+      color: #6ee7b7;
+    }
+    .fn-aviso-pill.urgente {
+      background: rgba(239, 68, 68, 0.15);
+      border-color: rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+    }
+    .fn-aviso-reply {
+      font-size: 12px;
+      color: #a7f3d0;
+      background: rgba(16, 185, 129, 0.1);
+      border: 1px solid rgba(16, 185, 129, 0.25);
+      border-radius: 8px;
+      padding: 7px 9px;
+      line-height: 1.4;
+    }
+    @media (max-width: 460px) {
+      .fn-comm-grid { grid-template-columns: minmax(0, 1fr) 64px; }
+      .fn-comm-grid > div:first-child { grid-column: 1 / -1; }
+    }
   </style>
 </head>
 <body>
@@ -562,6 +764,104 @@
         <div id="fnEscalaList" class="fn-list"></div>
       </div>
 
+      <!-- CANAL COZINHA -> ADMINISTRAÇÃO & COMPRAS -->
+      <div class="fn-section">
+        <div class="fn-section-head">
+          <div class="fn-section-title">
+            <i data-lucide="megaphone"></i>
+            <span>Comunicar à Administração</span>
+          </div>
+          <span style="font-size:11px; color:#9ca3af;">Direto para Compras e ADM</span>
+        </div>
+
+        <div class="fn-comm-card">
+          <div class="fn-comm-modes" role="tablist">
+            <button type="button" id="fnModeFalta" class="fn-comm-mode active" onclick="alternarModoComm('falta_insumo')">
+              <i data-lucide="shopping-basket"></i>
+              <span>Faltou Insumo</span>
+            </button>
+            <button type="button" id="fnModeSugestao" class="fn-comm-mode" onclick="alternarModoComm('sugestao')">
+              <i data-lucide="message-square-plus"></i>
+              <span>Sugestão / Aviso</span>
+            </button>
+          </div>
+
+          <div id="fnCommFeedback" class="fn-feedback" style="margin-bottom:0;"></div>
+
+          <form id="fnCommForm" onsubmit="enviarComunicacaoCozinha(event)" style="display:flex; flex-direction:column; gap:10px;">
+            <div id="fnFaltaFields" style="display:flex; flex-direction:column; gap:9px;">
+              <div class="fn-comm-grid">
+                <div>
+                  <label class="fn-comm-field-label" for="fnItemNome">Ingrediente / Produto em falta</label>
+                  <input id="fnItemNome" class="fn-comm-input" type="text" maxlength="200" placeholder="Ex: Bacon, Mussarela (ou separe por vírgula)" required>
+                </div>
+                <div>
+                  <label class="fn-comm-field-label" for="fnItemQtd">Qtd</label>
+                  <input id="fnItemQtd" class="fn-comm-input" type="text" maxlength="20" value="1">
+                </div>
+                <div>
+                  <label class="fn-comm-field-label" for="fnItemUnidade">Unid.</label>
+                  <select id="fnItemUnidade" class="fn-comm-select">
+                    <option value="un">un</option>
+                    <option value="kg">kg</option>
+                    <option value="g">g</option>
+                    <option value="L">L</option>
+                    <option value="ml">ml</option>
+                    <option value="cx">cx</option>
+                    <option value="pct">pct</option>
+                    <option value="fd">fd</option>
+                    <option value="botijão">botijão</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="fn-comm-row2">
+                <div>
+                  <label class="fn-comm-field-label" for="fnItemCategoria">Setor / Categoria</label>
+                  <select id="fnItemCategoria" class="fn-comm-select">
+                    <option value="Geral">Geral</option>
+                    <option value="Carnes &amp; Frios">Carnes &amp; Frios</option>
+                    <option value="Hortifrúti">Hortifrúti</option>
+                    <option value="Molhos &amp; Temperos">Molhos &amp; Temperos</option>
+                    <option value="Embalagens">Embalagens</option>
+                    <option value="Bebidas">Bebidas</option>
+                    <option value="Limpeza">Limpeza</option>
+                    <option value="Gás / Manutenção">Gás / Manutenção</option>
+                  </select>
+                </div>
+                <label class="fn-urgent-label" title="Marque se estiver zerado agora">
+                  <input id="fnCommUrgente" type="checkbox">
+                  <span>Falta urgente</span>
+                </label>
+              </div>
+            </div>
+
+            <div>
+              <label id="fnMsgLabel" class="fn-comm-field-label" for="fnCommMensagem">Observação para a compra / cozinha (opcional)</label>
+              <textarea id="fnCommMensagem" class="fn-comm-textarea" maxlength="500" placeholder="Ex: Só tem mais um pacote aberto na geladeira..."></textarea>
+            </div>
+
+            <div id="fnSugestaoUrgWrap" style="display:none; justify-content:flex-start;">
+              <label class="fn-urgent-label">
+                <input id="fnSugestaoUrgente" type="checkbox">
+                <span>Marcar como aviso prioritário</span>
+              </label>
+            </div>
+
+            <button type="submit" id="fnCommSubmitBtn" class="fn-btn-comm-send">
+              <i data-lucide="send"></i>
+              <span id="fnCommBtnTxt">Enviar para Compras e ADM</span>
+            </button>
+          </form>
+
+          <div class="fn-aviso-subhead">
+            <span>Meus Últimos Envios</span>
+            <span id="fnAvisosTotalLabel"></span>
+          </div>
+          <div id="fnMeusAvisosList" class="fn-list"></div>
+        </div>
+      </div>
+
       <!-- DIAS TRABALHADOS / DIÁRIAS -->
       <div class="fn-section">
         <div class="fn-section-head">
@@ -617,6 +917,7 @@
         session: null,
         mes: new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit' }).format(new Date()),
         filtroStatus: 'todos',
+        commTipo: 'falta_insumo',
         dados: null
       };
 
@@ -793,6 +1094,140 @@
           b.classList.toggle('active', b.dataset.st === status);
         });
         renderResumo();
+      };
+
+      function formatarDataHoraAviso(raw) {
+        if (!raw) return '';
+        const txt = String(raw).trim();
+        let dt = null;
+        if (/^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}/.test(txt)) {
+          dt = new Date(txt.replace(' ', 'T') + 'Z');
+        } else {
+          dt = new Date(txt);
+        }
+        if (Number.isNaN(dt.getTime())) return txt.slice(0, 16);
+        try {
+          return new Intl.DateTimeFormat('pt-BR', {
+            timeZone: 'America/Sao_Paulo',
+            day: '2-digit',
+            month: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit'
+          }).format(dt);
+        } catch (_) {
+          return txt.slice(0, 16);
+        }
+      }
+
+      function mostrarFeedbackComm(msg, ok) {
+        const el = document.getElementById('fnCommFeedback');
+        if (!el) return;
+        el.className = 'fn-feedback ' + (ok ? 'ok' : 'err');
+        el.textContent = msg;
+        clearTimeout(el._t);
+        el._t = setTimeout(() => { el.className = 'fn-feedback'; }, 5200);
+      }
+
+      window.alternarModoComm = function (tipo) {
+        const isFalta = tipo !== 'sugestao';
+        st.commTipo = isFalta ? 'falta_insumo' : 'sugestao';
+        document.getElementById('fnModeFalta').classList.toggle('active', isFalta);
+        document.getElementById('fnModeSugestao').classList.toggle('active', !isFalta);
+        document.getElementById('fnFaltaFields').style.display = isFalta ? 'flex' : 'none';
+        document.getElementById('fnSugestaoUrgWrap').style.display = isFalta ? 'none' : 'flex';
+        const inpItem = document.getElementById('fnItemNome');
+        const msgInp = document.getElementById('fnCommMensagem');
+        const msgLbl = document.getElementById('fnMsgLabel');
+        const btnTxt = document.getElementById('fnCommBtnTxt');
+        if (inpItem) inpItem.required = isFalta;
+        if (msgInp) {
+          msgInp.required = !isFalta;
+          msgInp.placeholder = isFalta
+            ? 'Ex: Só tem mais um pacote aberto na geladeira...'
+            : 'Escreva sua sugestão, melhoria ou ocorrência na cozinha para a administração...';
+        }
+        if (msgLbl) {
+          msgLbl.textContent = isFalta
+            ? 'Observação para a compra / cozinha (opcional)'
+            : 'Sugestão ou aviso para a administração';
+        }
+        if (btnTxt) {
+          btnTxt.textContent = isFalta ? 'Enviar para Compras e ADM' : 'Enviar para Administração';
+        }
+        refreshIcons();
+      };
+
+      window.enviarComunicacaoCozinha = async function (e) {
+        if (e) e.preventDefault();
+        if (!st.session || !st.session.token) return window.fazerLogout();
+
+        const isFalta = st.commTipo !== 'sugestao';
+        const btn = document.getElementById('fnCommSubmitBtn');
+        const btnTxt = document.getElementById('fnCommBtnTxt');
+        const itemNome = (document.getElementById('fnItemNome').value || '').trim();
+        const quantidade = (document.getElementById('fnItemQtd').value || '1').trim() || '1';
+        const unidade = document.getElementById('fnItemUnidade').value || 'un';
+        const categoria = document.getElementById('fnItemCategoria').value || 'Geral';
+        const mensagem = (document.getElementById('fnCommMensagem').value || '').trim();
+        const urgencia = isFalta
+          ? (document.getElementById('fnCommUrgente').checked ? 'urgente' : 'normal')
+          : (document.getElementById('fnSugestaoUrgente').checked ? 'urgente' : 'normal');
+
+        if (isFalta && !itemNome) {
+          mostrarFeedbackComm('Informe qual insumo está faltando.', false);
+          return;
+        }
+        if (!isFalta && !mensagem) {
+          mostrarFeedbackComm('Escreva sua sugestão ou aviso antes de enviar.', false);
+          return;
+        }
+
+        if (btn) btn.disabled = true;
+        if (btnTxt) btnTxt.textContent = 'Enviando...';
+
+        try {
+          const res = await fetch('/api/funcionario/avisos', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${st.session.token}`
+            },
+            body: JSON.stringify({
+              tipo: isFalta ? 'falta_insumo' : 'sugestao',
+              item_nome: isFalta ? itemNome : '',
+              quantidade,
+              unidade,
+              categoria,
+              urgencia,
+              mensagem
+            })
+          });
+          const data = await res.json();
+          if (res.status === 401 || data.auth_required) {
+            window.fazerLogout();
+            return;
+          }
+          if (!res.ok || !data.success) {
+            mostrarFeedbackComm(data.message || 'Não foi possível enviar.', false);
+            return;
+          }
+          document.getElementById('fnItemNome').value = '';
+          document.getElementById('fnItemQtd').value = '1';
+          document.getElementById('fnCommMensagem').value = '';
+          document.getElementById('fnCommUrgente').checked = false;
+          document.getElementById('fnSugestaoUrgente').checked = false;
+          mostrarFeedbackComm(data.message || 'Enviado com sucesso!', true);
+          await window.carregarResumo();
+        } catch (_) {
+          mostrarFeedbackComm('Erro de conexão ao enviar para a administração.', false);
+        } finally {
+          if (btn) btn.disabled = false;
+          if (btnTxt) {
+            btnTxt.textContent = st.commTipo === 'sugestao'
+              ? 'Enviar para Administração'
+              : 'Enviar para Compras e ADM';
+          }
+        }
       };
 
       function mostrarFeedbackEscala(msg, ok) {
@@ -1016,6 +1451,51 @@
               </div>
             `;
           }).join('');
+        }
+
+        // Meus últimos envios para Compras / Administração
+        const avisosEl = document.getElementById('fnMeusAvisosList');
+        const avisosTotalEl = document.getElementById('fnAvisosTotalLabel');
+        if (avisosEl) {
+          const meusAvisos = d.meus_avisos || [];
+          if (avisosTotalEl) {
+            avisosTotalEl.textContent = meusAvisos.length ? `${meusAvisos.length} recente(s)` : '';
+          }
+          if (!meusAvisos.length) {
+            avisosEl.innerHTML = '<div class="fn-empty" style="padding:12px 6px;">Nenhum aviso ou falta enviada recentemente.</div>';
+          } else {
+            avisosEl.innerHTML = meusAvisos.map(a => {
+              const isFalta = a.tipo === 'falta_insumo';
+              const isResolvido = a.status === 'resolvido' || a.compra_status === 'comprado';
+              const isLido = a.status === 'lido';
+              const stLabel = isResolvido
+                ? (a.compra_status === 'comprado' ? 'Comprado' : 'Resolvido')
+                : (a.compra_item_id ? 'Na Lista de Compras' : (isLido ? 'Lido pela ADM' : 'Enviado'));
+              const pillCls = isResolvido ? 'resolvido' : (a.compra_item_id ? 'compras' : '');
+              const cardCls = isResolvido
+                ? 'st-resolvido'
+                : (a.urgencia === 'urgente' ? 'st-urgente' : '');
+              const titulo = isFalta
+                ? `${a.item_nome}${a.quantidade || a.unidade ? ' (' + a.quantidade + ' ' + a.unidade + ')' : ''}`
+                : (a.item_nome || 'Sugestão / Aviso da Cozinha');
+
+              return `
+                <div class="fn-aviso-item ${cardCls}">
+                  <div class="fn-aviso-top">
+                    <div class="fn-aviso-title">${esc(titulo)}</div>
+                    <div class="fn-aviso-tags">
+                      ${a.urgencia === 'urgente' && !isResolvido ? '<span class="fn-aviso-pill urgente">Urgente</span>' : ''}
+                      <span class="fn-aviso-pill ${pillCls}">${esc(stLabel)}</span>
+                    </div>
+                  </div>
+                  ${a.mensagem && (isFalta || a.item_nome) ? `<div class="fn-row-sub" style="color:#d4d4d8;">${esc(a.mensagem)}</div>` : ''}
+                  ${a.mensagem && !isFalta && !a.item_nome ? `<div class="fn-row-sub" style="color:#e4e4e7;">${esc(a.mensagem)}</div>` : ''}
+                  ${a.resposta_admin ? `<div class="fn-aviso-reply"><strong>Resposta ADM:</strong> ${esc(a.resposta_admin)}</div>` : ''}
+                  <div style="font-size:10.5px; color:#71717a;">${esc(isFalta ? 'Falta de Insumo' : 'Sugestão / Aviso')} • ${esc(formatarDataHoraAviso(a.criado_em))}</div>
+                </div>
+              `;
+            }).join('');
+          }
         }
         refreshIcons();
       }
