@@ -411,6 +411,39 @@
       font-size: 11.5px; font-weight: 800; color: #fb923c; white-space: nowrap;
     }
     .cd-mb-footer { margin-top: auto; padding-top: 2px; }
+    .cd-mb-footer-actions { display: flex; flex-direction: column; gap: 7px; }
+    .cd-btn-whatsapp {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      width: 100%; padding: 8px 12px; border-radius: var(--radius-md);
+      font-size: 12px; font-weight: 800; cursor: pointer; text-decoration: none; white-space: nowrap;
+      background: rgba(37, 211, 102, 0.14); border: 1px solid rgba(37, 211, 102, 0.42); color: #4ade80;
+      transition: background var(--transition-fast), border-color var(--transition-fast), transform var(--transition-fast);
+    }
+    .cd-btn-whatsapp:hover {
+      background: rgba(37, 211, 102, 0.24); border-color: rgba(37, 211, 102, 0.65); color: #86efac;
+      transform: translateY(-1px);
+    }
+    .cd-btn-whatsapp.sem-tel {
+      background: rgba(255, 255, 255, 0.03); border: 1px dashed var(--border-subtle); color: var(--text-muted);
+      font-weight: 700;
+    }
+    .cd-btn-whatsapp.sem-tel:hover {
+      background: rgba(255, 255, 255, 0.06); border-color: var(--border-medium); color: var(--text-secondary);
+      transform: none;
+    }
+    .cd-btn-whatsapp-sm {
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      padding: 7px 10px; border-radius: var(--radius-md); font-size: 12px; font-weight: 700;
+      cursor: pointer; text-decoration: none; white-space: nowrap;
+      background: rgba(37, 211, 102, 0.13); border: 1px solid rgba(37, 211, 102, 0.38); color: #4ade80;
+      transition: background var(--transition-fast), border-color var(--transition-fast);
+    }
+    .cd-btn-whatsapp-sm:hover {
+      background: rgba(37, 211, 102, 0.23); border-color: rgba(37, 211, 102, 0.62); color: #86efac;
+    }
+    .cd-btn-whatsapp-sm.sem-tel {
+      background: transparent; border: 1px dashed var(--border-subtle); color: var(--text-muted);
+    }
 
     .cd-list-head, .cd-row {
       display: grid;
@@ -5073,6 +5106,108 @@
       renderizarCartaoDinheiro();
     }
 
+    function obterTelefoneMotoboyCD(motoboyObj) {
+      const direto = String(motoboyObj && motoboyObj.telefone ? motoboyObj.telefone : '').trim();
+      if (direto) return direto;
+      if (motoboyObj && motoboyObj.id && Array.isArray(state.motoboys)) {
+        const found = state.motoboys.find(mb => Number(mb.id) === Number(motoboyObj.id));
+        if (found && found.telefone) return String(found.telefone).trim();
+      }
+      return '';
+    }
+
+    function normalizarNumeroWhatsAppBR(telefone) {
+      const dig = String(telefone || '').replace(/\D/g, '').replace(/^0+/, '');
+      if (dig.length < 10) return '';
+      if (dig.startsWith('55') && (dig.length === 12 || dig.length === 13)) {
+        return dig;
+      }
+      return `55${dig}`;
+    }
+
+    function extrairPrimeiroNomeMotoboyCD(nomeRaw) {
+      const limpo = String(nomeRaw || '').trim();
+      if (!limpo) return 'parceiro';
+      const primeiro = limpo.split(/\s+/)[0];
+      if (!primeiro) return 'parceiro';
+      return primeiro.charAt(0).toUpperCase() + primeiro.slice(1).toLowerCase();
+    }
+
+    function formatarMoedaBrCD(valor) {
+      return `R$ ${Number(valor || 0).toFixed(2).replace('.', ',')}`;
+    }
+
+    function montarMensagemWhatsappCD(params) {
+      const primeiroNome = extrairPrimeiroNomeMotoboyCD(params && params.nome);
+      const qtdCartao = Number(params && params.qtdCartaoPendente || 0);
+      const valCartao = Number(params && params.cartaoPendente || 0);
+      const qtdDinheiro = Number(params && params.qtdDinheiroPendente || 0);
+      const valDinheiro = Number(params && params.dinheiroPendente || 0);
+      const numeroPedido = params && params.numeroPedido ? String(params.numeroPedido).trim() : '';
+
+      if (numeroPedido) {
+        if (qtdDinheiro > 0) {
+          const valTrecho = valDinheiro > 0 ? ` no valor de ${formatarMoedaBrCD(valDinheiro)}` : '';
+          return `Olá, ${primeiroNome}! Tudo bem?\nNotei aqui no sistema da Ao Ponto Carnes que o pedido #${numeroPedido} está em aberto em dinheiro${valTrecho}.\n\nVocê pretende trazer o dinheiro hoje ainda?`;
+        }
+        const valTrecho = valCartao > 0 ? ` no valor de ${formatarMoedaBrCD(valCartao)}` : '';
+        return `Olá, ${primeiroNome}! Tudo bem?\nNotei aqui no sistema da Ao Ponto Carnes que o pedido #${numeroPedido} está em aberto no cartão${valTrecho}.\n\nVocê pretende trazer a maquininha hoje ainda?`;
+      }
+
+      const qtdTotal = qtdCartao + qtdDinheiro;
+      const totalAberto = valCartao + valDinheiro;
+
+      if (qtdCartao > 0 && qtdDinheiro > 0) {
+        const resumoTotal = totalAberto > 0 ? ` — total de ${formatarMoedaBrCD(totalAberto)}` : '';
+        const linhaCartao = valCartao > 0
+          ? `- Cartão (maquininha): ${formatarMoedaBrCD(valCartao)} (${qtdCartao} ${qtdCartao === 1 ? 'pedido' : 'pedidos'})`
+          : `- Cartão (maquininha): ${qtdCartao} ${qtdCartao === 1 ? 'pedido' : 'pedidos'}`;
+        const linhaDinheiro = valDinheiro > 0
+          ? `- Dinheiro: ${formatarMoedaBrCD(valDinheiro)} (${qtdDinheiro} ${qtdDinheiro === 1 ? 'pedido' : 'pedidos'})`
+          : `- Dinheiro: ${qtdDinheiro} ${qtdDinheiro === 1 ? 'pedido' : 'pedidos'}`;
+        return (
+          `Olá, ${primeiroNome}! Tudo bem?\n` +
+          `Notei aqui no sistema da Ao Ponto Carnes que existem valores em aberto com você (${qtdTotal} pedidos${resumoTotal}):\n` +
+          `${linhaCartao}\n` +
+          `${linhaDinheiro}\n\n` +
+          `Você pretende trazer a maquininha e o dinheiro hoje ainda?`
+        );
+      }
+
+      if (qtdCartao > 0) {
+        const verbo = qtdCartao === 1 ? 'consta um valor' : 'existem valores';
+        const valTrecho = valCartao > 0 ? ` de ${formatarMoedaBrCD(valCartao)}` : '';
+        return (
+          `Olá, ${primeiroNome}! Tudo bem?\n` +
+          `Notei aqui no sistema da Ao Ponto Carnes que ${verbo} em aberto no cartão${valTrecho} (${qtdCartao} ${qtdCartao === 1 ? 'pedido' : 'pedidos'}).\n\n` +
+          `Você pretende trazer a maquininha hoje ainda?`
+        );
+      }
+
+      if (qtdDinheiro > 0) {
+        const verbo = qtdDinheiro === 1 ? 'consta um valor' : 'existem valores';
+        const valTrecho = valDinheiro > 0 ? ` de ${formatarMoedaBrCD(valDinheiro)}` : '';
+        return (
+          `Olá, ${primeiroNome}! Tudo bem?\n` +
+          `Notei aqui no sistema da Ao Ponto Carnes que ${verbo} em aberto em dinheiro${valTrecho} (${qtdDinheiro} ${qtdDinheiro === 1 ? 'pedido' : 'pedidos'}).\n\n` +
+          `Você pretende trazer o dinheiro hoje ainda?`
+        );
+      }
+
+      return `Olá, ${primeiroNome}! Tudo bem?\nNotei aqui no sistema da Ao Ponto Carnes que há valores em aberto na sua prestação de contas.\n\nVocê pretende passar na cozinha hoje ainda?`;
+    }
+
+    function montarLinkWhatsappCD(params) {
+      const telWa = normalizarNumeroWhatsAppBR(params && params.telefone);
+      if (!telWa) return '';
+      const msg = montarMensagemWhatsappCD(params);
+      return `https://wa.me/${telWa}?text=${encodeURIComponent(msg)}`;
+    }
+
+    function avisarSemTelefoneMotoboyCD(motoboyNome) {
+      showToast(`Telefone não cadastrado para ${motoboyNome || 'este motoboy'}. Cadastre na aba Motoboys.`, 'error');
+    }
+
     /**
      * Regra estrita solicitada:
      * 1. O pedido DEVE ter sido RETIRADO por um entregador (motoboy atribuído e status 'em_rota' ou 'entregue').
@@ -5443,21 +5578,25 @@
               porMb[mId] = {
                 id: mId,
                 nome: p.motoboy.nome,
-                telefone: p.motoboy.telefone || '',
+                telefone: obterTelefoneMotoboyCD(p.motoboy),
                 grupo: (p.motoboy.grupo || p.grupo || 'VELOZ').toUpperCase(),
                 qtd: 0,
                 qtdCartao: 0,
                 qtdCartaoPendente: 0,
                 cartao: 0,
+                cartaoPendente: 0,
                 qtdDinheiro: 0,
                 qtdDinheiroPendente: 0,
                 dinheiro: 0,
+                dinheiroPendente: 0,
                 trocoTotal: 0,
                 qtdConfirmados: 0,
                 qtdInformadosMotoboy: 0,
                 qtdTurnoAnterior: 0,
                 idsPendentes: []
               };
+            } else if (!porMb[mId].telefone) {
+              porMb[mId].telefone = obterTelefoneMotoboyCD(p.motoboy);
             }
             const v = Number(p.pagamento?.valor_cobrar || p.valor_pedido || 0);
             const isConfirmadoPedido = p.prestacao_status === 'confirmado_cozinha';
@@ -5465,12 +5604,18 @@
             if (p.pagamento?.metodo === 'CARTAO') {
               porMb[mId].qtdCartao++;
               porMb[mId].cartao += v;
-              if (!isConfirmadoPedido) porMb[mId].qtdCartaoPendente++;
+              if (!isConfirmadoPedido) {
+                porMb[mId].qtdCartaoPendente++;
+                porMb[mId].cartaoPendente += v;
+              }
             }
             if (p.pagamento?.metodo === 'DINHEIRO') {
               porMb[mId].qtdDinheiro++;
               porMb[mId].dinheiro += v;
-              if (!isConfirmadoPedido) porMb[mId].qtdDinheiroPendente++;
+              if (!isConfirmadoPedido) {
+                porMb[mId].qtdDinheiroPendente++;
+                porMb[mId].dinheiroPendente += v;
+              }
               if (!isConfirmadoPedido || state.cdSituacao === 'historico') {
                 const trocoParaPedido = Number(p.pagamento?.troco_para || 0);
                 const valorTrocoPedido = Number(p.pagamento?.valor_troco || (trocoParaPedido > v ? trocoParaPedido - v : 0));
@@ -5537,6 +5682,27 @@
                  </div>`
               : '';
 
+            const linkWhatsappMb = !todosConfirmados
+              ? montarLinkWhatsappCD({
+                  nome: m.nome,
+                  telefone: m.telefone,
+                  cartaoPendente: m.cartaoPendente,
+                  qtdCartaoPendente: m.qtdCartaoPendente,
+                  dinheiroPendente: m.dinheiroPendente,
+                  qtdDinheiroPendente: m.qtdDinheiroPendente
+                })
+              : '';
+            const telFmtMb = formatarTelefone(m.telefone);
+            const btnWhatsappCardHtml = linkWhatsappMb
+              ? `<a href="${linkWhatsappMb}" target="_blank" rel="noopener noreferrer" class="cd-btn-whatsapp" title="Abrir WhatsApp de ${escapeHtml(nomeExibicao)} (${escapeHtml(telFmtMb || m.telefone)})">
+                   ${SVG_ICONS.message}
+                   <span>Cobrar no WhatsApp</span>
+                 </a>`
+              : `<button type="button" class="cd-btn-whatsapp sem-tel" onclick="avisarSemTelefoneMotoboyCD('${escapeHtml(nomeExibicao)}')" title="Cadastre o número na aba Motoboys para enviar mensagem">
+                   ${SVG_ICONS.message}
+                   <span>Sem WhatsApp cadastrado</span>
+                 </button>`;
+
             const rodapeConferenciaHtml = todosConfirmados
               ? `<div class="cd-mb-footer">
                    <div style="background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.4); border-radius: var(--radius-md); padding: 9px 12px; display: flex; align-items: center; justify-content: center; gap: 6px; color: #34d399; font-size: 12px; font-weight: 800;">
@@ -5545,10 +5711,13 @@
                    </div>
                  </div>`
               : `<div class="cd-mb-footer" onclick="event.stopPropagation()">
-                   <button type="button" class="cd-btn-confirmar" style="width: 100%; justify-content: center; padding: 9px 12px;" onclick="confirmarPrestacaoLoteCozinha(${m.id}, '${escapeHtml(m.nome)}', '${idsStr}')">
-                     ${SVG_ICONS.check}
-                     <span>${rotuloBtnLote}</span>
-                   </button>
+                   <div class="cd-mb-footer-actions">
+                     ${btnWhatsappCardHtml}
+                     <button type="button" class="cd-btn-confirmar" style="width: 100%; justify-content: center; padding: 9px 12px;" onclick="confirmarPrestacaoLoteCozinha(${m.id}, '${escapeHtml(m.nome)}', '${idsStr}')">
+                       ${SVG_ICONS.check}
+                       <span>${rotuloBtnLote}</span>
+                     </button>
+                   </div>
                  </div>`;
 
             const cardClasses = [
@@ -5569,6 +5738,7 @@
                     </div>
                     <div class="cd-mb-meta-row">
                       <span>${statusResumoStr}</span>
+                      ${telFmtMb ? `<span style="opacity: 0.85;">• ${escapeHtml(telFmtMb)}</span>` : ''}
                       ${m.qtdTurnoAnterior > 0 ? `<span class="cd-tag-antigo" title="Possui pendência de turno anterior">⚠️ ${m.qtdTurnoAnterior} turno anterior</span>` : ''}
                     </div>
                   </div>
@@ -5674,6 +5844,28 @@
           const inicialMb = String(p.motoboy?.nome || 'M').trim().charAt(0).toUpperCase();
           const isEntregue = String(p.status || '').toLowerCase() === 'entregue';
 
+          const telRowMb = obterTelefoneMotoboyCD(p.motoboy);
+          const linkWhatsappRow = prestStatus !== 'confirmado_cozinha'
+            ? montarLinkWhatsappCD({
+                nome: p.motoboy ? p.motoboy.nome : '',
+                telefone: telRowMb,
+                cartaoPendente: isDinheiro ? 0 : valorCobrar,
+                qtdCartaoPendente: isDinheiro ? 0 : 1,
+                dinheiroPendente: isDinheiro ? valorCobrar : 0,
+                qtdDinheiroPendente: isDinheiro ? 1 : 0,
+                numeroPedido: p.numero_pedido
+              })
+            : '';
+          const btnWhatsappRowHtml = linkWhatsappRow
+            ? `<a href="${linkWhatsappRow}" target="_blank" rel="noopener noreferrer" class="cd-btn-whatsapp-sm" title="Cobrar no WhatsApp (${escapeHtml(formatarTelefone(telRowMb) || telRowMb)})">
+                 ${SVG_ICONS.message}
+                 <span>WhatsApp</span>
+               </a>`
+            : `<button type="button" class="cd-btn-whatsapp-sm sem-tel" onclick="avisarSemTelefoneMotoboyCD('${escapeHtml(p.motoboy ? p.motoboy.nome : '')}')" title="Telefone não cadastrado na aba Motoboys">
+                 ${SVG_ICONS.message}
+                 <span>Sem Tel.</span>
+               </button>`;
+
           let acaoConferenciaHtml = '';
           if (prestStatus === 'confirmado_cozinha') {
             acaoConferenciaHtml = `
@@ -5694,6 +5886,7 @@
               <div class="cd-acoes">
                 <span class="cd-chip informado">🔔 Motoboy informou: ${isDinheiro ? 'Dinheiro entregue' : 'Pago + Maquininha entregue'}</span>
                 <div class="cd-acoes-btns">
+                  ${btnWhatsappRowHtml}
                   <button type="button" class="cd-btn-confirmar" onclick="atualizarPrestacaoPedidoCozinha(${p.id}, '${escapeHtml(p.numero_pedido)}', 'confirmar_cozinha')">
                     ${SVG_ICONS.check}
                     <span>${isDinheiro ? 'Confirmar Dinheiro Recebido' : 'Confirmar Pago + Maquininha OK'}</span>
@@ -5709,6 +5902,7 @@
               <div class="cd-acoes">
                 <span class="cd-chip pendente">⏳ ${isDinheiro ? 'Aguardando dinheiro na cozinha' : 'Aguardando maquininha na cozinha'}</span>
                 <div class="cd-acoes-btns">
+                  ${btnWhatsappRowHtml}
                   <button type="button" class="cd-btn-confirmar" onclick="atualizarPrestacaoPedidoCozinha(${p.id}, '${escapeHtml(p.numero_pedido)}', 'confirmar_cozinha')">
                     ${SVG_ICONS.check}
                     <span>${isDinheiro ? 'Confirmar Dinheiro na Cozinha' : 'Confirmar Pago + Maquininha'}</span>
