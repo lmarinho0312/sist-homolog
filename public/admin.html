@@ -5148,10 +5148,10 @@
       if (numeroPedido) {
         if (qtdDinheiro > 0) {
           const valTrecho = valDinheiro > 0 ? ` no valor de ${formatarMoedaBrCD(valDinheiro)}` : '';
-          return `Olá, ${primeiroNome}! Tudo bem?\nNotei aqui no sistema da Ao Ponto Carnes que o pedido #${numeroPedido} está em aberto em dinheiro${valTrecho}.\n\nVocê pretende trazer o dinheiro hoje ainda?`;
+          return `Olá, ${primeiroNome}! Tudo bem?\nNotei que o pedido #${numeroPedido} está em aberto em dinheiro${valTrecho}.\n\nVocê pretende trazer o dinheiro hoje ainda?`;
         }
         const valTrecho = valCartao > 0 ? ` no valor de ${formatarMoedaBrCD(valCartao)}` : '';
-        return `Olá, ${primeiroNome}! Tudo bem?\nNotei aqui no sistema da Ao Ponto Carnes que o pedido #${numeroPedido} está em aberto no cartão${valTrecho}.\n\nVocê pretende trazer a maquininha hoje ainda?`;
+        return `Olá, ${primeiroNome}! Tudo bem?\nNotei que o pedido #${numeroPedido} está em aberto no cartão${valTrecho}.\n\nVocê pretende trazer a maquininha hoje ainda?`;
       }
 
       const qtdTotal = qtdCartao + qtdDinheiro;
@@ -5167,7 +5167,7 @@
           : `- Dinheiro: ${qtdDinheiro} ${qtdDinheiro === 1 ? 'pedido' : 'pedidos'}`;
         return (
           `Olá, ${primeiroNome}! Tudo bem?\n` +
-          `Notei aqui no sistema da Ao Ponto Carnes que existem valores em aberto com você (${qtdTotal} pedidos${resumoTotal}):\n` +
+          `Notei que existem valores em aberto com você (${qtdTotal} pedidos${resumoTotal}):\n` +
           `${linhaCartao}\n` +
           `${linhaDinheiro}\n\n` +
           `Você pretende trazer a maquininha e o dinheiro hoje ainda?`
@@ -5179,7 +5179,7 @@
         const valTrecho = valCartao > 0 ? ` de ${formatarMoedaBrCD(valCartao)}` : '';
         return (
           `Olá, ${primeiroNome}! Tudo bem?\n` +
-          `Notei aqui no sistema da Ao Ponto Carnes que ${verbo} em aberto no cartão${valTrecho} (${qtdCartao} ${qtdCartao === 1 ? 'pedido' : 'pedidos'}).\n\n` +
+          `Notei que ${verbo} em aberto no cartão${valTrecho} (${qtdCartao} ${qtdCartao === 1 ? 'pedido' : 'pedidos'}).\n\n` +
           `Você pretende trazer a maquininha hoje ainda?`
         );
       }
@@ -5189,12 +5189,12 @@
         const valTrecho = valDinheiro > 0 ? ` de ${formatarMoedaBrCD(valDinheiro)}` : '';
         return (
           `Olá, ${primeiroNome}! Tudo bem?\n` +
-          `Notei aqui no sistema da Ao Ponto Carnes que ${verbo} em aberto em dinheiro${valTrecho} (${qtdDinheiro} ${qtdDinheiro === 1 ? 'pedido' : 'pedidos'}).\n\n` +
+          `Notei que ${verbo} em aberto em dinheiro${valTrecho} (${qtdDinheiro} ${qtdDinheiro === 1 ? 'pedido' : 'pedidos'}).\n\n` +
           `Você pretende trazer o dinheiro hoje ainda?`
         );
       }
 
-      return `Olá, ${primeiroNome}! Tudo bem?\nNotei aqui no sistema da Ao Ponto Carnes que há valores em aberto na sua prestação de contas.\n\nVocê pretende passar na cozinha hoje ainda?`;
+      return `Olá, ${primeiroNome}! Tudo bem?\nNotei que há valores em aberto na sua prestação de contas.\n\nVocê pretende passar hoje ainda?`;
     }
 
     function montarLinkWhatsappCD(params) {
