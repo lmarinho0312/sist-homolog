@@ -1372,6 +1372,7 @@
       if (!container) return;
 
       if (state.pedidosAtivos.length === 0) {
+        atualizarDestinoMapaProprio();
         container.innerHTML = `
           <div style="padding: 24px 16px;">
             <div class="card" style="text-align: center; padding: 36px 20px; border: 2px dashed var(--border-medium);">
@@ -1479,7 +1480,7 @@
           ${renderizarBlocoContato(p)}
 
           <!-- BOTÃO VER ROTA NO GPS PADRÃO / NATIVO -->
-          <button class="btn-ver-rota-master" style="margin-top: 12px;" onclick="abrirRotaNativa('${encodeURIComponent(enderecoCompleto)}')">
+          <button class="btn-ver-rota-master" style="margin-top: 12px;" onclick="abrirRotaPedido(${p.id})">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
               <polygon points="3 11 22 2 13 21 11 13 3 11"></polygon>
             </svg>
@@ -1506,6 +1507,7 @@
           </button>
         </div>
       `;
+      atualizarDestinoMapaProprio();
     }
 
     function formatarFaixaTrocoMotoboy(p, valorCobrar) {
@@ -1688,21 +1690,145 @@
     }
 
     // DISPARO NATIVO DE ROTAS (GPS PADRÃO / GOOGLE MAPS / APPLE MAPS)
+    function coordValidaRota(latRaw, lngRaw) {
+      if (latRaw === null || latRaw === undefined || latRaw === '' || lngRaw === null || lngRaw === undefined || lngRaw === '') {
+        return null;
+      }
+      const lat = Number(latRaw);
+      const lng = Number(lngRaw);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+      if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+      if (lat === 0 && lng === 0) return null;
+      return { lat, lng };
+    }
+
+    function limparTextoEnderecoRota(enderecoRaw, bairroRaw) {
+      let s = String(enderecoRaw || '')
+        .replace(/\(Ref:[^)]*\)/gi, '')
+        .replace(/\s*[—–]\s*/g, ', ')
+        .replace(/\s+,/g, ',')
+        .replace(/,\s*,+/g, ',')
+        .replace(/\s{2,}/g, ' ')
+        .trim()
+        .replace(/^,+|,+$/g, '')
+        .trim();
+
+      const partes = s.split(',').map(part => part.trim()).filter(Boolean);
+      if (partes.length >= 3) {
+        const segunda = partes[1];
+        if (/^(?:s\/?n|\d+[a-z]?)$/i.test(segunda) || (segunda.length <= 12 && /\d/.test(segunda))) {
+          s = `${partes[0]}, ${segunda}`;
+        }
+      }
+
+      const bairro = String(bairroRaw || '').trim();
+      if (bairro && !s.toLowerCase().includes(bairro.toLowerCase())) {
+        s = s ? `${s}, ${bairro}` : bairro;
+      }
+      if (s && !/Teres[oó]polis/i.test(s)) {
+        s += ', Teresópolis - RJ';
+      }
+      return s;
+    }
+
+    function extrairDestinoRotaPedido(p) {
+      if (!p) {
+        return { lat: null, lng: null, hasCoords: false, enderecoLimpo: '' };
+      }
+
+      let coords = coordValidaRota(p.lat ?? p.latitude, p.lng ?? p.longitude);
+      let enderecoBrutoLimpo = '';
+
+      if (p.texto_bruto) {
+        try {
+          const raw = typeof p.texto_bruto === 'string' ? JSON.parse(p.texto_bruto) : p.texto_bruto;
+          const addr99 = raw && raw.data ? (raw.data.order_info?.receive_address || raw.data.receive_address) : null;
+          const addrIf = raw && raw.delivery ? raw.delivery.deliveryAddress : null;
+
+          if (addr99) {
+            if (!coords) {
+              coords = coordValidaRota(addr99.poi_lat ?? addr99.lat, addr99.poi_lng ?? addr99.lng);
+            }
+            if (addr99.poi_address) {
+              enderecoBrutoLimpo = String(addr99.poi_address).trim();
+            } else if (addr99.street_name && addr99.street_number) {
+              enderecoBrutoLimpo = `${addr99.street_name}, ${addr99.street_number}${addr99.district ? ' - ' + addr99.district : ''}`;
+            }
+          } else if (addrIf) {
+            if (!coords && addrIf.coordinates) {
+              coords = coordValidaRota(addrIf.coordinates.latitude, addrIf.coordinates.longitude);
+            }
+            const baseIf = addrIf.formattedAddress || (addrIf.streetName ? `${addrIf.streetName}${addrIf.streetNumber ? ', ' + addrIf.streetNumber : ''}` : '');
+            if (baseIf) {
+              enderecoBrutoLimpo = `${baseIf}${addrIf.neighborhood ? ', ' + addrIf.neighborhood : ''}`;
+            }
+          }
+        } catch (_) {}
+      }
+
+      let enderecoLimpo = enderecoBrutoLimpo
+        ? (/Teres[oó]polis/i.test(enderecoBrutoLimpo) ? enderecoBrutoLimpo : `${enderecoBrutoLimpo}, Teresópolis - RJ`)
+        : limparTextoEnderecoRota(p.endereco, p.bairro);
+
+      return {
+        lat: coords ? coords.lat : null,
+        lng: coords ? coords.lng : null,
+        hasCoords: Boolean(coords),
+        enderecoLimpo
+      };
+    }
+
+    function montarUrlMapaRota(dest, userAgent) {
+      const ua = userAgent !== undefined ? String(userAgent) : (typeof navigator !== 'undefined' ? navigator.userAgent : '');
+      const isIOS = /iPad|iPhone|iPod/.test(ua) && !(typeof window !== 'undefined' && window.MSStream);
+
+      if (dest && dest.hasCoords) {
+        return isIOS
+          ? `https://maps.apple.com/?daddr=${dest.lat},${dest.lng}&dirflg=d`
+          : `https://www.google.com/maps/dir/?api=1&destination=${dest.lat},${dest.lng}&travelmode=driving`;
+      }
+
+      const addr = dest && dest.enderecoLimpo ? String(dest.enderecoLimpo).trim() : '';
+      if (!addr) return '';
+      return isIOS
+        ? `https://maps.apple.com/?daddr=${encodeURIComponent(addr)}&dirflg=d`
+        : `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(addr)}&travelmode=driving`;
+    }
+
+    function abrirUrlExternaRota(urlRota) {
+      if (!urlRota) return;
+      const win = window.open(urlRota, '_blank', 'noopener,noreferrer');
+      if (!win) {
+        window.location.href = urlRota;
+      }
+    }
+
+    function abrirRotaPedido(pedidoId) {
+      const todos = [...(state.pedidosAtivos || []), ...(state.pedidosBalcao || [])];
+      const p = todos.find(item => Number(item.id) === Number(pedidoId));
+      if (!p) {
+        if (typeof showToast === 'function') showToast('Pedido não encontrado para traçar rota.', 'error');
+        return;
+      }
+      const dest = extrairDestinoRotaPedido(p);
+      const urlRota = montarUrlMapaRota(dest);
+      if (!urlRota) {
+        if (typeof showToast === 'function') showToast('Endereço indisponível para este pedido.', 'error');
+        return;
+      }
+      abrirUrlExternaRota(urlRota);
+    }
+
     function abrirRotaNativa(enderecoEncoded) {
-      let enderecoLimpo = decodeURIComponent(enderecoEncoded).trim();
-      if (!/Teres[oó]polis/i.test(enderecoLimpo)) {
-        enderecoLimpo += ', Teresópolis - RJ';
+      let decoded = '';
+      try {
+        decoded = decodeURIComponent(String(enderecoEncoded || '')).trim();
+      } catch (_) {
+        decoded = String(enderecoEncoded || '').trim();
       }
-      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
-
-      let urlRota = '';
-      if (isIOS) {
-        urlRota = `http://maps.apple.com/?daddr=${encodeURIComponent(enderecoLimpo)}&dirflg=d`;
-      } else {
-        urlRota = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(enderecoLimpo)}&travelmode=driving`;
-      }
-
-      window.open(urlRota, '_blank');
+      const enderecoLimpo = limparTextoEnderecoRota(decoded, '');
+      const urlRota = montarUrlMapaRota({ hasCoords: false, enderecoLimpo });
+      abrirUrlExternaRota(urlRota);
     }
 
     // RENDERIZAR PRÓXIMAS ENTREGAS
@@ -1963,7 +2089,7 @@
           </div>
 
           <!-- BOTÃO VER ROTA NO GPS PADRÃO / GOOGLE MAPS -->
-          <button type="button" class="btn-ver-rota-master" style="margin-top: 12px;" onclick="abrirRotaNativa('${encodeURIComponent(enderecoCompleto)}')">
+          <button type="button" class="btn-ver-rota-master" style="margin-top: 12px;" onclick="abrirRotaPedido(${p.id})">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
               <polygon points="3 11 22 2 13 21 11 13 3 11"></polygon>
             </svg>
@@ -2196,6 +2322,7 @@
       }).addTo(state.mapa);
 
       atualizarMarcadorMapaProprio(coords[0], coords[1]);
+      atualizarDestinoMapaProprio();
     }
 
     function atualizarMarcadorMapaProprio(lat, lng) {
@@ -2216,6 +2343,58 @@
           .bindPopup(`<strong>Você está aqui</strong>`)
           .addTo(state.mapa);
       }
+    }
+
+    function atualizarDestinoMapaProprio() {
+      if (!state.mapa) return;
+
+      const ativos = state.pedidosAtivos || [];
+      const pAtivo = ativos.find(x => Number(x.id) === Number(state.pedidoAtivoSelecionadoId)) || ativos[0] || null;
+      const dest = pAtivo ? extrairDestinoRotaPedido(pAtivo) : null;
+
+      if (!pAtivo || !dest || !dest.hasCoords) {
+        if (state.marcadorDestino) {
+          try { state.mapa.removeLayer(state.marcadorDestino); } catch (_) {}
+          state.marcadorDestino = null;
+        }
+        return;
+      }
+
+      const destCoords = [dest.lat, dest.lng];
+      const urlGps = montarUrlMapaRota(dest);
+      const popupHtml = `
+        <div style="min-width: 170px; font-family: inherit;">
+          <div style="font-weight: 800; font-size: 13px;">Pedido #${escapeHtml(String(pAtivo.numero_pedido || ''))}</div>
+          <div style="font-size: 12px; margin-top: 2px;">${escapeHtml(pAtivo.cliente || 'Cliente')}</div>
+          <div style="font-size: 11px; color: #555; margin-top: 2px;">${escapeHtml(dest.enderecoLimpo || pAtivo.endereco || '')}</div>
+          ${urlGps ? `<a href="${urlGps}" target="_blank" rel="noopener noreferrer" style="display: inline-block; margin-top: 6px; font-size: 11px; font-weight: 800; color: #2563eb; text-decoration: none;">Abrir no GPS</a>` : ''}
+        </div>
+      `;
+
+      const destIcon = L.divIcon({
+        className: 'custom-icon-destino',
+        html: `<div style="width: 30px; height: 30px; border-radius: 50% 50% 50% 0; background: #ef4444; border: 2px solid #fff; transform: rotate(-45deg); box-shadow: 0 3px 10px rgba(0,0,0,0.45); display: flex; align-items: center; justify-content: center;"><span style="transform: rotate(45deg); width: 10px; height: 10px; border-radius: 50%; background: #fff; display: block;"></span></div>`,
+        iconSize: [30, 30],
+        iconAnchor: [15, 30],
+        popupAnchor: [0, -28]
+      });
+
+      if (state.marcadorDestino) {
+        state.marcadorDestino.setLatLng(destCoords).setPopupContent(popupHtml);
+      } else {
+        state.marcadorDestino = L.marker(destCoords, { icon: destIcon })
+          .bindPopup(popupHtml)
+          .addTo(state.mapa);
+      }
+
+      try {
+        if (state.marcadorMotoboy) {
+          const bounds = L.latLngBounds([state.marcadorMotoboy.getLatLng(), destCoords]);
+          state.mapa.fitBounds(bounds, { padding: [40, 40], maxZoom: 16 });
+        } else {
+          state.mapa.setView(destCoords, 16);
+        }
+      } catch (_) {}
     }
 
     // NAVEGAÇÃO ENTRE ABAS DO APP
@@ -2246,7 +2425,10 @@
         if (tab) tab.style.display = 'flex';
         if (!state.mapa) iniciarMapaMobile();
         setTimeout(() => {
-          if (state.mapa) state.mapa.invalidateSize(true);
+          if (state.mapa) {
+            state.mapa.invalidateSize(true);
+            atualizarDestinoMapaProprio();
+          }
         }, 150);
       } else if (aba === 'perfil') {
         document.getElementById('btnNavPerfil')?.classList.add('active');

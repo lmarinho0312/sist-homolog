@@ -1,5 +1,5 @@
 // Service Worker leve para PWA Ao Ponto
-const CACHE_NAME = 'aoponto-cache-v25';
+const CACHE_NAME = 'aoponto-cache-v26';
 const ASSETS_TO_CACHE = [
   '/css/design-system.css',
   '/assets/logo-dark-theme.png',
@@ -37,6 +37,11 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
+
+  // Nunca interceptar requisições cross-origin (tiles OSM, Leaflet CDN, APIs externas)
+  if (url.origin !== self.location.origin) {
+    return;
+  }
 
   // NUNCA cachear chamadas de API ou requisições POST/PUT/DELETE
   if (url.pathname.startsWith('/api/') || event.request.method !== 'GET') {
